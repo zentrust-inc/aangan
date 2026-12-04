@@ -1,0 +1,754 @@
+province,province_ne,district,district_ne,municipality,municipality_ne,category,wards
+Koshi,कोशी,Bhojpur,भोजपुर,Shadanand Municipality,षडानन्द नगरपालिका,Municipality,14
+Koshi,कोशी,Bhojpur,भोजपुर,Bhojpur Municipality,भोजपुर नगरपालिका,Municipality,12
+Koshi,कोशी,Bhojpur,भोजपुर,Hatuwagadhi Rural Municipality,हतुवागढी गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Bhojpur,भोजपुर,Ramprasad Rai Rural Municipality,रामप्रसाद राई गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Bhojpur,भोजपुर,Aamchok Rural Municipality,आमचोक गाउपालिका,Rural Municipality,10
+Koshi,कोशी,Bhojpur,भोजपुर,Tyamke Maiyum Rural Municipality,टेम्केमैयुङ गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Bhojpur,भोजपुर,Arun Rural Municipality,अरुण गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Bhojpur,भोजपुर,Pauwadungma Rural Municipality,पौवादुङमा गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Bhojpur,भोजपुर,Salpasilichho Rural Municipality,साल्पासिलिछो गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Dhankuta,धनकुटा,Dhankuta Municipality,धनकुटा नगरपालिका,Municipality,10
+Koshi,कोशी,Dhankuta,धनकुटा,Pakhribas Municipality,पाख्रिबास नगरपालिका,Municipality,10
+Koshi,कोशी,Dhankuta,धनकुटा,Mahalaxmi Municipality,महालक्ष्मी नगरपालिका,Municipality,9
+Koshi,कोशी,Dhankuta,धनकुटा,Sangurigadhi Rural Municipality,साँगुरीगढी गाउपालिका,Rural Municipality,10
+Koshi,कोशी,Dhankuta,धनकुटा,Chaubise Rural Municipality,चौविसे गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Dhankuta,धनकुटा,Sahidbhumi Rural Municipality,सहिदभूमि गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Dhankuta,धनकुटा,Chhathar Jorpati Rural Municipality,छथर जोरपाटी गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Ilam,इलाम,Suryodaya Municipality,सूर्योदय नगरपालिका,Municipality,14
+Koshi,कोशी,Ilam,इलाम,Ilam Municipality,ईलाम नगरपालिका,Municipality,12
+Koshi,कोशी,Ilam,इलाम,Deumai Municipality,देउमाई नगरपालिका,Municipality,9
+Koshi,कोशी,Ilam,इलाम,Maijogmai Rural Municipality,माईजोगमाई गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Ilam,इलाम,Phakphokthum Rural Municipality,फाकफोकथुम गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Ilam,इलाम,Mai Municipality,माई नगरपालिका,Municipality,10
+Koshi,कोशी,Ilam,इलाम,Chulachuli Rural Municipality,चुलाचुली गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Ilam,इलाम,Rong Rural Municipality,रोङ गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Ilam,इलाम,Mangsebung Rural Municipality,माङसेबुङ गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Ilam,इलाम,Sandakpur Rural Municipality,सन्दकपुर गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Jhapa,झापा,Mechinagar Municipality,मेचीनगर नगरपालिका,Municipality,15
+Koshi,कोशी,Jhapa,झापा,Birtamod Municipality,विर्तामोड नगरपालिका,Municipality,10
+Koshi,कोशी,Jhapa,झापा,Damak Municipality,दमक नगरपालिका,Municipality,10
+Koshi,कोशी,Jhapa,झापा,Bhadrapur Municipality,भद्रपुर नगरपालिका,Municipality,10
+Koshi,कोशी,Jhapa,झापा,Shivasatakshi Municipality,शिवशताक्षी नगरपालिका,Municipality,11
+Koshi,कोशी,Jhapa,झापा,Arjundhara Municipality,अर्जुनधारा नगरपालिका,Municipality,11
+Koshi,कोशी,Jhapa,झापा,Gauradaha Municipality,गौरादह नगरपालिका,Municipality,9
+Koshi,कोशी,Jhapa,झापा,Kankai Municipality,कन्काई नगरपालिका,Municipality,9
+Koshi,कोशी,Jhapa,झापा,Kamal Rural Municipality,कमल गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Jhapa,झापा,Buddha Shanti Rural Municipality,बुद्धशान्ति गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Jhapa,झापा,Kachankawal Rural Municipality,कचनकवल गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Jhapa,झापा,Jhapa Rural Municipality,झापा गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Jhapa,झापा,Barhadashi Rural Municipality,बाह्रदशी गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Jhapa,झापा,Gaurigunj Rural Municipality,गौरीगंज गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Jhapa,झापा,Haldibari Rural Municipality,हल्दिवारी गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Khotang,खोटाँग,Diktel Rupakot Majhuwagadhi Municipality,दिक्तेल रुपाकोट मझुवागढी नगरपालिका,Municipality,15
+Koshi,कोशी,Khotang,खोटाँग,Halesi Tuwachung Municipality,हलेसी तुवाचुङ नगरपालिका,Municipality,11
+Koshi,कोशी,Khotang,खोटाँग,Khotehang Rural Municipality,खोटेहाङ गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Khotang,खोटाँग,Diprung Chuichumma Rural Municipality,दिप्रुङ चुइचुम्मा गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Khotang,खोटाँग,Aiselukharka Rural Municipality,ऐसेलुखर्क गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Khotang,खोटाँग,Jantedhunga Rural Municipality,जन्तेढुंगा गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Khotang,खोटाँग,Kepilasgadhi Rural Municipality,केपिलासगढी गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Khotang,खोटाँग,Barahpokhari Rural Municipality,वराहपोखरी गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Khotang,खोटाँग,Rawa Besi Rural Municipality,रावा बेसी गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Khotang,खोटाँग,Sakela Rural Municipality,साकेला गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Morang,मोरंग,Sundar Haraicha Municipality,सुन्दरहरैचा नगरपालिका,Municipality,12
+Koshi,कोशी,Morang,मोरंग,Belbari Municipality,बेलवारी नगरपालिका,Municipality,11
+Koshi,कोशी,Morang,मोरंग,Pathari Shanischare Municipality,पथरी शनिश्चरे नगरपालिका,Municipality,10
+Koshi,कोशी,Morang,मोरंग,Ratuwamai Municipality,रतुवामाई नगरपालिका,Municipality,10
+Koshi,कोशी,Morang,मोरंग,Urlabari Municipality,उर्लावारी नगरपालिका,Municipality,9
+Koshi,कोशी,Morang,मोरंग,Rangeli Municipality,रंगेली नगरपालिका,Municipality,9
+Koshi,कोशी,Morang,मोरंग,Sunawarshi Municipality,सुनवर्षि नगरपालिका,Municipality,9
+Koshi,कोशी,Morang,मोरंग,Letang Municipality,लेटाङ नगरपालिका,Municipality,9
+Koshi,कोशी,Morang,मोरंग,Biratnagar Metropolitan City,विराटनगर महानगरपालिका,Metropolitan City,19
+Koshi,कोशी,Morang,मोरंग,Jahada Rural Municipality,जहदा गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Budi Ganga Rural Municipality,बुढीगंगा गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Katahari Rural Municipality,कटहरी गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Dhanpalthan Rural Municipality,धनपालथान गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Kanepokhari Rural Municipality,कानेपोखरी गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Gramthan Rural Municipality,ग्रामथान गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Morang,मोरंग,Kerabari Rural Municipality,केरावारी गाउपालिका,Rural Municipality,10
+Koshi,कोशी,Morang,मोरंग,Miklajung Rural Municipality,मिक्लाजुङ गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Siddhicharan Municipality,सिद्दिचरण नगरपालिका,Municipality,12
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Khiji Demba Rural Municipality,खिजिदेम्बा गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Chisankhugadhi Rural Municipality,चिशंखुगढी गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Molung Rural Municipality,मोलुङ गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Sunkoshi Rural Municipality,सुनकोशी गाउपालिका,Rural Municipality,10
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Champadevi Rural Municipality,चम्पादेवी गाउपालिका,Rural Municipality,10
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Manebhanjyang Rural Municipality,मानेभञ्याङ गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Okhaldhunga,ओखलढुंगा,Likhu Rural Municipality,लिखु गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Pachthar,पांचथर,Phidim Municipality,फिदिम नगरपालिका,Municipality,14
+Koshi,कोशी,Pachthar,पांचथर,Miklajung Rural Municipality,मिक्लाजुङ गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Pachthar,पांचथर,Phalgunanda Rural Municipality,फाल्गुनन्द गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Pachthar,पांचथर,Hilihang Rural Municipality,हिलिहाङ गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Pachthar,पांचथर,Phalelung Rural Municipality,फालेलुङ गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Pachthar,पांचथर,Yangwarak Rural Municipality,याङवरक गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Pachthar,पांचथर,Kummayak Rural Municipality,कुम्मायक गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Pachthar,पांचथर,Tumbewa Rural Municipality,तुम्बेवा गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Khandbari Municipality,खाँदवारी नगरपालिका,Municipality,11
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Chainpur Municipality,चैनपुर नगरपालिका,Municipality,11
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Dharmadevi Municipality,धर्मदेवी नगरपालिका,Municipality,9
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Panchkhapan Municipality,पाँचखपन नगरपालिका,Municipality,9
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Madi Municipality,मादी नगरपालिका,Municipality,9
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Makalu Rural Municipality,मकालु गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Silichong Rural Municipality,सिलीचोङ गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Sabhapokhari Rural Municipality,सभापोखरी गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,Chichila Rural Municipality,चिचिला गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Sankhuwasabha,संखुवासभा,BhotKhola Rural Municipality,भोटखोला गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Solu Dudhkunda Municipality,सोलुदुधकुण्ड नगरपालिका,Municipality,11
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Mapya Dudhkoshi Rural Municipality,माप्य दुधकोशी गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Necha Salyan Rural Municipality,नेचासल्यान गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Thulung Dudhkoshi Rural Municipality,थुलुङ दुधकोशी गाउपालिका,Rural Municipality,9
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Maha Kulung Rural Municipality,माहाकुलुङ गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Sotang Rural Municipality,सोताङ गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Khumbu PasangLhamu Rural Municipality,खुम्वु पासाङल्हमु गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Solukhumbu,सोलुखुम्बू,Likhu Pike Rural Municipality,लिखु पिके गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Sunsari,सुनसरी,BarahaKshetra Municipality,बराहक्षेत्र नगरपालिका,Municipality,11
+Koshi,कोशी,Sunsari,सुनसरी,Inaruwa Municipality,ईनरुवा नगरपालिका,Municipality,10
+Koshi,कोशी,Sunsari,सुनसरी,Duhabi Municipality,दुहवी नगरपालिका,Municipality,12
+Koshi,कोशी,Sunsari,सुनसरी,Ramdhuni Municipality,रामधुनी नगरपालिका,Municipality,9
+Koshi,कोशी,Sunsari,सुनसरी,Itahari Sub-Metropolitan City,ईटहरी उपमहानगरपालिका,Sub-Metropolitan City,20
+Koshi,कोशी,Sunsari,सुनसरी,Dharan Sub-Metropolitan City,धरान उपमहानगरपालिका,Sub-Metropolitan City,20
+Koshi,कोशी,Sunsari,सुनसरी,Koshi Rural Municipality,कोशी गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Sunsari,सुनसरी,Harinagar Rural Municipality,हरिनगर गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Sunsari,सुनसरी,Bhokraha Narsingh Rural Municipality,भोक्राहा नरसिंह गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Sunsari,सुनसरी,Dewangunj Rural Municipality,देवानगञ्ज गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Sunsari,सुनसरी,Gadhi Rural Municipality,गढी गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Sunsari,सुनसरी,Barju Rural Municipality,बर्जु गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Phungling Municipality,फुङलिङ नगरपालिका,Municipality,11
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Sirijangha Rural Municipality,सिरीजङ्घा गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Aathrai Triveni Rural Municipality,आठराई त्रिवेणी गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Pathibhara Yangwarak Rural Municipality,पाथीभरा याङवरक गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Meringden Rural Municipality,मेरिङदेन गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Sidingwa Rural Municipality,सिदिङ्वा गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Phaktanglung Rural Municipality,फक्ताङलुङ गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Maiwa Khola Rural Municipality,मैवाखोला गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Taplejung,ताप्लेजुंग,Mikwa Khola Rural Municipality,मिक्वाखोला गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Terhathum,तेह्रथुम,Myanglung Municipality,म्याङलुङ नगरपालिका,Municipality,10
+Koshi,कोशी,Terhathum,तेह्रथुम,Laligurans Municipality,लालीगुराँस नगरपालिका,Municipality,9
+Koshi,कोशी,Terhathum,तेह्रथुम,Aathrai Rural Municipality,आठराई गाउपालिका,Rural Municipality,7
+Koshi,कोशी,Terhathum,तेह्रथुम,Phedap Rural Municipality,फेदाप गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Terhathum,तेह्रथुम,Chhathar Rural Municipality,छथर गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Terhathum,तेह्रथुम,Menchayayem Rural Municipality,मेन्छयायेम गाउपालिका,Rural Municipality,6
+Koshi,कोशी,Udayapur,उदयपुर,Triyuga Municipality,त्रियुगा नगरपालिका,Municipality,16
+Koshi,कोशी,Udayapur,उदयपुर,Katari Municipality,कटारी नगरपालिका,Municipality,14
+Koshi,कोशी,Udayapur,उदयपुर,Chaudandigadhi Municipality,चौदण्डीगढी नगरपालिका,Municipality,10
+Koshi,कोशी,Udayapur,उदयपुर,Belaka Municipality,वेलका नगरपालिका,Municipality,9
+Koshi,कोशी,Udayapur,उदयपुर,Udayapurgadhi Rural Municipality,उदयपुरगढी गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Udayapur,उदयपुर,Rautamai Rural Municipality,रौतामाई गाउपालिका,Rural Municipality,8
+Koshi,कोशी,Udayapur,उदयपुर,Tapli Rural Municipality,ताप्ली गाउपालिका,Rural Municipality,5
+Koshi,कोशी,Udayapur,उदयपुर,Limchungbung Rural Municipality,लिम्चुङ्बुङ गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Birgunj Metropolitan City,बिरगंज महानगरपालिका,Metropolitan City,32
+Madhesh,मधेश,Parsa,पर्सा,Bahudarmai Municipality,बहुदरमाई नगरपालिका,Municipality,9
+Madhesh,मधेश,Parsa,पर्सा,Parsagadhi Municipality,पर्सागढी नगरपालिका,Municipality,9
+Madhesh,मधेश,Parsa,पर्सा,Pokhariya Municipality,पोखरिया नगरपालिका,Municipality,10
+Madhesh,मधेश,Parsa,पर्सा,Bindabasini Rural Municipality,बिन्दबासिनी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Dhobini Rural Municipality,धोबीनी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Chhipaharmai Rural Municipality,छिपहरमाई गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Jagarnathpur Rural Municipality,जगरनाथपुर गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Parsa,पर्सा,Jirabhawani Rural Municipality,जिरा भवानी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Kalikamai Rural Municipality,कालिकामाई गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Pakaha Mainpur Rural Municipality,पकाहा मैनपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Paterwa Sugauli Rural Municipality,पटेर्वा सुगौली गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Parsa,पर्सा,Sakhuwa Prasauni Rural Municipality,सखुवा प्रसौनी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Parsa,पर्सा,Thori Rural Municipality,ठोरी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Bara,बारा,Kalaiya Sub-Metropolitan City,कलैया उपमहानगरपालिका,Sub-Metropolitan City,27
+Madhesh,मधेश,Bara,बारा,Jitpur Simara Sub-Metropolitan City,जीतपुर सिमरा उपमहानगरपालिका,Sub-Metropolitan City,24
+Madhesh,मधेश,Bara,बारा,Kolhabi Municipality,कोल्हवी नगरपालिका,Municipality,11
+Madhesh,मधेश,Bara,बारा,Nijgadh Municipality,निजगढ नगरपालिका,Municipality,13
+Madhesh,मधेश,Bara,बारा,Mahagadhimai Municipality,महागढीमाई नगरपालिका,Municipality,11
+Madhesh,मधेश,Bara,बारा,Simaraungadh Municipality,सिम्रौनगढ नगरपालिका,Municipality,11
+Madhesh,मधेश,Bara,बारा,Pacharauta Municipality,पचरौता नगरपालिका,Municipality,9
+Madhesh,मधेश,Bara,बारा,Pheta Rural Municipality,फेटा गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Bara,बारा,Bishrampur Rural Municipality,विश्रामपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Bara,बारा,Prasauni Rural Municipality,प्रसौनी गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Bara,बारा,Adarsh Kotwal Rural Municipality,आदर्श कोटवाल गाउपालिका,Rural Municipality,8
+Madhesh,मधेश,Bara,बारा,Karaiyamai Rural Municipality,करैयामाई गाउपालिका,Rural Municipality,8
+Madhesh,मधेश,Bara,बारा,Devtal Rural Municipality,देवताल गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Bara,बारा,Parwanipur Rural Municipality,परवानीपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Bara,बारा,Baragadhi Rural Municipality,बारागढी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Bara,बारा,Suwarna Rural Municipality,सुवर्ण गाउपालिका,Rural Municipality,8
+Madhesh,मधेश,Rautahat,रौतहट,Baudhimai Municipality,बौधीमाई नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Brindaban Municipality,बृन्दावन नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Chandrapur Municipality,चन्द्रपुर नगरपालिका,Municipality,10
+Madhesh,मधेश,Rautahat,रौतहट,Dewahi Gonahi Municipality,देवाही गोनाही नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Gadhimai Municipality,गढीमाई नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Guruda Municipality,गरुडा नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Gaur Municipality,गौर नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Gujara Municipality,गुजरा नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Ishanath Municipality,ईशनाथ नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Katahariya Municipality,कटहरिया नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Madhav Narayan Municipality,माधव नारायण नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Maulapur Municipality,मौलापुर नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Paroha Municipality,परोहा नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Phatuwa Bijayapur Municipality,फतुवाबिजयपुर नगरपालिका,Municipality,11
+Madhesh,मधेश,Rautahat,रौतहट,Rajdevi Municipality,राजदेवी नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Rajpur Municipality,राजपुर नगरपालिका,Municipality,9
+Madhesh,मधेश,Rautahat,रौतहट,Durga Bhagwati Rural Municipality,दुर्गा भगवती गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Rautahat,रौतहट,Yamunamai Rural Municipality,यमुनामाई गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Sarlahi,सर्लाही,Bagmati Municipality,बागमती नगरपालिका,Municipality,12
+Madhesh,मधेश,Sarlahi,सर्लाही,Balara Municipality,बलरा नगरपालिका,Municipality,11
+Madhesh,मधेश,Sarlahi,सर्लाही,Barahathwa Municipality,बरहथवा नगरपालिका,Municipality,18
+Madhesh,मधेश,Sarlahi,सर्लाही,Godaita Municipality,गोडैटा नगरपालिका,Municipality,12
+Madhesh,मधेश,Sarlahi,सर्लाही,Hariwan Municipality,हरिवन नगरपालिका,Municipality,11
+Madhesh,मधेश,Sarlahi,सर्लाही,Haripur Municipality,हरिपुर नगरपालिका,Municipality,9
+Madhesh,मधेश,Sarlahi,सर्लाही,Haripurwa Municipality,हरिपुर्वा नगरपालिका,Municipality,9
+Madhesh,मधेश,Sarlahi,सर्लाही,Ishowrpur Municipality,ईश्वरपुर नगरपालिका,Municipality,15
+Madhesh,मधेश,Sarlahi,सर्लाही,Kabilasi Municipality,कविलासी नगरपालिका,Municipality,10
+Madhesh,मधेश,Sarlahi,सर्लाही,Lalbandi Municipality,लालबन्दी नगरपालिका,Municipality,17
+Madhesh,मधेश,Sarlahi,सर्लाही,Malangawa Municipality,मलंगवा नगरपालिका,Municipality,12
+Madhesh,मधेश,Sarlahi,सर्लाही,Basbariya Rural Municipality,बसबरीया गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Sarlahi,सर्लाही,Bisnu Rural Municipality,विष्णु गाउपालिका,Rural Municipality,8
+Madhesh,मधेश,Sarlahi,सर्लाही,Brahampuri Rural Municipality,ब्रह्मपुरी गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Sarlahi,सर्लाही,Chakraghatta Rural Municipality,चक्रघट्टा गाउपालिका,Rural Municipality,9
+Madhesh,मधेश,Sarlahi,सर्लाही,Chandranagar Rural Municipality,चन्द्रनगर गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Sarlahi,सर्लाही,Dhankaul Rural Municipality,धनकौल गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Sarlahi,सर्लाही,Kaudena Rural Municipality,कौडेना गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Sarlahi,सर्लाही,Parsa Rural Municipality,पर्सा गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Sarlahi,सर्लाही,Ramnagar Rural Municipality,रामनगर गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Siraha,सिराहा,Lahan Municipality,लहान नगरपालिका,Municipality,24
+Madhesh,मधेश,Siraha,सिराहा,Dhangadhimai Municipality,धनगढीमाई नगरपालिका,Municipality,14
+Madhesh,मधेश,Siraha,सिराहा,Siraha Municipality,सिरहा नगरपालिका,Municipality,22
+Madhesh,मधेश,Siraha,सिराहा,Golbazar Municipality,गोलबजार नगरपालिका,Municipality,13
+Madhesh,मधेश,Siraha,सिराहा,Mirchaiya Municipality,मिर्चैयाँ नगरपालिका,Municipality,12
+Madhesh,मधेश,Siraha,सिराहा,Kalyanpur Municipality,कल्याणपुर नगरपालिका,Municipality,12
+Madhesh,मधेश,Siraha,सिराहा,Karjanha Municipality,कर्जन्हा नगरपालिका,Municipality,11
+Madhesh,मधेश,Siraha,सिराहा,Sukhipur Municipality,सुखीपुर नगरपालिका,Municipality,10
+Madhesh,मधेश,Siraha,सिराहा,Bhagwanpur Rural Municipality,भगवानपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Aurahi Rural Municipality,औरही गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Bishnupur Rural Municipality,विष्णुपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Bariyarpatti Rural Municipality,बरियारपट्टी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Lakshmipur Patari Rural Municipality,लक्ष्मीपुर पतारी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Siraha,सिराहा,Naraha Rural Municipality,नरहा गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,SakhuwanankarKatti Rural Municipality,सखुवानान्कारकट्टी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Arnama Rural Municipality,अर्नमा गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Siraha,सिराहा,Navarajpur Rural Municipality,नवराजपुर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Dhanusha,धनुषा,Janakpurdham Sub-Metropolitan City,जनकपुरधाम उपमहानगरपालिका,Sub-Metropolitan City,25
+Madhesh,मधेश,Dhanusha,धनुषा,Chhireshwarnath Municipality,क्षिरेश्वरनाथ नगरपालिका,Municipality,10
+Madhesh,मधेश,Dhanusha,धनुषा,Ganeshman Charnath Municipality,गणेशमान चारनाथ नगरपालिका,Municipality,11
+Madhesh,मधेश,Dhanusha,धनुषा,Dhanushadham Municipality,धनुषाधाम नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,Nagarain Municipality,नगराइन नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,Bideha Municipality,विदेह नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,Mithila Municipality,मिथिला नगरपालिका,Municipality,11
+Madhesh,मधेश,Dhanusha,धनुषा,Sahidnagar Municipality,शहीदनगर नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,Sabaila Municipality,सबैला नगरपालिका,Municipality,13
+Madhesh,मधेश,Dhanusha,धनुषा,Kamala Municipality,कमला नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,MithilaBihari Municipality,मिथिला बिहारी नगरपालिका,Municipality,10
+Madhesh,मधेश,Dhanusha,धनुषा,Hansapur Municipality,हंसपुर नगरपालिका,Municipality,9
+Madhesh,मधेश,Dhanusha,धनुषा,Janaknandani Rural Municipality,जनकनन्दिनी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Dhanusha,धनुषा,Bateshwar Rural Municipality,बटेश्वर गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Dhanusha,धनुषा,Mukhiyapatti Musharniya Rural Municipality,मुखियापट्टी मुसहरमिया गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Dhanusha,धनुषा,Lakshminya Rural Municipality,लक्ष्मीनिया गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Dhanusha,धनुषा,Aaurahi Rural Municipality,औरही गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Dhanusha,धनुषा,Dhanauji Rural Municipality,धनौजी गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Saptari,सप्तरी,Bodebarsain Municipality,बोदेबरसाईन नगरपालिका,Municipality,10
+Madhesh,मधेश,Saptari,सप्तरी,Dakneshwori Municipality,डाक्नेश्वरी नगरपालिका,Municipality,10
+Madhesh,मधेश,Saptari,सप्तरी,Hanumannagar Kankalini Municipality,हनुमाननगर कङ्‌कालिनी नगरपालिका,Municipality,14
+Madhesh,मधेश,Saptari,सप्तरी,Kanchanrup Municipality,कञ्चनरुप नगरपालिका,Municipality,12
+Madhesh,मधेश,Saptari,सप्तरी,Khadak Municipality,खडक नगरपालिका,Municipality,11
+Madhesh,मधेश,Saptari,सप्तरी,Shambhunath Municipality,शम्भुनाथ नगरपालिका,Municipality,12
+Madhesh,मधेश,Saptari,सप्तरी,Saptakoshi Municipality,सप्तकोशी नगरपालिका,Municipality,11
+Madhesh,मधेश,Saptari,सप्तरी,Surunga Municipality,सुरुङ्‍गा नगरपालिका,Municipality,11
+Madhesh,मधेश,Saptari,सप्तरी,Rajbiraj Municipality,राजविराज नगरपालिका,Municipality,16
+Madhesh,मधेश,Saptari,सप्तरी,Agnisaira Krishnasavaran Rural Municipality,अग्निसाइर कृष्णासरवन गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Saptari,सप्तरी,Balan-Bihul Rural Municipality,बलान-बिहुल गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Saptari,सप्तरी,Rajgadh Rural Municipality,राजगढ गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Saptari,सप्तरी,Bishnupur Rural Municipality,बिष्णुपुर गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Saptari,सप्तरी,Chhinnamasta Rural Municipality,छिन्नमस्ता गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Saptari,सप्तरी,Mahadeva Rural Municipality,महादेवा गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Saptari,सप्तरी,Rupani Rural Municipality,रुपनी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Saptari,सप्तरी,Tilathi Koiladi Rural Municipality,तिलाठी कोईलाडी गाउपालिका,Rural Municipality,8
+Madhesh,मधेश,Saptari,सप्तरी,Tirhut Rural Municipality,तिरहुत गाउपालिका,Rural Municipality,5
+Madhesh,मधेश,Mahottari,महोत्तरी,Aaurahi Municipality,औरही नगरपालिका,Municipality,9
+Madhesh,मधेश,Mahottari,महोत्तरी,Balawa Municipality,बलवा नगरपालिका,Municipality,11
+Madhesh,मधेश,Mahottari,महोत्तरी,Bardibas Municipality,बर्दिबास नगरपालिका,Municipality,14
+Madhesh,मधेश,Mahottari,महोत्तरी,Bhangaha Municipality,भँगाहा नगरपालिका,Municipality,9
+Madhesh,मधेश,Mahottari,महोत्तरी,Gaushala Municipality,गौशाला नगरपालिका,Municipality,12
+Madhesh,मधेश,Mahottari,महोत्तरी,Jaleshor Municipality,जलेश्वर नगरपालिका,Municipality,12
+Madhesh,मधेश,Mahottari,महोत्तरी,Loharpatti Municipality,लोहरपट्टी नगरपालिका,Municipality,9
+Madhesh,मधेश,Mahottari,महोत्तरी,Manara Shiswa Municipality,मनरा शिसवा नगरपालिका,Municipality,10
+Madhesh,मधेश,Mahottari,महोत्तरी,Matihani Municipality,मटिहानी नगरपालिका,Municipality,9
+Madhesh,मधेश,Mahottari,महोत्तरी,Ramgopalpur Municipality,रामगोपालपुर नगरपालिका,Municipality,9
+Madhesh,मधेश,Mahottari,महोत्तरी,Ekdara Rural Municipality,एकडारा गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Mahottari,महोत्तरी,Mahottari Rural Municipality,महोत्तरी गाउपालिका,Rural Municipality,6
+Madhesh,मधेश,Mahottari,महोत्तरी,Pipara Rural Municipality,पिपरा गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Mahottari,महोत्तरी,Samsi Rural Municipality,साम्सी गाउपालिका,Rural Municipality,7
+Madhesh,मधेश,Mahottari,महोत्तरी,Sonama Rural Municipality,सोनमा गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Bhaktapur,भक्तपुर,Bhaktapur Municipality,भक्तपुर नगरपालिका,Municipality,10
+Bagmati,बागमती,Bhaktapur,भक्तपुर,Changunarayan Municipality,चाँगुनारायण नगरपालिका,Municipality,9
+Bagmati,बागमती,Bhaktapur,भक्तपुर,Suryabinayak Municipality,सूर्यविनायक नगरपालिका,Municipality,10
+Bagmati,बागमती,Bhaktapur,भक्तपुर,Madhyapur Thimi Municipality,मध्यपुर थिमी नगरपालिका,Municipality,9
+Bagmati,बागमती,Chitwan,चितवन,Bharatpur Metropolitan City,भरतपुर महानगरपालिका,Metropolitan City,29
+Bagmati,बागमती,Chitwan,चितवन,Kalika Municipality,कालिका नगरपालिका,Municipality,11
+Bagmati,बागमती,Chitwan,चितवन,Khairhani Municipality,खैरहनी नगरपालिका,Municipality,13
+Bagmati,बागमती,Chitwan,चितवन,Madi Municipality,माडी नगरपालिका,Municipality,9
+Bagmati,बागमती,Chitwan,चितवन,Ratnagar Municipality,रत्ननगर नगरपालिका,Municipality,16
+Bagmati,बागमती,Chitwan,चितवन,Rapti Municipality,राप्ती नगरपालिका,Municipality,13
+Bagmati,बागमती,Chitwan,चितवन,Ichchhakamana Rural Municipality,इच्छाकामना गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dhading,धादिंङ्ग,Dhunibeshi Municipality,धुनीबेंशी नगरपालिका,Municipality,9
+Bagmati,बागमती,Dhading,धादिंङ्ग,Nilkantha Municipality,निलकण्ठ नगरपालिका,Municipality,14
+Bagmati,बागमती,Dhading,धादिंङ्ग,Khaniyabas Rural Municipality,खनियाबास गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Dhading,धादिंङ्ग,Gajuri Rural Municipality,गजुरी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Dhading,धादिंङ्ग,Galchhi Rural Municipality,गल्छी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Dhading,धादिंङ्ग,Gangajamuna Rural Municipality,गङ्गाजमुना गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dhading,धादिंङ्ग,Jwalamukhi Rural Municipality,ज्वालामूखी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dhading,धादिंङ्ग,Thakre Rural Municipality,थाक्रे गाउपालिका,Rural Municipality,11
+Bagmati,बागमती,Dhading,धादिंङ्ग,Netrawati Dabjong Rural Municipality,नेत्रावती डबजोङ गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Dhading,धादिंङ्ग,Benighat Rorang Rural Municipality,बेनीघाट रोराङ्ग गाउपालिका,Rural Municipality,10
+Bagmati,बागमती,Dhading,धादिंङ्ग,Rubi Valley Rural Municipality,रुवी भ्याली गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Dhading,धादिंङ्ग,Siddhalek Rural Municipality,सिद्धलेक गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dhading,धादिंङ्ग,Tripurasundari Rural Municipality,त्रिपुरासुन्दरी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dolakha,दोलखा,Bhimeswor Municipality,भिमेश्वर नगरपालिका,Municipality,9
+Bagmati,बागमती,Dolakha,दोलखा,Jiri Municipality,जिरी नगरपालिका,Municipality,9
+Bagmati,बागमती,Dolakha,दोलखा,Kalinchok Rural Municipality,कालिन्चोक गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Dolakha,दोलखा,Melung Rural Municipality,मेलुङ्ग गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Dolakha,दोलखा,Bigu Rural Municipality,विगु गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Dolakha,दोलखा,Gaurishankar Rural Municipality,गौरीशङ्कर गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Dolakha,दोलखा,Baiteshowr Rural Municipality,वैतेश्वर गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Dolakha,दोलखा,Sailung Rural Municipality,शैलुङ्ग गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Dolakha,दोलखा,Tamakoshi Rural Municipality,तामाकोशी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Kathmandu Metropolitan City,काठमाण्डौं महानगरपालिका,Metropolitan City,32
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Gokarneshwar Municipality,गोकर्णेश्वर नगरपालिका,Municipality,9
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Kirtipur Municipality,कीर्तिपुर नगरपालिका,Municipality,10
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Kageshwari-Manohara Municipality,कागेश्वरी मनोहरा नगरपालिका,Municipality,9
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Chandragiri Municipality,चन्द्रागिरी नगरपालिका,Municipality,15
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Tokha Municipality,टोखा नगरपालिका,Municipality,11
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Tarakeshwar Municipality,तारकेश्वर नगरपालिका,Municipality,11
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Dakshinkali Municipality,दक्षिणकाली नगरपालिका,Municipality,9
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Nagarjun Municipality,नागार्जुन नगरपालिका,Municipality,10
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Budhalikantha Municipality,बुढानिलकण्ठ नगरपालिका,Municipality,13
+Bagmati,बागमती,Kathmandu,काठमाडौँ,Shankharapur Municipality,शङ्खरापुर नगरपालिका,Municipality,9
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Dhulikhel Municipality,धुलिखेल नगरपालिका,Municipality,12
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Namobuddha Municipality,नमोबुद्ध नगरपालिका,Municipality,11
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Panauti Municipality,पनौती नगरपालिका,Municipality,12
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Panchkhal Municipality,पाँचखाल नगरपालिका,Municipality,13
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Banepa Municipality,बनेपा नगरपालिका,Municipality,14
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Mandandeupur Municipality,मण्डनदेउपुर नगरपालिका,Municipality,12
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Khani Khola Rural Municipality,खानीखोला गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Chauri Deurali Rural Municipality,चौंरीदेउराली गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Temal Rural Municipality,तेमाल गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Bethanchok Rural Municipality,बेथानचोक गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Bhumlu Rural Municipality,भुम्लु गाउपालिका,Rural Municipality,10
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Mahabharat Rural Municipality,महाभारत गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Kavrepalanchok,काभ्रेपलान्चोक,Roshi Rural Municipality,रोशी गाउपालिका,Rural Municipality,12
+Bagmati,बागमती,Lalitpur,ललितपुर,Lalitpur Metropolitan City,ललितपुर महानगरपालिका,Metropolitan City,29
+Bagmati,बागमती,Lalitpur,ललितपुर,Mahalaxmi Municipality,महालक्ष्मी नगरपालिका,Municipality,10
+Bagmati,बागमती,Lalitpur,ललितपुर,Godawari Municipality,गोदावरी नगरपालिका,Municipality,14
+Bagmati,बागमती,Lalitpur,ललितपुर,Konjyosom Rural Municipality,कोन्ज्योसोम गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Lalitpur,ललितपुर,Bagmati Rural Municipality,बागमती गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Lalitpur,ललितपुर,Mahankal Rural Municipality,महाङ्काल गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Makwanpur,मकवानपुर,Hetauda Sub-Metropolitan City,हेटौडा उपमहानगरपालिका,Sub-Metropolitan City,19
+Bagmati,बागमती,Makwanpur,मकवानपुर,Thaha Municipality,थाहा नगरपालिका,Municipality,12
+Bagmati,बागमती,Makwanpur,मकवानपुर,Bhimphedi Rural Municipality,भिमफेदी गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Makwanpur,मकवानपुर,Makawanpurgadhi Rural Municipality,मकवानपुरगढी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Makwanpur,मकवानपुर,Manahari Rural Municipality,मनहरी गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Makwanpur,मकवानपुर,Raksirang Rural Municipality,राक्सिराङ्ग गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Makwanpur,मकवानपुर,Bakaiya Rural Municipality,बकैया गाउपालिका,Rural Municipality,12
+Bagmati,बागमती,Makwanpur,मकवानपुर,Bagmati Rural Municipality,बाग्मति गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Makwanpur,मकवानपुर,Kailash Rural Municipality,कैलाश गाउपालिका,Rural Municipality,10
+Bagmati,बागमती,Makwanpur,मकवानपुर,Indrasarowar Rural Municipality,इन्द्रसरोबर गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Nuwakot,नुवाकोट,Bidur Municipality,विदुर नगरपालिका,Municipality,13
+Bagmati,बागमती,Nuwakot,नुवाकोट,Belkotgadhi Municipality,बेलकोटगढी नगरपालिका,Municipality,13
+Bagmati,बागमती,Nuwakot,नुवाकोट,Kakani Rural Municipality,ककनी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Nuwakot,नुवाकोट,Panchakanya Rural Municipality,पञ्चकन्या गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Nuwakot,नुवाकोट,Likhu Rural Municipality,लिखु गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Nuwakot,नुवाकोट,Dupcheshwar Rural Municipality,दुप्चेश्वर गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Nuwakot,नुवाकोट,Shivapuri Rural Municipality,शिवपुरी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Nuwakot,नुवाकोट,Tadi Rural Municipality,तादी गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Nuwakot,नुवाकोट,Suryagadhi Rural Municipality,सुर्यगढी गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Nuwakot,नुवाकोट,Tarkeshwar Rural Municipality,तारकेश्वर गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Nuwakot,नुवाकोट,Kispang Rural Municipality,किस्पाङ गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Nuwakot,नुवाकोट,Myagang Rural Municipality,म्यगङ गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Ramechap,रामेछाप,Manthali Municipality,मन्थली नगरपालिका,Municipality,14
+Bagmati,बागमती,Ramechap,रामेछाप,Ramechhap Municipality,रामेछाप नगरपालिका,Municipality,9
+Bagmati,बागमती,Ramechap,रामेछाप,Umakunda Rural Municipality,उमाकुण्ड गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Ramechap,रामेछाप,Khandadevi Rural Municipality,खाँडादेवी गाउपालिका,Rural Municipality,9
+Bagmati,बागमती,Ramechap,रामेछाप,Doramba Rural Municipality,दोरम्बा गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Ramechap,रामेछाप,Gokulganga Rural Municipality,गोकुलगङ्गा गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Ramechap,रामेछाप,LikhuTamakoshi Rural Municipality,लिखु तामाकोशी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Ramechap,रामेछाप,Sunapati Rural Municipality,सुनापती गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Rasuwa,रसुवा,Kalika Rural Municipality,कालिका गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Rasuwa,रसुवा,Gosaikunda Rural Municipality,गोसाईकुण्ड गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Rasuwa,रसुवा,Naukunda Rural Municipality,नौकुण्ड गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Rasuwa,रसुवा,Parbatikunda Rural Municipality,आमाछोदिङमो गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Rasuwa,रसुवा,Uttargaya Rural Municipality,उत्तरगया गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Sindhuli,सिन्धुली,Kamalamai Municipality,कमलामाई नगरपालिका,Municipality,14
+Bagmati,बागमती,Sindhuli,सिन्धुली,Dudhauli Municipality,दुधौली नगरपालिका,Municipality,14
+Bagmati,बागमती,Sindhuli,सिन्धुली,Sunkoshi Rural Municipality,सुनकोशी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhuli,सिन्धुली,Hariharpurgadhi Rural Municipality,हरिहरपुरगढी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Sindhuli,सिन्धुली,Tinpatan Rural Municipality,तीनपाटन गाउपालिका,Rural Municipality,11
+Bagmati,बागमती,Sindhuli,सिन्धुली,Marin Rural Municipality,मरिण गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhuli,सिन्धुली,Golanjor Rural Municipality,गोलन्जर गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhuli,सिन्धुली,Phikkal Rural Municipality,फिक्कल गाउपालिका,Rural Municipality,6
+Bagmati,बागमती,Sindhuli,सिन्धुली,Ghyanglekh Rural Municipality,घ्याङलेख गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Chautara Sangachowkgadi Municipality,चौतारा साँगाचोकगढी नगरपालिका,Municipality,14
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Bahrabise Municipality,बाह्रविसे नगरपालिका,Municipality,9
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Melamchi Municipality,मेलम्ची नगरपालिका,Municipality,13
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Balephi Rural Municipality,बलेफी गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Sunkoshi Rural Municipality,सुनकोशी गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Indrawati Rural Municipality,ईन्द्रावती गाउपालिका,Rural Municipality,12
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Jugal Rural Municipality,जुगल गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Panchpokhari Rural Municipality,पाँचपोखरी थाङपाल गाउपालिका,Rural Municipality,8
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Bhotekoshi Rural Municipality,भोटेकोशी गाउपालिका,Rural Municipality,5
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Lisankhu Rural Municipality,लिसङ्खु पाखर गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Helambu Rural Municipality,हेलम्बु गाउपालिका,Rural Municipality,7
+Bagmati,बागमती,Sindhupalchok,सिन्धुपाल्चोक,Tripurasundari Rural Municipality,त्रिपुरासुन्दरी गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Baglung,बागलुङ,Baglung Municipality,बागलुङ नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Baglung,बागलुङ,Dhorpatan Municipality,ढोरपाटन नगरपालिका,Municipality,9
+Gandaki,गण्डकी,Baglung,बागलुङ,Galkot Municipality,गल्कोट नगरपालिका,Municipality,11
+Gandaki,गण्डकी,Baglung,बागलुङ,Jaimuni Municipality,जैमूनी नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Baglung,बागलुङ,Bareng Rural Municipality,वरेङ गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Baglung,बागलुङ,Khathekhola Rural Municipality,काठेखोला गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Baglung,बागलुङ,Taman Khola Rural Municipality,तमानखोला गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Baglung,बागलुङ,Tara Khola Rural Municipality,ताराखोला गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Baglung,बागलुङ,Nishi Khola Rural Municipality,निसीखोला गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Baglung,बागलुङ,Badigad Rural Municipality,वडिगाड गाउपालिका,Rural Municipality,10
+Gandaki,गण्डकी,Gorkha,गोरखा,Gorkha Municipality,गोरखा नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Gorkha,गोरखा,Palungtar Municipality,पालुङटार नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Gorkha,गोरखा,Sulikot Rural Municipality,बारपाक सुलिकोट गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Gorkha,गोरखा,Siranchowk Rural Municipality,सिरानचोक गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Gorkha,गोरखा,Ajirkot Rural Municipality,अजिरकोट गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Gorkha,गोरखा,Chumnubri Rural Municipality,चुमनुव्री गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Gorkha,गोरखा,Dharche Rural Municipality,धार्चे गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Gorkha,गोरखा,Bhimsen Thapa Rural Municipality,भिमसेनथापा गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Gorkha,गोरखा,Sahid Lakhan Rural Municipality,शहिद लखन गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Gorkha,गोरखा,Aarughat Rural Municipality,आरूघाट गाउपालिका,Rural Municipality,10
+Gandaki,गण्डकी,Gorkha,गोरखा,Gandaki Rural Municipality,गण्डकी गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Kaski,कास्की,Pokhara Metropolitan City,पोखरा महानगरपालिका,Metropolitan City,33
+Gandaki,गण्डकी,Kaski,कास्की,Annapurna Rural Municipality,अन्नपूर्ण गाउपालिका,Rural Municipality,11
+Gandaki,गण्डकी,Kaski,कास्की,Machhapuchchhre Rural Municipality,माछापुच्छ्रे गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Kaski,कास्की,Madi Rural Municipality,मादी गाउपालिका,Rural Municipality,12
+Gandaki,गण्डकी,Kaski,कास्की,Rupa Rural Municipality,रूपा गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Lamjung,लमजुङ,Besisahar Municipality,बेसीशहर नगरपालिका,Municipality,11
+Gandaki,गण्डकी,Lamjung,लमजुङ,Madhya Nepal Municipality,मध्यनेपाल नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Lamjung,लमजुङ,Rainas Municipality,रारइनास नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Lamjung,लमजुङ,Sundarbazar Municipality,सुन्दरबजार नगरपालिका,Municipality,11
+Gandaki,गण्डकी,Lamjung,लमजुङ,Dordi Rural Municipality,दोर्दी गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Lamjung,लमजुङ,Dudhpokhari Rural Municipality,दूधपोखरी गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Lamjung,लमजुङ,Kwhlosothar Rural Municipality,क्व्होलासोथार गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Lamjung,लमजुङ,Marsyangdi Rural Municipality,मर्स्याङदी गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Manang,मनाङ,Chame Rural Municipality,चामे गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Manang,मनाङ,Nason Rural Municipality,नासोँ गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Manang,मनाङ,NarpaBhumi Rural Municipality,नार्पा भूमि गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Manang,मनाङ,Manang Ngisyang Rural Municipality,मनाङ ङिस्याङ गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Mustang,मुस्ताङ,Gharpajhong Rural Municipality,घरपझोङ गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Mustang,मुस्ताङ,Thasang Rural Municipality,थासाङ गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Mustang,मुस्ताङ,Barhagaun Muktichhetra Rural Municipality,वारागुङ मुक्तिक्षेत्र गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Mustang,मुस्ताङ,Lomanthang Rural Municipality,लोमन्थाङ गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Mustang,मुस्ताङ,Lo-Ghekar Damodarkunda Rural Municipality,लो-घेकर दामोदरकुण्ड गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Beni Municipality,बेनी नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Annapurna Rural Municipality,अन्नपुर्ण गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Dhaulagiri Rural Municipality,धवलागिरी गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Mangala Rural Municipality,मंगला गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Malika Rural Municipality,मालिका गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Myagdi,म्याग्दी,Raghuganga Rural Municipality,रघुगंगा गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Kawasoti Municipality,कावासोती नगरपालिका,Municipality,17
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Gaindakot Municipality,गैडाकोट नगरपालिका,Municipality,18
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Devachuli Municipality,देवचुली नगरपालिका,Municipality,17
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Madhya Bindu Municipality,मध्यविन्दु नगरपालिका,Municipality,15
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Baudikali Rural Municipality,बौदीकाली गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Bulingtar Rural Municipality,बुलिङटार गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Binayi Tribeni Rural Municipality,विनयी त्रिवेणी गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Nawalpur,नवलपुर,Hupsekot Rural Municipality,हुप्सेकोट गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Parwat,पर्वत,Kushma Municipality,कुश्मा नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Parwat,पर्वत,Phalewas Municipality,फलेवास नगरपालिका,Municipality,11
+Gandaki,गण्डकी,Parwat,पर्वत,Jaljala Rural Municipality,जलजला गाउपालिका,Rural Municipality,9
+Gandaki,गण्डकी,Parwat,पर्वत,Paiyun Rural Municipality,पैयूं गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Parwat,पर्वत,Mahashila Rural Municipality,महाशिला गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Parwat,पर्वत,Modi Rural Municipality,मोदी गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Parwat,पर्वत,Bihadi Rural Municipality,विहादी गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Galyang Municipality,गल्याङ नगरपालिका,Municipality,11
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Chapakot Municipality,चापाकोट नगरपालिका,Municipality,10
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Putalibazar Municipality,पुतलीबजार नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Bheerkot Municipality,भीरकोट नगरपालिका,Municipality,9
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Waling Municipality,वालिङ नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Arjun Chaupari Rural Municipality,अर्जुनचौपारी गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Aandhikhola Rural Municipality,आँधिखोला गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Kaligandaki Rural Municipality,कालीगण्डकी गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Phedikhola Rural Municipality,फेदीखोला गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Harinas Rural Municipality,हरिनास गाउपालिका,Rural Municipality,7
+Gandaki,गण्डकी,Syangja,स्याङग्जा,Biruwa Rural Municipality,बिरुवा गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Tanahun,तनहुँ,Bhanu Municipality,भानु नगरपालिका,Municipality,13
+Gandaki,गण्डकी,Tanahun,तनहुँ,Bhimad Municipality,भिमाद नगरपालिका,Municipality,9
+Gandaki,गण्डकी,Tanahun,तनहुँ,Byas Municipality,व्यास नगरपालिका,Municipality,14
+Gandaki,गण्डकी,Tanahun,तनहुँ,Suklagandaki Municipality,शुक्लागण्डकी नगरपालिका,Municipality,12
+Gandaki,गण्डकी,Tanahun,तनहुँ,AnbuKhaireni Rural Municipality,आँबुखैरेनी गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Tanahun,तनहुँ,Devghat Rural Municipality,देवघाट गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Tanahun,तनहुँ,Bandipur Rural Municipality,वन्दिपुर गाउपालिका,Rural Municipality,6
+Gandaki,गण्डकी,Tanahun,तनहुँ,Rishing Rural Municipality,ऋषिङ्ग गाउपालिका,Rural Municipality,8
+Gandaki,गण्डकी,Tanahun,तनहुँ,Ghiring Rural Municipality,घिरिङ गाउपालिका,Rural Municipality,5
+Gandaki,गण्डकी,Tanahun,तनहुँ,Myagde Rural Municipality,म्याग्दे गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Kapilvastu Municipality,कपिलवस्तु नगरपालिका,Municipality,12
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Banganga Municipality,बाणगंगा नगरपालिका,Municipality,11
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Buddhabhumi Municipality,बुद्धभुमी नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Shivaraj Municipality,शिवराज नगरपालिका,Municipality,11
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Krishnanagar Municipality,कृष्णनगर नगरपालिका,Municipality,12
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Maharajgunj Municipality,महाराजगंज नगरपालिका,Municipality,11
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Mayadevi Rural Municipality,मायादेवी गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Yashodhara Rural Municipality,यसोधरा गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Suddhodan Rural Municipality,सुद्धोधन गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Kapilvastu,कपिलवस्तु,Bijaynagar Rural Municipality,विजयनगर गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Parasi,परासी,Bardaghat Municipality,बर्दघाट नगरपालिका,Municipality,16
+Lumbini,लुम्बिनी,Parasi,परासी,Ramgram Municipality,रामग्राम नगरपालिका,Municipality,18
+Lumbini,लुम्बिनी,Parasi,परासी,Sunwal Municipality,सुनवल नगरपालिका,Municipality,13
+Lumbini,लुम्बिनी,Parasi,परासी,Susta Rural Municipality,सुस्ता गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Parasi,परासी,Palhi Nandan Rural Municipality,पाल्हीनन्दन गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Parasi,परासी,Pratappur Rural Municipality,प्रतापपुर गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Parasi,परासी,Sarawal Rural Municipality,सरावल गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Butwal Sub-Metropolitan City,बुटवल उपमहानगरपालिका,Sub-Metropolitan City,19
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Devdaha Municipality,देवदह नगरपालिका,Municipality,12
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Lumbini Sanskritik Municipality,लुम्बिनी सांस्कृतिक नगरपालिका,Municipality,13
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Sainamaina Municipality,सैनामैना नगरपालिका,Municipality,11
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Siddharthanagar Municipality,सिद्धार्थनगर नगरपालिका,Municipality,13
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Tilottama Municipality,तिलोत्तमा नगरपालिका,Municipality,17
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Gaidahawa Rural Municipality,गैडहवा गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Kanchan Rural Municipality,कन्चन गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Kotahimai Rural Municipality,कोटहीमाई गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Marchawari Rural Municipality,मर्चवारी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Mayadevi Rural Municipality,मायादेवी गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Omsatiya Rural Municipality,ओमसतिया गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Rohini Rural Municipality,रोहिणी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Sammarimai Rural Municipality,सम्मरीमाई गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Siyari Rural Municipality,सियारी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rupandehi,रुपन्देही,Suddodhan Rural Municipality,शुद्धोधन गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Sandhikharka Municipality,सन्धिखर्क नगरपालिका,Municipality,12
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Sitganga Municipality,शितगंगा नगरपालिका,Municipality,14
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Bhumikasthan Municipality,भूमिकास्थान नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Chhatradev Rural Municipality,छत्रदेव गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Panini Rural Municipality,पाणिनी गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Arghakhanchi,अर्घाखाँची,Malarani Rural Municipality,मालारानी गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Resunga Municipality,रेसुङ्गा नगरपालिका,Municipality,14
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Musikot Municipality,मुसिकोट नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Rurukshetra Rural Municipality,रुरुक्षेत्र गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Chhatrakot Rural Municipality,छत्रकोट गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Gulmidarbar Rural Municipality,गुल्मी दरबार गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Chandrakot Rural Municipality,चन्द्रकोट गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Satyawati Rural Municipality,सत्यवती गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Dhurkot Rural Municipality,धुर्कोट गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Kaligandaki Rural Municipality,कालीगण्डकी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Isma Rural Municipality,ईस्मा गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Malika Rural Municipality,मालिका गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Gulmi,गुल्मी,Madane Rural Municipality,मदाने गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Tansen Municipality,तानसेन नगरपालिका,Municipality,14
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Rampur Municipality,रामपुर नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Rainadevi Chhahara Rural Municipality,रैनादेवी छहरा गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Ripdikot Rural Municipality,रिब्दिकोट गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Bagnaskali Rural Municipality,बगनासकाली गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Rambha Rural Municipality,रम्भा गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Purbakhola Rural Municipality,पूर्वखोला गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Nisdi Rural Municipality,निस्दी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Mathagadhi Rural Municipality,माथागढी गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Palpa,पाल्पा,Tinahu Rural Municipality,तिनाउ गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Dang,दाङ,Ghorahi Sub-Metropolitan City,घोराही उपमहानगरपालिका,Sub-Metropolitan City,19
+Lumbini,लुम्बिनी,Dang,दाङ,Tulsipur Sub-Metropolitan City,तुल्सीपुर उपमहानगरपालिका,Sub-Metropolitan City,19
+Lumbini,लुम्बिनी,Dang,दाङ,Lamahi Municipality,लमही नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Dang,दाङ,Gadhawa Rural Municipality,गढवा गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Dang,दाङ,Rajpur Rural Municipality,राजपुर गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Dang,दाङ,Shantinagar Rural Municipality,शान्तिनगर गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Dang,दाङ,Rapti Rural Municipality,राप्ती गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Dang,दाङ,Banglachuli Rural Municipality,बंगलाचुली गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Dang,दाङ,Dangisharan Rural Municipality,दंगीशरण गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Dang,दाङ,Babai Rural Municipality,बबई गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Sworgadwari Municipality,स्वर्गद्वारी नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Pyuthan Municipality,प्यूठान नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Mandavi Rural Municipality,माण्डवी गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Sarumarani Rural Municipality,सरुमारानी गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Ayirawati Rural Municipality,ऐरावती गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Mallarani Rural Municipality,मल्लरानी गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Jhimruk Rural Municipality,झिमरुक गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Naubahini Rural Municipality,नौवहिनी गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Pyuthan,प्युठान,Gaumukhi Rural Municipality,गौमुखी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Rolpa Municipality,रोल्पा नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Runtigadi Rural Municipality,रुन्टीगढी गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Triveni Rural Municipality,त्रिवेणी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Sunil Smiriti Rural Municipality,सुनिल स्मृति गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Lungri Rural Municipality,लुङग्री गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Sunchhahari Rural Municipality,सुनछहरी गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Thawang Rural Municipality,थवाङ गाउपालिका,Rural Municipality,5
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Madi Rural Municipality,माडी गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,GangaDev Rural Municipality,गंगादेव गाउपालिका,Rural Municipality,7
+Lumbini,लुम्बिनी,Rolpa,रोल्पा,Pariwartan Rural Municipality,परिवर्तन गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Eastern Rukum,पूर्वी रूकुम,Putha Uttarganga Rural Municipality,पुथा उत्तरगंगा गाउपालिका,Rural Municipality,14
+Lumbini,लुम्बिनी,Eastern Rukum,पूर्वी रूकुम,Bhume Rural Municipality,भूमे गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Eastern Rukum,पूर्वी रूकुम,Sisne Rural Municipality,सिस्ने गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Banke,बाँके,Nepalgunj Sub-Metropolitan City,नेपालगंज उपमहानगरपालिका,Sub-Metropolitan City,23
+Lumbini,लुम्बिनी,Banke,बाँके,Kohalpur Municipality,कोहलपुर नगरपालिका,Municipality,15
+Lumbini,लुम्बिनी,Banke,बाँके,Rapti-Sonari Rural Municipality,राप्ती सोनारी गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Banke,बाँके,Narainapur Rural Municipality,नरैनापुर गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Banke,बाँके,Duduwa Rural Municipality,डुडुवा गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Banke,बाँके,Janaki Rural Municipality,जानकी गाउपालिका,Rural Municipality,6
+Lumbini,लुम्बिनी,Banke,बाँके,Khajura Rural Municipality,खजुरा गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Banke,बाँके,Baijanath Rural Municipality,बैजनाथ गाउपालिका,Rural Municipality,8
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Gulariya Municipality,गुलरिया नगरपालिका,Municipality,12
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Rajapur Municipality,राजापुर नगरपालिका,Municipality,10
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Madhuwan Municipality,मधुवन नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Thakurbaba Municipality,ठाकुरबाबा नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Basgadhi Municipality,बाँसगढी नगरपालिका,Municipality,9
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Barbardiya Municipality,बारबर्दिया नगरपालिका,Municipality,11
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Badhaiyatal Rural Municipality,बढैयाताल गाउपालिका,Rural Municipality,9
+Lumbini,लुम्बिनी,Bardiya,बर्दिया,Geruwa Rural Municipality,गेरुवा गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,Aathabiskot Municipality,आठबिसकोट नगरपालिका,Municipality,14
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,Musikot Municipality,मुसिकोट नगरपालिका,Municipality,14
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,Chaurjahari Municipality,चौरजहारी नगरपालिका,Municipality,14
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,SaniBheri Rural Municipality,सानी भेरी गाउपालिका,Rural Municipality,11
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,Triveni Rural Municipality,त्रिवेणी गाउपालिका,Rural Municipality,10
+Karnali,कर्णाली,Western Rukum,रुकुम पश्चिम,Banphikot Rural Municipality,बाँफिकोट गाउपालिका,Rural Municipality,10
+Karnali,कर्णाली,Salyan,सल्यान,Kumakh Rural Municipality,कुमाख गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Salyan,सल्यान,Kalimati Rural Municipality,कालिमाटी गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Salyan,सल्यान,Chhatreshwari Rural Municipality,छत्रेश्वरी गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Salyan,सल्यान,Darma Rural Municipality,दार्मा गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Salyan,सल्यान,Kapurkot Rural Municipality,कपुरकोट गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Salyan,सल्यान,Triveni Rural Municipality,त्रिवेणी गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Salyan,सल्यान,Siddha Kumakh Rural Municipality,सिद्ध कुमाख गाउपालिका,Rural Municipality,5
+Karnali,कर्णाली,Salyan,सल्यान,Bagchaur Municipality,बागचौर नगरपालिका,Municipality,12
+Karnali,कर्णाली,Salyan,सल्यान,Shaarda Municipality,शारदा नगरपालिका,Municipality,15
+Karnali,कर्णाली,Salyan,सल्यान,Bangad Kupinde Municipality,बनगाड कुपिण्डे नगरपालिका,Municipality,12
+Karnali,कर्णाली,Dolpa,डोल्पा,Mudkechula Rural Municipality,मुड्केचुला गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Dolpa,डोल्पा,Kaike Rural Municipality,काईके गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Dolpa,डोल्पा,She Phoksundo Rural Municipality,शे फोक्सुन्डो गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Dolpa,डोल्पा,Jagadulla Rural Municipality,जगदुल्ला गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dolpa,डोल्पा,Dolpo Buddha Rural Municipality,डोल्पो बुद्ध गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dolpa,डोल्पा,Chharka Tongsong Rural Municipality,छार्का ताङसोङ गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dolpa,डोल्पा,Thuli Bheri Municipality,ठूली भेरी नगरपालिका,Municipality,11
+Karnali,कर्णाली,Dolpa,डोल्पा,Tripurasundari Municipality,त्रिपुरासुन्दरी नगरपालिका,Municipality,11
+Karnali,कर्णाली,Humla,हुम्ला,Simkot Rural Municipality,सिमकोट गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Humla,हुम्ला,Sarkegad Rural Municipality,सर्केगाड गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Humla,हुम्ला,Adanchuli Rural Municipality,अदानचुली गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Humla,हुम्ला,Kharpunath Rural Municipality,खार्पुनाथ गाउपालिका,Rural Municipality,5
+Karnali,कर्णाली,Humla,हुम्ला,Tanjakot Rural Municipality,ताँजाकोट गाउपालिका,Rural Municipality,5
+Karnali,कर्णाली,Humla,हुम्ला,Chankheli Rural Municipality,चंखेली गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Humla,हुम्ला,Namkha Rural Municipality,नाम्खा गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Jumla,जुम्ला,Tatopani Rural Municipality,तातोपानी गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Jumla,जुम्ला,Patarasi Rural Municipality,पातारासी गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Jumla,जुम्ला,Tila Rural Municipality,तिला गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Jumla,जुम्ला,Kanaka Sundari Rural Municipality,कनकासुन्दरी गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Jumla,जुम्ला,Sinja Rural Municipality,सिंजा गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Jumla,जुम्ला,Hima Rural Municipality,हिमा गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Jumla,जुम्ला,Guthichaur Rural Municipality,गुठिचौर गाउपालिका,Rural Municipality,5
+Karnali,कर्णाली,Jumla,जुम्ला,Chandannath Municipality,चन्दननाथ नगरपालिका,Municipality,10
+Karnali,कर्णाली,Kalikot,कालिकोट,Khandachakra Municipality,खाँडाचक्र नगरपालिका,Municipality,11
+Karnali,कर्णाली,Kalikot,कालिकोट,Raskot Municipality,रास्कोट नगरपालिका,Municipality,9
+Karnali,कर्णाली,Kalikot,कालिकोट,Tilagufa Municipality,तिलागुफा नगरपालिका,Municipality,11
+Karnali,कर्णाली,Kalikot,कालिकोट,Narharinath Rural Municipality,नरहरिनाथ गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Kalikot,कालिकोट,Palata Rural Municipality,पलाता गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Kalikot,कालिकोट,Shubha Kalika Rural Municipality,शुभ कालीका गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Kalikot,कालिकोट,Sanni Triveni Rural Municipality,सान्नी त्रिवेणी गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Kalikot,कालिकोट,Pachaljharana Rural Municipality,पचालझरना गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Kalikot,कालिकोट,Mahawai Rural Municipality,महावै गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Mugu,मुगु,Khatyad Rural Municipality,खत्याड गाउपालिका,Rural Municipality,11
+Karnali,कर्णाली,Mugu,मुगु,Soru Rural Municipality,सोरु गाउपालिका,Rural Municipality,11
+Karnali,कर्णाली,Mugu,मुगु,Mugum Karmarong Rural Municipality,मुगुम कार्मारोंग गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Mugu,मुगु,Chhayanath Rara Municipality,छायाँनाथ रारा नगरपालिका,Municipality,14
+Karnali,कर्णाली,Surkhet,सुर्खेत,Simta Rural Municipality,सिम्ता गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Surkhet,सुर्खेत,Barahatal Rural Municipality,बराहताल गाउपालिका,Rural Municipality,10
+Karnali,कर्णाली,Surkhet,सुर्खेत,Chaukune Rural Municipality,चौकुने गाउपालिका,Rural Municipality,10
+Karnali,कर्णाली,Surkhet,सुर्खेत,Chingad Rural Municipality,चिङ्गाड गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Surkhet,सुर्खेत,Gurbhakot Municipality,गुर्भाकोट नगरपालिका,Municipality,14
+Karnali,कर्णाली,Surkhet,सुर्खेत,Birendranagar Municipality,बीरेन्द्रनगर नगरपालिका,Municipality,16
+Karnali,कर्णाली,Surkhet,सुर्खेत,Bheriganga Municipality,भेरीगंगा नगरपालिका,Municipality,13
+Karnali,कर्णाली,Surkhet,सुर्खेत,Panchapuri Municipality,पञ्चपुरी नगरपालिका,Municipality,11
+Karnali,कर्णाली,Surkhet,सुर्खेत,Lekbeshi Municipality,लेकवेशी नगरपालिका,Municipality,10
+Karnali,कर्णाली,Dailekh,दैलेख,Dullu Municipality,दुल्लु नगरपालिका,Municipality,13
+Karnali,कर्णाली,Dailekh,दैलेख,Gurans Rural Municipality,गुराँस गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Dailekh,दैलेख,Bhairabi Rural Municipality,भैरवी गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Dailekh,दैलेख,Naumule Rural Municipality,नौमुले गाउपालिका,Rural Municipality,8
+Karnali,कर्णाली,Dailekh,दैलेख,Mahabu Rural Municipality,महावु गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dailekh,दैलेख,Thantikandh Rural Municipality,ठाँटीकाँध गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dailekh,दैलेख,Bhagawatimai Rural Municipality,भगवतीमाई गाउपालिका,Rural Municipality,7
+Karnali,कर्णाली,Dailekh,दैलेख,Dungeshwar Rural Municipality,डुंगेश्वर गाउपालिका,Rural Municipality,6
+Karnali,कर्णाली,Dailekh,दैलेख,Aathabis Municipality,आठबीस नगरपालिका,Municipality,9
+Karnali,कर्णाली,Dailekh,दैलेख,Narayan Municipality,नारायण नगरपालिका,Municipality,11
+Karnali,कर्णाली,Dailekh,दैलेख,Chamunda Bindrasaini Municipality,चामुण्डा विन्द्रासैनी नगरपालिका,Municipality,9
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Chhedagad Municipality,छेडागाड नगरपालिका,Municipality,13
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Bheri Municipality,भेरी नगरपालिका,Municipality,13
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Nalgad Municipality,नलगाड नगरपालिका,Municipality,13
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Junichande Rural Municipality,जुनीचाँदे गाउपालिका,Rural Municipality,11
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Kuse Rural Municipality,कुसे गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Barekot Rural Municipality,बारेकोट गाउपालिका,Rural Municipality,9
+Karnali,कर्णाली,Jajarkot,जाजरकोट,Shivalaya Rural Municipality,शिवालय गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Mahakali Municipality,महाकाली नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Shailyashikhar Municipality,शैल्यशिखर नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Naugad Rural Municipality,नौगाड गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Malikarjun Rural Municipality,मालिकार्जुन गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Marma Rural Municipality,मार्मा गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Lekam Rural Municipality,लेकम गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Duhun Rural Municipality,दुहुँ गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Vyans Rural Municipality,ब्याँस गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Darchula,दार्चुला,Apihimal Rural Municipality,अपिहिमाल गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Jayaprithvi Municipality,जयपृथ्वी नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Bungal Municipality,बुंगल नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Kedarsyu Rural Municipality,केदारस्युँ गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Thalara Rural Municipality,थलारा गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Bitthadchir Rural Municipality,वित्थडचिर गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Chhabis Pathibhera Rural Municipality,छबिसपाथिभेरा गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Khaptadchhanna Rural Municipality,खप्तडछान्ना गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Masta Rural Municipality,मष्टा गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Durgathali Rural Municipality,दुर्गाथली गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Talkot Rural Municipality,तलकोट गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Surma Rural Municipality,सूर्मा गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Bajhang,बझाङ,Saipal Rural Municipality,साइपाल गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Badimalika Municipality,बडीमालिका नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Triveni Municipality,त्रिवेणी नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Budhiganga Municipality,बुढीगंगा नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Budhinanda Municipality,बुढीनन्दा नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Khaptad Chhededaha Rural Municipality,खप्तड छेडेदह गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Swami Kartik Khapar Rural Municipality,स्वामीकार्तिक खापर गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Jagannath Rural Municipality,जगन्‍नाथ गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Himali Rural Municipality,हिमाली गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Bajura,बाजुरा,Gaumul Rural Municipality,गौमुल गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Dashrathchanda Municipality,दशरथचन्द नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Patan Municipality,पाटन नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Melauli Municipality,मेलौली नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Purchaudi Municipality,पुर्चौडी नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Dogdakedar Rural Municipality,दोगडाकेदार गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Dilashaini Rural Municipality,डीलासैनी गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Sigas Rural Municipality,सिगास गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Pancheshwar Rural Municipality,पञ्चेश्वर गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Surnaya Rural Municipality,सुर्नया गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Baitadi,बैतडी,Shivanath Rural Municipality,शिवनाथ गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Dipayal Silgadhi Municipality,दिपायल सिलगढी नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Shikhar Municipality,शिखर नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Aadarsha Rural Municipality,आदर्श गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Purbichauki Rural Municipality,पूर्वीचौकी गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,K.I.Singh Rural Municipality,के.आई.सिं. गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Jorayal Rural Municipality,जोरायल गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Sayal Rural Municipality,सायल गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Bogatan-Phudsil Rural Municipality,बोगटान फुड्सिल गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Doti,डोटी,Badikedar Rural Municipality,बडीकेदार गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Ramaroshan Rural Municipality,रामारोशन गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Chaurpati Rural Municipality,चौरपाटी गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Turmakhand Rural Municipality,तुर्माखाँद गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Mellekh Rural Municipality,मेल्लेख गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Dhakari Rural Municipality,ढकारी गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Bannigadi Jayagad Rural Municipality,बान्निगढी जयगढ गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Mangalsen Municipality,मंगलसेन नगरपालिका,Municipality,14
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Kamalbazar Municipality,कमलबजार नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Sanfebagar Municipality,साँफेबगर नगरपालिका,Municipality,14
+Sudurpashchim,सुदूरपश्चिम,Acham,अछाम,Panchadewal Binayak Municipality,पन्चदेवल विनायक नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Navadurga Rural Municipality,नवदुर्गा गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Aalitaal Rural Municipality,आलिताल गाउपालिका,Rural Municipality,8
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Ganyapadhura Rural Municipality,गन्यापधुरा गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Bhageshwar Rural Municipality,भागेश्वर गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Ajaymeru Rural Municipality,अजयमेरु गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Amargadhi Municipality,अमरगढी नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Dadeldhura,डडेलधुरा,Parshuram Municipality,परशुराम नगरपालिका,Municipality,12
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Bhimdatta Municipality,भीमदत्त नगरपालिका,Municipality,19
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Punarbas Municipality,पुर्नवास नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Bedkot Municipality,वेदकोट नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Mahakali Municipality,माहाकाली नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Shuklaphanta Municipality,शुक्लाफाँटा नगरपालिका,Municipality,12
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Belauri Municipality,बेलौरी नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Krishnapur Municipality,कृष्णपुर नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Laljhadi Rural Municipality,लालझाडी गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Kanchanpur,कञ्चनपुर,Beldandi Rural Municipality,बेलडाडी गाउपालिका,Rural Municipality,5
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Janaki Rural Municipality,जानकी गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Kailari Rural Municipality,कैलारी गाउपालिका,Rural Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Joshipur Rural Municipality,जोशीपुर गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Bardagoriya Rural Municipality,बर्दगोरिया गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Mohanyal Rural Municipality,मोहन्याल गाउपालिका,Rural Municipality,7
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Chure Rural Municipality,चुरे गाउपालिका,Rural Municipality,6
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Tikapur Municipality,टिकापुर नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Ghodaghodi Municipality,घोडाघोडी नगरपालिका,Municipality,12
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Lamkichuha Municipality,लम्कीचुहा नगरपालिका,Municipality,10
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Bhajni Municipality,भजनी नगरपालिका,Municipality,9
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Godawari Municipality,गोदावरी नगरपालिका,Municipality,12
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Gauriganga Municipality,गौरीगंगा नगरपालिका,Municipality,11
+Sudurpashchim,सुदूरपश्चिम,Kailali,कैलाली,Dhangadhi Sub-Metropolitan City,धनगढी उपमहानगरपालिका,Sub-Metropolitan City,19

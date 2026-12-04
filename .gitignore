@@ -1,0 +1,17 @@
+# Never commit patient data or databases
+*.xls
+*.xlsx
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.db
+*.db-*
+*.sqlite
+config.ini
+data/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

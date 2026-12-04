@@ -1,0 +1,24 @@
+code,name_en,name_ne,unit,loinc,printed_names
+hba1c,HbA1c,एचबीए१सी,%,4548-4,HbA1c; Hb A1c; Glycosylated haemoglobin; Glycated hemoglobin
+glucose,Fasting blood glucose,खाली पेटको रगतमा चिनी,mg/dL,1558-6,Fasting blood glucose; Glucose fasting; Fasting plasma sugar; FBS
+glucose_pp,Blood glucose after a meal,खाना खाएपछिको रगतमा चिनी,mg/dL,1521-4,Post prandial blood glucose; Glucose PP; PPBS; Blood sugar PP
+insulin,Fasting insulin,खाली पेटको इन्सुलिन,µIU/mL,20448-7,Insulin; Insulin fasting; Fasting insulin; Insulin serum
+tg,Triglycerides,ट्राइग्लिसराइड,mg/dL,2571-8,Triglycerides; Triglyceride - serum; TG
+hdl,HDL cholesterol,एचडीएल कोलेस्टेरोल,mg/dL,2085-9,HDL cholesterol; HDL-C; HDL
+ldl,LDL cholesterol,एलडीएल कोलेस्टेरोल,mg/dL,13457-7,LDL cholesterol; LDL-C; LDL (calculated); LDL (direct)
+total_cholesterol,Total cholesterol,कुल कोलेस्टेरोल,mg/dL,2093-3,Total cholesterol; Cholesterol total; Serum cholesterol
+creatinine,Creatinine,क्रियटिनिन,mg/dL,2160-0,Creatinine; Serum creatinine; Creatinine - serum
+uric_acid,Uric acid,युरिक एसिड,mg/dL,3084-1,Uric acid; Serum uric acid
+alt,ALT (SGPT),एएलटी (एसजीपीटी),U/L,1742-6,SGPT; ALT; ALT (SGPT); Alanine aminotransferase
+ast,AST (SGOT),एएसटी (एसजीओटी),U/L,1920-8,SGOT; AST; AST (SGOT); Aspartate aminotransferase
+ggt,GGT,जीजीटी,U/L,2324-2,GGT; Gamma GT; Gamma glutamyl transferase
+hscrp,hs-CRP,एचएस-सीआरपी,mg/L,30522-7,hs-CRP; hsCRP; High sensitivity C-reactive protein
+urine_protein,Urine protein,पिसाबमा प्रोटिन,mg/dL,2888-6,Urine protein; Protein urine
+urine_creatinine,Urine creatinine,पिसाबमा क्रियटिनिन,mg/dL,2161-8,Urine creatinine; Creatinine urine
+urine_albumin,Urine albumin,पिसाबमा एल्बुमिन,mg/L,14957-5,Urine microalbumin; Urine albumin; Microalbumin
+tsh,TSH,टीएसएच,mIU/L,3016-3,TSH; Thyroid stimulating hormone; TSH (3rd generation); TSH ultrasensitive
+ft3,Free T3,फ्री टी३,pg/mL,3051-0,FT3; Free T3
+ft4,Free T4,फ्री टी४,ng/dL,3024-7,FT4; Free T4
+haemoglobin,Haemoglobin,हेमोग्लोबिन,g/dL,718-7,Haemoglobin; Hemoglobin; Hb
+vitamin_d,Vitamin D (25-OH),भिटामिन डी,ng/mL,62292-8,Vitamin D; 25-OH vitamin D; Vit D
+vitamin_b12,Vitamin B12,भिटामिन बी१२,pg/mL,2132-9,Vitamin B12; Vit B12

@@ -1,0 +1,468 @@
+"""The concept dictionary: one definition for every item the Register records."""
+from __future__ import annotations
+
+import csv
+import functools
+import os
+import re
+
+HERE = os.path.dirname(__file__)
+
+
+def _read(name: str) -> list[dict]:
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+@functools.lru_cache(maxsize=1)
+def concepts() -> dict[str, dict]:
+    out = {}
+    for r in _read("concepts.csv"):
+        r["answers"] = [a for a in r["answers"].split("|") if a]
+        for k in ("absolute_low", "absolute_high"):
+            r[k] = float(r[k]) if r[k] else None
+        out[r["id"]] = r
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def medicines() -> list[dict]:
+    return _read("medicines.csv")
+
+
+def medicine_lookup() -> dict[str, dict]:
+    """word as written (lower case) -> row"""
+    return {m["as written"].lower(): m for m in medicines()}
+
+
+REPEATING = {"medicines", "conditions", "allergies"}  # sets entered as rows of a table
+
+
+@functools.lru_cache(maxsize=4)
+def form(name: str) -> dict | None:
+    items = [r for r in _read("forms.csv") if r["form"] == name]
+    if not items:
+        return None
+    cs = concepts()
+    sections = []
+    for it in sorted(items, key=lambda r: int(r["order"])):
+        key = it["item"]
+        if key in cs:
+            sections.append({"set": key, "repeating": False, "concepts": [cs[key]]})
+        else:
+            members = [c for c in cs.values() if c["set"] == key or c["set"] == f"panel: {key}"]
+            sections.append({"set": key, "repeating": key in REPEATING, "concepts": members})
+    return {"name": name, "sections": sections}
+
+
+# multiply a value in the alternative unit by this factor to get the stored unit
+SI_FACTORS = {"glucose": ("mmol/L", 18.0), "glucose_pp": ("mmol/L", 18.0), "tg": ("mmol/L", 88.57),
+              "hdl": ("mmol/L", 38.67), "ldl": ("mmol/L", 38.67), "total_cholesterol": ("mmol/L", 38.67),
+              "creatinine": ("µmol/L", 1 / 88.4), "uric_acid": ("µmol/L", 1 / 59.48)}
+
+
+def to_stored_unit(concept_id: str, value: float, unit: str | None) -> float:
+    if unit and concept_id in SI_FACTORS and unit == SI_FACTORS[concept_id][0]:
+        return value * SI_FACTORS[concept_id][1]
+    if unit == "mmol/mol" and concept_id == "hba1c":
+        return value * 0.0915 + 2.15
+    return value
+
+
+def validate(concept_id: str, raw, unit: str | None = None) -> tuple[object, str | None]:
+    """-> (clean value, error message or None). Blank means 'not entered'."""
+    c = concepts().get(concept_id)
+    if c is None:
+        return None, f"unknown item {concept_id}"
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None, None
+    dt = c["datatype"]
+    if dt == "Numeric":
+        try:
+            v = float(str(raw).replace(",", "."))
+        except ValueError:
+            return None, f"{c['name_en']}: not a number"
+        v = round(to_stored_unit(concept_id, v, unit), 3)
+        lo, hi = c["absolute_low"], c["absolute_high"]
+        if (lo is not None and v < lo) or (hi is not None and v > hi):
+            return None, f"{c['name_en']}: {v:g} looks like a typing mistake (expected {lo:g}–{hi:g} {c['units']})"
+        return v, None
+    if dt == "Coded" and c["answers"] and c["set"] != "conditions" and c["id"] != "medicine":
+        if str(raw) not in c["answers"]:
+            return None, f"{c['name_en']}: '{raw}' is not one of the choices"
+        return str(raw), None
+    if dt == "Boolean":
+        return (1 if raw in (True, 1, "1", "true", "yes") else None), None
+    if dt == "Date":
+        # medicine start/stop may be only a year (old history the patient remembers)
+        pat = r"\d{4}(-\d{2}(-\d{2})?)?" if c["id"] in ("medicine_start", "medicine_stop") else r"\d{4}-\d{2}-\d{2}"
+        if not re.fullmatch(pat, str(raw)):
+            return None, f"{c['name_en']}: date must be YYYY-MM-DD" + (" or a year" if "?" in pat else "")
+        return str(raw), None
+    return str(raw).strip()[:4000], None
+
+
+# ---------------------------------------------------------------- Nepal drug index
+_DRUGS: list[dict] | None = None
+UNIT_SHORT = {"MILLIGRAM": "mg", "MICROGRAM": "mcg", "GRAM": "g", "MILLILITER": "ml", "MILLILITRE": "ml", "LITER": "L",
+              "INTERNATIONAL UNIT": "IU", "UNIT": "units", "PERCENT": "%", "% W/W": "% w/w", "% W/V": "% w/v"}
+
+
+def load_drug_index(path: str | None) -> int:
+    """Read the DDA Nepal registered-drug list (abhilekh-nepal-drugs.zip or its drugs.csv). Returns rows loaded."""
+    global _DRUGS, _GENERICS, _DDA_IX
+    _DRUGS, _GENERICS, _DDA_IX = [], None, None
+    if not path or not os.path.exists(path):
+        return 0
+    import io
+    import zipfile
+
+    if path.lower().endswith(".zip"):
+        with zipfile.ZipFile(path) as z:
+            name = next((n for n in z.namelist() if n.endswith("/drugs.csv") or n == "drugs.csv"), None)
+            if not name:
+                return 0
+            text = z.read(name).decode("utf-8", "replace")
+    else:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    seen = set()
+    for r in csv.DictReader(io.StringIO(text)):
+        if r.get("system") not in ("ALLOPATHY - HUMAN", "AYURVEDIC"):
+            continue
+        brand = re.sub(r"\s+", " ", r["brand"]).strip()
+        gen = " + ".join(g.strip().lower() for g in r["generics"].split("|") if g.strip())
+        unit = UNIT_SHORT.get(r["strength_unit"].strip().upper(), r["strength_unit"].lower())
+        strength = f"{r['strength']} {unit}".strip() if r.get("strength") else ""
+        k = (brand.lower(), gen, strength)
+        if not brand or k in seen:
+            continue
+        seen.add(k)
+        _DRUGS.append({"brand": brand, "generic": gen, "strength": strength, "form": r["dosage_form"].lower(),
+                       "system": "ayurvedic" if r["system"] == "AYURVEDIC" else "allopathic",
+                       "atc": r.get("atc_codes", ""), "maker": (r.get("manufacturer") or "").strip().title(), "valid": r.get("registration_valid") in ("1", "True", "true"),
+                       "_k": re.sub(r"[^a-z0-9]", "", brand.lower()), "_g": re.sub(r"[^a-z0-9]", "", gen),
+                       "strength_note": ""})
+    check_strengths(_DRUGS)
+    return len(_DRUGS)
+
+
+# ATC code -> the class words the rest of the app uses (story.CONDITIONS reads these)
+ATC_CLASS = [("A10A", "insulin"), ("A10BA", "biguanide"), ("A10BB", "sulfonylurea"), ("A10BF", "glucosidase inhibitor"),
+             ("A10BG", "glitazone"), ("A10BH", "dpp-4 inhibitor"), ("A10BJ", "glp-1 agonist"), ("A10BK", "sglt2 inhibitor"),
+             ("A10BX", "meglitinide"), ("A10BD", "diabetes combination"), ("C09C", "arb"), ("C09D", "arb"),
+             ("C09A", "ace inhibitor"), ("C09B", "ace inhibitor"), ("C08", "calcium channel blocker"),
+             ("C07", "beta-blocker"), ("C03", "diuretic"), ("C02CA", "alpha-blocker"), ("C10AA", "statin"),
+             ("C10AB", "fibrate"), ("C10AX09", "ezetimibe"), ("C10BA", "statin"), ("H03A", "thyroid"),
+             ("H03B", "thyroid"), ("B01AC", "antiplatelet"), ("B01AA", "anticoagulant"), ("B01AF", "anticoagulant"),
+             ("M04", "gout"), ("A11", "vitamin"), ("A12", "mineral"), ("N06A", "antidepressant"), ("N03", "antiepileptic"),
+             ("N05B", "anxiolytic"), ("N05C", "sleep medicine"), ("G04C", "prostate"), ("A02B", "acid reducer"),
+             ("R03", "inhaler / asthma")]
+
+
+def atc_class(atc: str) -> str:
+    out = []
+    for code in (atc or "").split("|"):
+        c = next((lbl for pre, lbl in ATC_CLASS if code.strip().upper().startswith(pre)), "")
+        if c and c not in out:
+            out.append(c)
+    return " + ".join(out)
+
+
+_DDA_IX: dict | None = None
+
+
+def dda_lookup(word: str) -> dict | None:
+    """A medicine name written in a History note that is not on the clinic list: its brand in the DDA list
+    (exact brand, then the brand's first word), or a generic name. -> {generic, atc, class, basis} or None.
+    When a brand has several products (Diapride and Diapride-M), the one without a suffix is the plain brand."""
+    global _DDA_IX
+    if not _DRUGS:
+        return None
+    if _DDA_IX is None:
+        from collections import Counter, defaultdict
+
+        brand, first, gen = defaultdict(Counter), defaultdict(Counter), {}
+        for d in _DRUGS:
+            if d["system"] != "allopathic" or not d["generic"]:
+                continue
+            v = (d["generic"], d["atc"])
+            brand[d["_k"]][v] += 1
+            first[_k(re.split(r"[\s\-(]", d["brand"].strip())[0])][v] += 1
+            if "+" not in d["generic"]:
+                gen.setdefault(_k(_base(d["generic"])), v)
+        _DDA_IX = {"brand": brand, "first": first, "gen": gen}
+    k = _k(word)
+    if len(k) < 4:
+        return None
+
+    def pick(c):
+        singles = [v for v in c if "+" not in v[0]]
+        return max(singles or list(c), key=lambda v: c[v])
+
+    for basis in ("brand", "first"):
+        c = _DDA_IX[basis].get(k)
+        if c:
+            g, atc = pick(c)
+            return {"generic": g, "atc": atc, "class": atc_class(atc), "basis": "DDA brand"}
+    v = _DDA_IX["gen"].get(k)
+    if v:
+        return {"generic": v[0], "atc": v[1], "class": atc_class(v[1]), "basis": "generic name"}
+    return None
+
+
+# The largest single tablet or capsule made, for medicines this clinic sees (mg unless the unit says otherwise).
+# Anything above it in the DDA list is a typing mistake there, not a real product.
+MAX_UNIT = {"glimepiride": 8, "metformin": 1000, "gliclazide": 120, "glibenclamide": 10, "glipizide": 10,
+            "sitagliptin": 100, "vildagliptin": 100, "linagliptin": 5, "teneligliptin": 40, "saxagliptin": 5,
+            "dapagliflozin": 10, "empagliflozin": 25, "canagliflozin": 300, "pioglitazone": 45, "voglibose": 0.3,
+            "acarbose": 100, "repaglinide": 2, "atorvastatin": 80, "rosuvastatin": 40, "simvastatin": 80,
+            "fenofibrate": 300, "ezetimibe": 10, "amlodipine": 10, "s-amlodipine": 5, "losartan": 100,
+            "telmisartan": 80, "olmesartan": 40, "irbesartan": 300, "valsartan": 320, "atenolol": 100,
+            "metoprolol": 200, "bisoprolol": 10, "nebivolol": 10, "hydrochlorothiazide": 50, "chlorthalidone": 50,
+            "spironolactone": 100, "furosemide": 80, "aspirin": 650, "clopidogrel": 150, "febuxostat": 120,
+            "allopurinol": 300, "pantoprazole": 40, "pregabalin": 300, "tamsulosin": 0.4, "finasteride": 5,
+            ("thyroxine", "mcg"): 300, ("mecobalamin", "mcg"): 1500, ("methylcobalamin", "mcg"): 1500}
+TABLETS = ("tablet", "capsule")
+
+
+def check_strengths(drugs: list[dict]) -> int:
+    """Strengths in the DDA list that cannot be right, found two ways (returns how many rows were changed):
+    1. a lost decimal point: e.g. glimepiride '10 mg' from one maker where most makers list 1 mg, and the
+       maker's whole range is ten times the usual one. The strength is divided by ten and the DDA value kept
+       in strength_note.
+    2. above the largest tablet made (MAX_UNIT): divided by ten when that strength is made, otherwise left out;
+       the DDA value is kept in the note either way.
+    A combination's single DDA number belongs to no fixed part (Glycomet-GP lists 0.5 mg), so it is not shown."""
+    from collections import defaultdict
+
+    def parts(d):
+        m = re.fullmatch(r"([\d.]+) (mg|mcg)", d["strength"])
+        if not m or "+" in d["generic"] or d["system"] != "allopathic" or not d["form"].startswith(TABLETS):
+            return None
+        try:
+            return d["_g"], d["form"].split(",")[0], m.group(2), float(m.group(1))
+        except ValueError:
+            return None
+
+    makers: dict = defaultdict(set)
+    for d in drugs:
+        p = parts(d)
+        if p:
+            makers[p].add(d["maker"].lower())
+    changed = 0
+    for d in drugs:
+        p = parts(d)
+        if not p:
+            continue
+        g, form, unit, v = p
+        lower = makers.get((g, form, unit, round(v / 10, 4)), set())
+        if v >= 10 and len(lower) >= 3 and len(lower) >= 2 * len(makers[p]):
+            d["strength_note"] = f"DDA list says {d['strength']}; most makers list {v / 10:g} {unit}"
+            v = v / 10
+            d["strength"] = f"{v:g} {unit}"
+            changed += 1
+        base = "+" not in d["generic"] and _base(d["generic"])
+        top = base and (MAX_UNIT.get((base, unit)) or (MAX_UNIT.get(base) if unit == "mg" else None))
+        if top and v > top and v / 10 <= top and makers.get((g, form, unit, round(v / 10, 4))):
+            d["strength_note"] = f"DDA list says {d['strength']}, more than the largest tablet made; {v / 10:g} {unit} is made"
+            v = v / 10
+            d["strength"] = f"{v:g} {unit}"
+            changed += 1
+        elif top and v > top:
+            d["strength_note"] = f"DDA list says {d['strength']}, more than the largest tablet made ({top:g} {unit})"
+            d["strength"] = ""
+            changed += 1
+    for d in drugs:  # a combination has one number in the DDA list and it belongs to no fixed part: left out
+        if "+" in d["generic"] and d["strength"]:
+            d["strength"] = ""
+    return changed
+
+
+def _k(x: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (x or "").lower())
+
+
+SALTS = re.compile(r"\b(anhydrous|hydrochloride|hcl|hydrobromide|sodium|potassium|calcium|magnesium|maleate|besylate|besilate|"
+                   r"mesylate|mesilate|succinate|tartrate|fumarate|dihydrate|monohydrate|trihydrate|hemihydrate|sulphate|"
+                   r"sulfate|phosphate|acetate|citrate|bitartrate|propionate|dipropionate|furoate|bromide|chloride|"
+                   r"usp|bp|ip|ph\.? ?eur)\b", re.I)
+
+
+def _base(generic: str) -> str:
+    """'anhydrous thyroxine sodium' -> 'thyroxine'; 'metformin hydrochloride' -> 'metformin'"""
+    g = re.sub(r"\((?:in )?(?:sustained|prolonged|extended|modified)[- ]release(?: form)?\)", " ", generic or "", flags=re.I)
+    return re.sub(r"\s+", " ", SALTS.sub(" ", g)).strip() or (generic or "")
+
+
+def drug_info(name: str, generic: str = "") -> dict:
+    """Class and intent for a medicine: the clinic list wins (by name, then by generic)."""
+    by_name = {_k(m["as written"]): m for m in medicines()}
+    by_gen = {_k(_base(m["generic"])): m for m in medicines() if m["generic"]}
+    words = (name or "").split()
+    m = by_name.get(_k(name)) or (by_name.get(_k(words[0])) if words else None) or by_gen.get(_k(_base(generic)))
+    if not m and generic:  # combination: use the first part's class only if every part is known
+        parts = [by_gen.get(_k(_base(g))) for g in re.split(r"\s*\+\s*", generic)]
+        if parts and all(parts):
+            return {"generic": generic, "class": " + ".join(p["class"] for p in parts),
+                    "intent": " + ".join(dict.fromkeys(p["intent"] for p in parts)), "atc": ""}
+    if not m:
+        return {"generic": generic, "class": "", "intent": "", "atc": ""}
+    return {"generic": m["generic"] or generic, "class": m["class"], "intent": m["intent"], "atc": m["atc"]}
+
+
+def default_route(form: str) -> str:
+    f = (form or "").lower()
+    if any(w in f for w in ("tablet", "capsule", "syrup", "suspension", "oral", "powder", "granule", "churna", "vati", "arishta", "asava")):
+        return "By mouth"
+    if any(w in f for w in ("cream", "ointment", "gel", "lotion", "oil")):
+        return "On the skin"
+    if "inhal" in f or "aerosol" in f:
+        return "Inhaled"
+    return ""
+
+
+_GENERICS: list[dict] | None = None
+
+
+def _generic_products() -> list[dict]:
+    """One row per generic + strength + form (Bahmni-style 'Metformin 500 mg (Tablet)'), from the DDA register."""
+    global _GENERICS
+    if _GENERICS is None:
+        from collections import Counter
+
+        count: Counter = Counter()
+        first: dict = {}
+        for d in _DRUGS or []:
+            # a generic product needs a strength with a unit, and at least two registered brands (filters typing errors)
+            # combinations are left out: the DDA list gives only one part's strength for them
+            if not d["generic"] or "+" in d["generic"] or d["system"] != "allopathic" or not re.fullmatch(r"[\d.+]+ \D.*", d["strength"]):
+                continue
+            strength = re.sub(r"(\.\d*?)0+\b", r"\1", d["strength"]).replace(". ", " ")
+            form = d["form"].split(",")[0].strip()
+            k = (d["generic"], strength, form)
+            count[k] += 1
+            first.setdefault(k, d)
+        _GENERICS = []
+        for (gen, strength, form), n in count.items():
+            if n >= 2:
+                d = first[(gen, strength, form)]
+                _GENERICS.append({"brand": gen.title(), "generic": gen, "strength": strength, "form": form,
+                                  "system": "generic", "maker": "", "_k": d["_g"], "_g": d["_g"]})
+        _GENERICS.sort(key=lambda g: (g["_k"], _num(g["strength"]), g["form"]))
+    return _GENERICS
+
+
+def _num(strength: str) -> float:
+    m = re.match(r"[\d.]+", strength or "")
+    try:
+        return float(m.group(0)) if m else 0.0
+    except ValueError:
+        return 0.0
+
+
+def _rank(k: str, *keys: str) -> int | None:
+    """0 = starts with what was typed, 1 = contains it, None = no match"""
+    if any(x.startswith(k) for x in keys):
+        return 0
+    if len(k) >= 3 and any(k in x for x in keys):
+        return 1
+    return None
+
+
+def find_drugs(q: str, limit: int = 30) -> list[dict]:
+    """The medicine box: the clinic's own list first, then generic + strength + form, then brands with their generic.
+    Within each group, names that start with the typed letters come before names that only contain them."""
+    k = _k(q)
+    if len(k) < 2:
+        return []
+    clinic, generics, brands = [], [], []
+    for m in medicines():
+        r = _rank(k, _k(m["as written"]), _k(m["generic"]))
+        if r is not None:
+            name = m["as written"].title() if m["as written"] != m["generic"] else m["generic"]
+            clinic.append((r, {"brand": name, "generic": m["generic"], "strength": "", "form": "", "system": "clinic list",
+                               "class": m["class"], "intent": m["intent"], "maker": "", "route": ""}))
+    for g in _generic_products():
+        r = _rank(k, g["_k"])
+        if r is not None:
+            generics.append((r, g))
+    seen = set()
+    for d in _DRUGS or []:
+        r = _rank(k, d["_k"])  # brands are found by their own name; their generic shows in the line
+        if r is not None and d["_k"] + d["strength"] not in seen:
+            seen.add(d["_k"] + d["strength"])
+            brands.append((r, d))
+
+    def pack(items, n):
+        items.sort(key=lambda x: x[0])
+        out = []
+        for _, d in items[:n]:
+            info = d if d.get("system") == "clinic list" else drug_info("" if d.get("system") == "generic" else d["brand"], d["generic"])
+            out.append({**{x: d.get(x, "") for x in ("brand", "generic", "strength", "form", "system", "maker", "strength_note")},
+                        "class": info.get("class", ""), "intent": info.get("intent", ""),
+                        "route": d.get("route") or default_route(d.get("form", ""))})
+        return out
+
+    a = pack(clinic, 6)
+    b = pack(generics, 15)
+    c = pack(brands, limit - len(a) - len(b))
+    return a + b + c
+
+
+# ---------------------------------------------------------------- Nepal places
+@functools.lru_cache(maxsize=1)
+def places() -> list[dict]:
+    """753 local levels: province, district, municipality (English + Nepali) and number of wards."""
+    return _read("places.csv")
+
+
+@functools.lru_cache(maxsize=1)
+def places_tree() -> list[dict]:
+    """Compact nested list for the address dropdowns: [{p, pn, d: [{d, dn, m: [[name, name_ne, wards], ...]}]}]."""
+    out: dict[str, dict] = {}
+    for r in places():
+        p = out.setdefault(r["province"], {"p": r["province"], "pn": r["province_ne"], "d": {}})
+        d = p["d"].setdefault(r["district"], {"d": r["district"], "dn": r["district_ne"], "m": []})
+        d["m"].append([r["municipality"], r["municipality_ne"], int(r["wards"] or 0)])
+    return [dict(p, d=list(p["d"].values())) for p in out.values()]
+
+
+def place_ne(level: str, name: str) -> str:
+    """Nepali name of a district or municipality, or '' if not in the list."""
+    key = {"district": ("district", "district_ne"), "municipality": ("municipality", "municipality_ne")}[level]
+    for r in places():
+        if r[key[0]].lower() == str(name).lower():
+            return r[key[1]]
+    return ""
+
+
+_PLACE_WORDS: set[str] | None = None
+
+
+def _place_words() -> set[str]:
+    global _PLACE_WORDS
+    if _PLACE_WORDS is None:
+        # districts and provinces are not toles; municipality names are kept because many toles share them
+        # (Kalimati, Patan ... are also municipalities elsewhere in Nepal)
+        _PLACE_WORDS = {r["district"].lower() for r in places()} | {r["province"].lower() for r in places()}
+        _PLACE_WORDS |= {"nepal", "ktm", "kathmandu", "lalitpur", "bhaktapur"}
+    return _PLACE_WORDS
+
+
+def tole_suggestions(addresses, typed_toles) -> list[tuple[str, int]]:
+    """Toles already used in this clinic's records, most used first.
+    addresses: free-text addresses from the Excel files; typed_toles: toles entered in the app."""
+    from collections import Counter
+
+    c: Counter = Counter()
+    words = _place_words()
+    for a in addresses:
+        for part in re.split(r"[,/;]|-\s*\d+", a or ""):
+            t = re.sub(r"\s+", " ", re.sub(r"\d+", "", part)).strip(" .-")
+            if 2 < len(t) <= 40 and t.lower() not in words and not re.search(r"@|\bward\b|municipality|metropolitan|city\b", t, re.I):
+                c[t.title()] += 1
+    for t in typed_toles:
+        if t:
+            c[str(t).strip()] += 1
+    return c.most_common()

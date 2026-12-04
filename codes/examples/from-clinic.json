@@ -1,0 +1,15 @@
+{
+  "format": "zentrust.exchange.v1",
+  "made_at": "2026-12-04T09:00:00Z",
+  "from": "register",
+  "link_id": "lnk_SAMPLE_0001",
+  "kind": "from_clinic",
+  "from_clinic": {
+    "clinic": "SAMPLE clinic",
+    "visit_date": "2026-12-04",
+    "doctor": "SAMPLE doctor",
+    "paper": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000", "mime": "application/pdf"},
+    "medicine_changes": [{"action": "stopped", "medicine": {"as_written": "Glimepiride 2 mg", "stop": "2026-12-04"}, "reason": "SAMPLE"}],
+    "next_check": "2027-12"
+  }
+}

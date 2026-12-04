@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aangan · आँगन</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #6b7075; --line: #e4e1da; --card: #ffffff;
+    --accent: #3d5a6c; --mark: #fff1b8; --spark: #7a8a96; --saffron: #c27a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181a; --fg: #e7e5e0; --muted: #9aa0a6; --line: #2c3034; --card: #1d2023;
+            --accent: #9fbfd1; --mark: #4a4220; --spark: #8fa0ad; --saffron: #f2b13d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+  header { padding: 22vh 0 18px; text-align: center; transition: padding .2s; }
+  body.has-q header, body.patient header { padding: 18px 0 10px; text-align: left; }
+  h1.brand { font-weight: 500; letter-spacing: .5px; font-size: 28px; margin: 0 0 14px; color: var(--accent); }
+  body.has-q h1.brand, body.patient h1.brand { font-size: 18px; margin: 0 0 8px; cursor: pointer; }
+  #q { width: 100%; max-width: 680px; font-size: 18px; padding: 12px 18px; border-radius: 26px;
+       border: 1px solid var(--line); background: var(--card); color: var(--fg); outline: none; }
+  #q:focus { border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  body.has-q .hint, body.patient .hint { display: none; }
+  .result { display: flex; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); cursor: pointer;
+            text-decoration: none; color: inherit; }
+  .result:hover { background: var(--card); }
+  .thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--line); flex: none; }
+  .r-name { font-weight: 600; }
+  .r-meta, .muted { color: var(--muted); font-size: 13px; }
+  .r-match { font-size: 14px; margin-top: 2px; }
+  .r-match b { font-weight: 500; color: var(--muted); }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .empty { color: var(--muted); padding: 16px 6px; }
+  .p-head { display: flex; gap: 18px; align-items: flex-start; margin: 10px 0 18px; flex-wrap: wrap; }
+  .p-photo { width: 140px; height: 140px; border-radius: 10px; object-fit: cover; background: var(--line); }
+  .p-name { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  section h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  thead th { color: var(--muted); font-weight: 500; }
+  .unit { color: var(--muted); font-size: 12px; }
+  table.story { min-width: 820px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 10px; z-index: 50; padding: 16px; }
+  .lightbox-img { max-width: 100%; max-height: 82vh; object-fit: contain; border-radius: 6px; }
+  .lightbox-thumbs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .lightbox-thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+  .lightbox-x { position: absolute; top: 12px; right: 12px; }
+  table.story td, table.story th { vertical-align: top; text-align: left; white-space: normal; }
+  .story-src { font-size: 12px; max-width: 260px; }
+  .story-edit { display: grid; gap: 8px; max-width: 420px; padding: 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; margin: 8px 0; }
+  .story-f { display: grid; gap: 2px; }
+  .story-before { margin-top: 8px; }
+  a.from-pdf { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+  pre.history { white-space: pre-wrap; font: inherit; margin: 0; }
+  a { color: var(--accent); }
+  .back { font-size: 14px; cursor: pointer; color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; margin: -10px 0 14px; letter-spacing: .3px; }
+  body.has-q .sub, body.patient .sub { display: none; }
+  .qrow { display: flex; gap: 10px; justify-content: center; align-items: center; }
+  body.has-q .qrow, body.patient .qrow { justify-content: flex-start; }
+  .plus { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+          color: var(--accent); font-size: 26px; line-height: 1; cursor: pointer; flex: none; }
+  .plus:hover, .btn:hover { border-color: var(--accent); }
+  .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
+  body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
+  body.patient .tabs { display: none; }
+  .tab { color: var(--muted); cursor: pointer; padding: 2px 0; border-bottom: 2px solid transparent; user-select: none; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 8px;
+         padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn.small { padding: 2px 8px; font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  label.f .ne { font-size: 12px; }
+  input.i, select.i, textarea.i { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  textarea.i { min-height: 54px; resize: vertical; }
+  .num { display: flex; gap: 6px; align-items: center; } .num input { width: 100%; }
+  .date { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .date input.i, .date select.i { width: auto; min-width: 0; } .date input[type=date] { width: 10.5em; }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; cursor: pointer; user-select: none; background: var(--bg); }
+  .chip .ne { display: block; font-size: 15px; } .chip .en { display: block; font-size: 12px; color: var(--muted); }
+  .chip .lvl { float: right; font-size: 12px; color: var(--accent); }
+  .chip.l1 { border-color: var(--accent); } .chip.l2 { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .chip.l3 { border-color: var(--accent); box-shadow: inset 6px 0 0 var(--accent); }
+  table.rows td, table.rows th { text-align: left; } table.rows input, table.rows select { width: 100%; }
+  .errors { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+  .sugg { position: absolute; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+          max-height: 260px; overflow: auto; min-width: 320px; font-size: 13px; }
+  .sugg div { padding: 5px 8px; cursor: pointer; } .sugg { max-height: 60vh; overflow-y: auto; }
+  .sugg .sugg-head { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #888); cursor: default; padding-top: 8px; } .sugg div:hover, .sugg div.on { background: var(--bg); }
+  .bs { color: var(--muted); font-size: 12px; }
+  .doc-panel { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .doc-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .doc-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .doc-thumb img, .doc-thumb .pdf { width: 96px; height: 120px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; }
+  .doc-thumb .pdf { display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--muted, #888); }
+  .choice { display: flex; flex-wrap: wrap; gap: 4px; }
+  .choice .opt { font: inherit; font-size: 13px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; }
+  .choice .opt.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .med-choices { display: grid; gap: 8px; margin: 6px 0; }
+  .latest { margin: 4px 0 8px; } .allergy { margin: 4px 0; }
+  .med-now { margin: 6px 0 10px; } .med-list { border-left: 2px solid var(--line, #ddd); padding-left: 12px; margin-top: 6px; }
+  .med-date { font-weight: 600; margin-top: 10px; } .med-ev { margin: 2px 0; } .med-src { font-size: 12px; }
+  .order-wrap { display: grid; grid-template-columns: minmax(280px, 390px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .order-wrap { grid-template-columns: 1fr; } }
+  .order { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--card); }
+  .order h3 { margin: 0 0 8px; font-size: 15px; }
+  .of { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; align-items: center; margin: 5px 0; font-size: 13px; }
+  .of > span { color: var(--muted); text-align: right; }
+  .of .i { width: 100%; box-sizing: border-box; }
+  .of.stack { grid-template-columns: 1fr; } .of.stack > span { text-align: left; }
+  .of .date { gap: 4px; } .of .date input[type=date] { width: 9.5em; flex: none; } .of .date .i { width: auto; flex: 1 1 3.5em; min-width: 3.5em; }
+  .order-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; margin: 6px 0; background: var(--card); }
+  .pill { background: var(--accent); color: var(--bg); border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+  section > details > summary { cursor: pointer; list-style: none; } section > details > summary::-webkit-details-marker { display: none; }
+  section > details > summary::before { content: "▸ "; color: var(--accent); } section > details[open] > summary::before { content: "▾ "; }
+  section > details[open] > summary { margin-bottom: 8px; }
+  .favs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
+  .med-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .med-card.stopped { opacity: .7; border-style: dashed; } .med-info { font-size: 13px; margin-top: 3px; }
+  .enc { border-top: 1px solid var(--line); padding: 10px 0; } .enc:first-of-type { border-top: 0; }
+  .dim { margin: 2px 0; } .dimname { display: inline-block; min-width: 7.5em; font-size: 12px; color: var(--muted); }
+  .tick { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin: 2px 4px 2px 0; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .wheel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 820px) { .wheel { grid-template-columns: 1fr; } }
+  .wleft { position: sticky; top: 8px; } @media (max-width: 820px) { .wleft { position: static; } }
+  .wfig { position: relative; aspect-ratio: 1 / 1; max-width: 520px; margin: 0 auto; }
+  .wfig svg { position: absolute; inset: 0; width: 100%; height: 100%; } .wseg { cursor: pointer; }
+  .wlegend { display: flex; gap: 16px; justify-content: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .wlegend span::before { content: ""; display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+  .wlegend .lt::before { background: var(--accent); } .wlegend .ll::before { border: 2px dashed var(--saffron); height: 8px; }
+  .whead h3 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.01em; } .whead .ne { color: var(--muted); font-size: 16px; font-weight: 400; }
+  .wchips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wchip { font: inherit; font-size: 15px; line-height: 1.25; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 10px; padding: 7px 11px; cursor: pointer; min-height: 44px; max-width: 100%; }
+  .wchip .en, .wchip .ne { display: block; } .wchip .ne { font-size: 13px; color: var(--muted); }
+  .wchip .wlv { display: inline-block; font-size: 12px; margin-top: 2px; margin-right: 8px; }
+  .wchip .wlast { display: inline-block; font-size: 12px; color: var(--saffron); font-weight: 700; }
+  .wchip .wnote { display: block; font-size: 12px; color: var(--muted); }
+  .wchip.l1 { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .wchip.l2 { background: color-mix(in srgb, var(--accent) 32%, var(--card)); border-color: var(--accent); }
+  .wchip.l3 { background: var(--accent); border-color: var(--accent); color: var(--bg); } .wchip.l3 .ne, .wchip.l3 .wnote { color: var(--bg); opacity: .85; }
+  .wchip.no { border-style: dashed; }
+  .wchip.was { outline: 2px dashed var(--saffron); outline-offset: 1px; }
+  .wchange { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+  body[data-lang="ne"] .wchip .ne, body[data-lang="ne"] .whead .ne, body[data-lang="ne"] label.f .ne, body[data-lang="ne"] summary .ne { font-size: 15px; color: var(--fg); }
+  body[data-lang="ne"] .whead .ne { font-size: 26px; font-weight: 700; } body[data-lang="ne"] .wchip.l3 .ne { color: var(--bg); }
+  body[data-lang="en"] .ne { display: none !important; } body[data-lang="ne"] .en { display: none !important; }
+  header { position: relative; } .langsw { position: absolute; top: 10px; right: 0; display: inline-flex; gap: 2px; } .langsw button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 2px 10px; border-radius: 999px; cursor: pointer; }
+  .langsw button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="brand" id="brand"><span class="en">Aangan</span><span class="ne"> आँगन</span></h1>
+    <div class="sub">Biopsychosocial–Spiritual Model of Healthcare</div>
+    <span class="langsw" id="langsw" title="Language of the forms"><button data-l="en">EN</button><button data-l="ne">नेपाली</button><button data-l="both">Both</button></span>
+    <div class="qrow">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
+             placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
+      <button class="plus" id="plus" title="New patient (first visit)" aria-label="New patient">+</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="hint" id="hint"></div>
+  </header>
+  <main id="main"></main>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+const api = async (url, body) => {
+  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+};
+
+// ---------------- Bikram Sambat ----------------
+let BS = null;
+const bsReady = fetch("/api/bs-calendar").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { BS = d; })
+  .catch(() => {  // page is newer than the running program: keep search working, and say how to fix it
+    const n = document.createElement("div"); n.className = "errors";
+    n.textContent = "The Register program running in the black window is an older version than this page. Close that window and start Register again.";
+    document.querySelector("header, body").prepend(n);
+  });
+const DAY = 86400000;
+function toBS(iso) {
+  if (!BS || !iso) return null;
+  const [y, m, d] = iso.split("-").map(Number), [ry, rm, rd] = BS.ref_ad.split("-").map(Number);
+  let days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ry, rm - 1, rd)) / DAY);
+  if (days < 0) return null;
+  for (let yi = 0; yi < BS.months.length; yi++) for (let mi = 0; mi < 12; mi++) {
+    const n = BS.months[yi][mi];
+    if (days < n) return [BS.first_year + yi, mi + 1, days + 1];
+    days -= n;
+  }
+  return null;
+}
+function toAD(by, bm, bd) {
+  if (!BS) return null;
+  const yi = by - BS.first_year;
+  if (!BS.months[yi] || bd < 1 || bd > BS.months[yi][bm - 1]) return null;
+  let days = 0;
+  for (let i = 0; i < yi; i++) days += BS.months[i].reduce((a, b) => a + b, 0);
+  for (let i = 0; i < bm - 1; i++) days += BS.months[yi][i];
+  days += bd - 1;
+  const [ry, rm, rd] = BS.ref_ad.split("-").map(Number);
+  return new Date(Date.UTC(ry, rm - 1, rd) + days * DAY).toISOString().slice(0, 10);
+}
+const fmtBS = (iso) => { const b = BS && toBS(iso); return b ? `${b[0]} ${BS.names[b[1] - 1]} ${b[2]}` : ""; };
+const fmtDate = (d) => {
+  if (!d) return "";
+  const [y, m, day] = d.split("-").map(Number);
+  if (!m) return String(y);  // only the year is known (old medicine history)
+  if (!day) return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return new Date(y, m - 1, day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+const both = (d) => d ? [fmtDate(d), " ", el("span", { class: "bs" }, fmtBS(d))] : "";
+const fmtNum = (v) => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(2)) : (v ?? "");
+const today = () => { const t = new Date(); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+// ---------------- search ----------------
+const TABS = [["all", "All"], ["patient", "Patient"], ["diagnosis", "Diagnosis"], ["medication", "Medication"],
+              ["symptoms", "Symptoms"], ["lab", "Lab test"], ["notes", "Notes"]];
+let cat = "all", timer = null, lastQ = "";
+function drawTabs() {
+  $("#tabs").replaceChildren(...TABS.map(([k, label]) => el("span", { class: "tab" + (k === cat ? " on" : ""),
+    onclick: () => { cat = k; drawTabs(); go(); } }, label)));
+}
+function go() {
+  const q = $("#q").value.trim();
+  location.hash = q ? `s/${cat}/${encodeURIComponent(q)}` : "";
+}
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(go, 150); });
+$("#brand").addEventListener("click", () => { $("#q").value = ""; location.hash = ""; $("#q").focus(); });
+$("#plus").addEventListener("click", () => { location.hash = "new"; });
+window.addEventListener("hashchange", route);
+
+async function route() {
+  await bsReady;
+  const h = location.hash.slice(1);
+  document.body.classList.remove("has-q", "patient");
+  if (h.startsWith("p/")) return showPatient(h.slice(2));
+  if (h === "new") return showForm("first_visit", {});
+  if (h.startsWith("visit/")) return showForm("follow_up", { pid: h.split("/")[1] });
+  if (h.startsWith("edit/")) { const [, pid, eid] = h.split("/"); return showForm(null, { pid, eid }); }
+  if (h.startsWith("s/")) {
+    const [, c, ...rest] = h.split("/");
+    cat = TABS.some(([k]) => k === c) ? c : "all"; drawTabs();
+    const q = decodeURIComponent(rest.join("/"));
+    if ($("#q").value.trim() !== q) $("#q").value = q;
+    return runSearch(q);
+  }
+  drawTabs();
+  $("#main").replaceChildren();
+}
+
+async function runSearch(q) {
+  document.body.classList.add("has-q");
+  lastQ = q + "|" + cat;
+  const key = lastQ;
+  const res = (await api("/api/search?q=" + encodeURIComponent(q) + (cat !== "all" ? "&cat=" + cat : ""))).data;
+  if (key !== lastQ) return;
+  const main = $("#main");
+  if (!res.length) return main.replaceChildren(el("div", { class: "empty" },
+    cat === "all" ? "No patient matches every word." : "No patient matches every word with a match under this tab."));
+  main.replaceChildren(...res.map((r) => {
+    const img = r.photo ? el("img", { class: "thumb", src: "/photo/" + r.photo, alt: "" }) : el("div", { class: "thumb" });
+    const meta = [r.phones, r.address, r.last_visit ? "last visit " + fmtDate(r.last_visit) : "",
+      r.n_visits ? r.n_visits + " visit" + (r.n_visits > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+    const match = el("div", { class: "r-match" }, el("b", {}, r.match_field + ": "), el("span", { html: r.match_html }));
+    return el("a", { class: "result", href: "#p/" + r.id }, img,
+      el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "r-meta" }, meta), match));
+  }));
+}
+
+function sparkline(values) {
+  const nums = values.filter((v) => typeof v === "number");
+  if (nums.length < 2) return el("span");
+  const w = 90, hgt = 22, min = Math.min(...nums), max = Math.max(...nums), span = max - min || 1;
+  const pts = values.map((v, i) => typeof v === "number"
+    ? [(i / (values.length - 1)) * (w - 4) + 2, hgt - 2 - ((v - min) / span) * (hgt - 4)] : null).filter(Boolean);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", w); svg.setAttribute("height", hgt); svg.setAttribute("aria-hidden", "true");
+  const pl = document.createElementNS(ns, "polyline");
+  pl.setAttribute("points", pts.map((p) => p.join(",")).join(" "));
+  pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "var(--spark)"); pl.setAttribute("stroke-width", "1.5");
+  svg.append(pl);
+  return svg;
+}
+
+// ---------------- dictionary (names for showing entered visits) ----------------
+let FORMS = {};
+async function getForm(name) {
+  if (!FORMS[name]) FORMS[name] = (await api("/api/form/" + name)).data;
+  return FORMS[name];
+}
+const CONCEPTS = {};
+async function loadConcepts() {
+  for (const f of ["first_visit", "follow_up"]) for (const s of (await getForm(f)).sections) for (const c of s.concepts) CONCEPTS[c.id] = c;
+}
+const SECTION = {
+  identity: ["Who", "बिरामी"], address: ["Address", "ठेगाना"], vitals: ["Vitals", "उचाई, तौल, रक्तचाप"],
+  zen_checklist: ["Signs and situations", "लक्षण र परिस्थिति"],
+  food_diary: ["Daily food (time and what)", "दैनिक खानपिन"], conditions: ["Other health problems", "अन्य स्वास्थ्य समस्याहरू"],
+  medicines: ["Medication history", "औषधीको इतिहास"], allergies: ["Allergies (as the patient tells)", "एलर्जी"], self_ratings: ["How they rate themselves today", "आज आफूलाई कस्तो लाग्छ"],
+  doctor_note: ["Doctor's note", "डाक्टरको टिप्पणी"],
+  yearly_check: ["Yearly check (about the last month)", "वार्षिक जाँच (पछिल्लो एक महिना)"],
+};
+// the eight dimensions, in the order the clinic names them
+const DIMENSIONS = ["physical", "emotional", "intellectual", "social", "spiritual", "occupational", "financial"];  // environmental skipped: it touches everyone and cannot be avoided
+
+// ---------------- patient page ----------------
+let DOC_TYPES = null;
+function fileToB64(f) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(f); });
+}
+function addDocumentPanel(d, id, replaces, onDone) {
+  const panel = el("div", { class: "doc-panel" });
+  (async () => {
+    if (!DOC_TYPES) DOC_TYPES = (await api("/api/document-types")).data || [];
+    const old = replaces ? d.documents.find((x) => x.id === replaces) : null;
+    const type = el("select", { class: "i" }, el("option", { value: "" }, ""), ...DOC_TYPES.map((t) => el("option", { value: t, selected: old && old.type === t }, t)));
+    const date = dateInput(old ? old.date : "");
+    const note = el("input", { class: "i", value: old ? old.note || "" : "", placeholder: "e.g. Bir Hospital, HbA1c and lipid profile" });
+    const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", placeholder: "your name" });
+    const files = [];
+    const list = el("div", { class: "doc-pages" });
+    const draw = () => list.replaceChildren(...files.map((f, i) => el("div", { class: "doc-thumb" },
+      f.type.startsWith("image/") ? el("img", { src: URL.createObjectURL(f), alt: "" }) : el("div", { class: "pdf" }, "PDF"),
+      el("div", { class: "muted" }, `page ${i + 1}`),
+      el("button", { class: "btn small", type: "button", onclick: () => { files.splice(i, 1); draw(); } }, "×"))));
+    const pick = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp,application/pdf", multiple: true,
+      onchange: () => { files.push(...pick.files); pick.value = ""; draw(); } });
+    const err = el("div");
+    const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
+      save.disabled = true; save.textContent = "Saving…";
+      const pages = [];
+      for (const f of files) pages.push({ name: f.name, data: await fileToB64(f) });
+      const r = await api("/api/document", { patient_key: d.patient.key, doc_type: type.value, date_written: date.get(), note: note.value,
+        entered_by: who.value.trim(), replaces: replaces || null, pages });
+      save.disabled = false; save.textContent = "Save paper";
+      if (!r.ok) return err.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+      localStorage.setItem("enteredBy", who.value.trim());
+      onDone();
+    } }, "Save paper");
+    panel.replaceChildren(
+      el("h3", {}, replaces ? "Replace with a new copy" : "Add a paper", " ", el("span", { class: "muted" }, "कागजात थप्नुहोस्")),
+      el("div", { class: "muted", style: "margin-bottom:6px" }, "Photos or PDF. Several pages of one paper go together. Nothing is ever deleted."),
+      err,
+      el("div", { class: "grid" },
+        el("label", { class: "f" }, el("span", {}, "What kind of paper"), el("span", { class: "ne" }, "कागजको किसिम"), type),
+        el("label", { class: "f" }, el("span", {}, "Date written on it"), el("span", { class: "ne" }, "कागजमा लेखिएको मिति"), date),
+        el("label", { class: "f" }, el("span", {}, "Note"), el("span", { class: "ne" }, "टिप्पणी"), note),
+        el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who)),
+      el("div", { style: "margin:8px 0" }, pick), list,
+      el("div", { class: "row", style: "margin-top:8px" }, save, el("button", { class: "btn", type: "button", onclick: () => panel.remove() }, "Cancel")));
+  })();
+  return panel;
+}
+
+function documentsView(d, id) {
+  const reload = () => showPatient(id);
+  const current = d.documents.filter((x) => !x.replaced_by), replaced = d.documents.filter((x) => x.replaced_by);
+  const holder = el("div");
+  const addBtn = el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, null, reload)) }, "+ Add document");
+  const page = (pg) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb" },
+    pg.mime.startsWith("image/") ? el("img", { src: "/page/" + pg.id, alt: "", loading: "lazy" }) : el("div", { class: "pdf" }, "PDF"));
+  const docRow = (x, isOld) => el("div", { class: "enc" + (isOld ? " muted" : "") },
+    el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
+      el("span", { class: "muted" }, `${x.pages.length} page${x.pages.length > 1 ? "s" : ""} · added by ${x.entered_by}`),
+      isOld ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
+      isOld ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
+        const reason = prompt("Why remove this paper? (it is kept, only hidden)"); if (!reason) return;
+        const who = localStorage.getItem("enteredBy") || prompt("Your name");
+        const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
+        if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
+      } }, "Remove")),
+    x.note ? el("div", {}, x.note) : null,
+    el("div", { class: "doc-pages" }, ...x.pages.map(page)));
+  const labs = d.docs.length ? el("details", { open: !current.length }, el("summary", {}, `Lab report PDFs from the Blood Reports folder (${d.docs.length})`),
+    el("ul", {}, ...d.docs.map((x) => el("li", {}, el("a", { href: "/doc/" + x.id, target: "_blank" }, x.date ? fmtDate(x.date) : x.name),
+      " ", el("span", { class: "muted" }, x.date ? x.name : ""))))) : null;
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), addBtn),
+    holder, ...current.map((x) => docRow(x, false)),
+    replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
+    labs, !current.length && !labs ? el("div", { class: "muted" }, "No papers yet.") : null);
+}
+
+async function showPatient(id) {
+  document.body.classList.add("patient");
+  const r = await api("/api/patient/" + id);
+  if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
+  await loadConcepts();
+  const d = r.data, p = d.patient;
+  const back = el("div", { class: "back", onclick: () => history.back() }, "← back");
+  const fields = [
+    ["Clinic number", d.clinic_id], ["Phone", p.phones], ["Date of birth", p.dob], ["Sex", p.sex], ["Address", p.address],
+    ["Profession", p.profession], ["Family history", p.family_history], ["Accompanied by", p.accompanied_by],
+    ["Referred by", p.referred_by], ["E-mail", p.email], ["Diabetes duration at first visit", p.t2d_duration_at_first_visit],
+    ["Visits", p.n_visits ? el("span", {}, `${p.n_visits} (`, ...both(p.first_visit), " – ", ...both(p.last_visit), ")") : ""],
+  ].filter(([, v]) => v);
+  const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const photo = d.photos.length ? el("img", { class: "p-photo", src: "/photo/" + d.photos[0], alt: "", title: "Tap to see full size",
+    style: "cursor:zoom-in", onclick: () => showPhotos(d.photos, 0) }) : el("div", { class: "p-photo" });
+  const actions = el("div", { class: "row", style: "margin-top:10px" },
+    el("a", { class: "btn primary", href: `#visit/${id}` }, "+ New visit"));
+  const head = el("div", { class: "p-head" }, photo, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
+
+  const secs = [];
+  const sv = storyView(d.story, d, id, () => showPatient(id));
+  if (sv) secs.push(sv);
+  const mv = medicinesView(d.medicines, d);
+  if (mv) secs.push(mv);
+  if (d.encounters.length) secs.push(el("section", {}, el("h2", {}, "Visits entered in the app"),
+    ...d.encounters.map((e) => encounterView(e, id))));
+  if (d.labs.length) {
+    const thead = el("tr", {}, el("th", {}, "Test"), ...d.dates.map((x) => el("th", {}, fmtDate(x), el("br"), el("span", { class: "bs" }, fmtBS(x)))), el("th", {}, ""));
+    const rows = d.labs.map((row) => {
+      const vals = d.dates.map((x) => row.values[x]);
+      const pdf = row.pdf || {};
+      return el("tr", {}, el("td", {}, row.name, " ", el("span", { class: "unit" }, row.unit)),
+        ...d.dates.map((x, i) => el("td", {}, pdf[x]
+          ? el("a", { class: "from-pdf", href: "/doc/" + pdf[x], target: "_blank", title: "Read from the lab report PDF" }, fmtNum(vals[i]))
+          : fmtNum(vals[i]))),
+        el("td", {}, sparkline(vals)));
+    });
+    const anyPdf = d.labs.some((row) => Object.keys(row.pdf || {}).length);
+    secs.push(el("section", {}, el("h2", {}, "Values by visit"),
+      anyPdf ? el("div", { class: "muted" }, "Underlined values were read from a lab report PDF; tap one to open the report.") : null,
+      el("div", { class: "scroll" }, el("table", {}, el("thead", {}, thead), el("tbody", {}, ...rows)))));
+  }
+  if ((d.criteria || []).length) {
+    const cd = d.dates.filter((x) => d.criteria.some((r) => r.values[x] != null));
+    const thead = el("tr", {}, el("th", {}, "Description"), el("th", {}, "Ideal"),
+      ...cd.map((x) => el("th", {}, fmtDate(x), el("br"), el("span", { class: "bs" }, fmtBS(x)))));
+    const rows = d.criteria.map((row) => el("tr", {}, el("td", { style: "text-align:left" }, row.name), el("td", { class: "muted" }, row.ideal),
+      ...cd.map((x) => el("td", {}, row.values[x] == null ? "" : typeof row.values[x] === "number" ? fmtNum(row.values[x]) : row.values[x]))));
+    secs.push(el("section", {}, el("details", { open: true }, el("summary", {}, el("h2", { style: "display:inline" }, "Criteria for health restoration")),
+      el("div", { class: "muted" }, "Worked out from each visit's values with your sheet's formulas. VAI uses the published formula (the sheet's brackets were off) and eGFR the 2021 CKD-EPI equation."),
+      el("div", { class: "scroll" }, el("table", {}, el("thead", {}, thead), el("tbody", {}, ...rows))))));
+  }
+  if (p.history) secs.push(el("section", {}, el("h2", {}, "History note (from Excel)"), el("pre", { class: "history" }, p.history)));
+  secs.push(documentsView(d, id));
+  if (d.changes.length) secs.push(el("section", {}, el("details", {}, el("summary", {}, `Corrections (${d.changes.length})`),
+    el("ul", {}, ...d.changes.map((c) => el("li", { class: "muted" },
+      `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));
+  secs.push(el("section", {}, el("h2", {}, "Sources"),
+    el("ul", {}, d.origin === "app" ? el("li", {}, "Registered in the app") : null,
+      ...d.sources.map((s) => el("li", {}, s.name, " ", el("span", { class: "muted" }, s.problems || ""))),
+      ...d.review.map((x) => el("li", { class: "muted" }, "Review: " + x.kind + " — " + x.detail)))));
+  $("#main").replaceChildren(back, head, ...secs);
+  window.scrollTo(0, 0);
+}
+
+function encounterView(e, pid) {
+  const name = (k) => (CONCEPTS[k] || {}).name_en || k;
+  const ticks = {}, yearly = {}, vals = [], nums = [];
+  for (const [k, v] of Object.entries(e.values)) {
+    const c = CONCEPTS[k] || {};
+    if (c.set === "zen_checklist") (ticks[c.dimension || "physical"] ||= []).push(el("span", { class: "tick", title: c.name_ne }, `${c.name_en} · ${v.toLowerCase()}`));
+    else if (c.set === "yearly_check") (yearly[c.dimension || "physical"] ||= []).push(el("span", { class: "tick", title: c.name_ne }, `${c.name_en} · ${v.toLowerCase()}`));
+    else if (["Vital", "Lab", "Self-rating"].includes(c.class)) nums.push(`${name(k)} ${String(v).replace(/\.0+$/, "")}${c.units ? " " + c.units : ""}`);
+    else vals.push([name(k), v]);
+  }
+  const meds = (e.rows.medicines || []).map((m) => {
+    const old = ["dose_morning", "dose_noon", "dose_evening", "dose_night", "dose_bedtime"].map((k) => m[k] ? `${name(k).split(" ")[0].toLowerCase()} ${m[k]}` : "").filter(Boolean).join(" · ");
+    const dose = [m.dose_pattern ? `${m.dose_pattern} ${m.dose_unit || ""}`.trim() : old, m.frequency && m.frequency !== "Every day" ? m.frequency : "",
+      m.food_timing, m.dose_note, m.medicine_for ? "for " + m.medicine_for : "",
+      m.medicine_stop ? `stopped ${fmtDate(m.medicine_stop)}${m.medicine_stop_reason ? " (" + m.medicine_stop_reason + ")" : ""}` : ""].filter(Boolean).join(" · ");
+    return el("li", { class: m.medicine_stop ? "muted" : "" }, el("b", {}, m.medicine), " ",
+      el("span", { class: "muted" }, [m.medicine_generic, m.medicine_strength].filter(Boolean).join(" ")), dose ? el("div", {}, dose) : null);
+  });
+  const conds = (e.rows.conditions || []).map((c) => el("li", {}, c.condition, c.condition_since ? ` · since ${c.condition_since}` : "",
+    c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
+  const voidBtn = el("button", { class: "btn small", onclick: async () => {
+    const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
+    if (!reason) return;
+    const who = localStorage.getItem("enteredBy") || prompt("Your name");
+    const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
+    if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
+  } }, "Remove");
+  return el("div", { class: "enc" },
+    el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
+      `${e.form === "first_visit" ? "first visit" : "follow-up"} · entered by ${e.entered_by}`),
+      el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
+    nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
+    byDimension("Signs and situations", ticks), byDimension("Yearly check", yearly),
+    meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
+    conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
+    vals.length ? el("dl", {}, ...vals.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null);
+}
+
+// signs grouped under the eight dimensions: names only, no counts against a norm
+function byDimension(title, groups) {
+  const dims = DIMENSIONS.filter((d) => groups[d]);
+  if (!dims.length) return null;
+  return el("div", {}, el("div", { class: "muted" }, title),
+    ...dims.map((d) => el("div", { class: "dim" }, el("span", { class: "dimname" }, d[0].toUpperCase() + d.slice(1)), ...groups[d])));
+}
+
+// ---------------- forms ----------------
+const LONG_TEXT = new Set(["household", "children", "other_info", "doctor_note", "habits_cant_live_without", "family_diabetes", "life_event",
+  "stress_source", "exercise", "purpose", "address_text"]);
+const OPEN_ON_FOLLOW_UP = new Set(["doctor_note", "vitals", "zen_checklist", "medicines", "allergies"]);
+const HIDDEN = new Set(["clinic_id", "first_name", "middle_name", "last_name", "prefix"]);
+const SI = { glucose: "mmol/L", glucose_pp: "mmol/L", tg: "mmol/L", hdl: "mmol/L", ldl: "mmol/L", total_cholesterol: "mmol/L",
+             creatinine: "µmol/L", uric_acid: "µmol/L", hba1c: "mmol/mol" };
+
+function dateInput(value, onchange) {
+  const ad = el("input", { class: "i", type: "date", value: value || "" });
+  const bsY = el("input", { class: "i", inputmode: "numeric", placeholder: "BS year", style: "width:6.5em" });
+  const bsM = el("select", { class: "i" }, el("option", { value: "" }, "month"), ...(BS ? BS.names : []).map((n, i) => el("option", { value: i + 1 }, n)));
+  const bsD = el("input", { class: "i", inputmode: "numeric", placeholder: "day", style: "width:4em" });
+  const fromAD = () => { const b = toBS(ad.value); if (b) { bsY.value = b[0]; bsM.value = b[1]; bsD.value = b[2]; } onchange && onchange(ad.value); };
+  const fromBS = () => { const a = bsY.value && bsM.value && bsD.value ? toAD(+bsY.value, +bsM.value, +bsD.value) : null;
+    if (a) { ad.value = a; onchange && onchange(a); } };
+  ad.addEventListener("change", fromAD); [bsY, bsM, bsD].forEach((x) => x.addEventListener("change", fromBS));
+  if (value) fromAD();
+  const wrap = el("div", { class: "date" }, ad, el("span", { class: "muted" }, "BS"), bsY, bsM, bsD);
+  wrap.get = () => ad.value;
+  return wrap;
+}
+
+// a full date, or only the year when that is all the patient remembers
+function whenInput(value) {
+  const full = /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+  const d = dateInput(full ? value : "");
+  const y = el("input", { class: "i", inputmode: "numeric", placeholder: "or year only (AD or BS)", style: "width:12em", value: full ? "" : (value || "") });
+  const wrap = el("div", { class: "date" }, d, y);
+  // a year later than this year can only be BS: stored as the AD year it mostly falls in (BS - 57)
+  wrap.get = () => d.get() || (/^\d{4}$/.test(y.value.trim()) ? String(+y.value.trim() > new Date().getFullYear() ? +y.value.trim() - 57 : +y.value.trim()) : "");
+  return wrap;
+}
+
+function medicineBox(input, onPick) {
+  let box = null, items = [], sel = -1, t = null;
+  const close = () => { box && box.remove(); box = null; };
+  input.addEventListener("input", () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      items = (await api("/api/drugs?q=" + encodeURIComponent(input.value))).data || [];
+      close(); sel = -1;
+      if (!items.length) return;
+      const HEAD = { "clinic list": "Clinic list", generic: "Generic", allopathic: "Brands", ayurvedic: "Brands" };
+      const cap = (x) => x ? x.charAt(0).toUpperCase() + x.slice(1) : "";
+      const rows = [];
+      let last = null;
+      items.forEach((d, i) => {
+        if (HEAD[d.system] !== last) { last = HEAD[d.system]; rows.push(el("div", { class: "sugg-head" }, last)); }
+        const what = `${d.strength ? " " + d.strength : ""}${d.form ? " (" + cap(d.form) + ")" : ""}`;
+        const line = d.system === "generic" ? [el("b", {}, d.brand), what]
+          : d.system === "clinic list" ? [el("b", {}, d.brand), d.generic && d.generic.toLowerCase() !== d.brand.toLowerCase() ? ` => ${d.generic}` : ""]
+          : [el("b", {}, d.brand), ` => ${d.generic.replace(/\b\w/g, (c) => c.toUpperCase())}${what}`];
+        rows.push(el("div", { "data-i": i, onmousedown: (ev) => { ev.preventDefault(); pick(i); } }, ...line, " ",
+          el("span", { class: "muted" }, [d.intent, d.system === "ayurvedic" ? "Ayurvedic" : "", d.maker, d.strength_note ? "corrected: " + d.strength_note : ""].filter(Boolean).join(" · "))));
+      });
+      box = el("div", { class: "sugg" }, ...rows);
+      const r = input.getBoundingClientRect();
+      box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
+      document.body.append(box);
+    }, 120);
+  });
+  const pick = (i) => { const d = items[i]; input.value = d.brand + (d.strength ? " " + d.strength : ""); close(); onPick && onPick(d); };
+  input.addEventListener("keydown", (ev) => {
+    if (!box) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); sel = (sel + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      [...box.children].forEach((c) => c.classList.toggle("on", c.dataset.i === String(sel))); }
+    if (ev.key === "Enter" && sel >= 0) { ev.preventDefault(); pick(sel); }
+    if (ev.key === "Escape") close();
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  return input;
+}
+
+// tap buttons for a short list (Bahmni style): one tap picks, tapping the picked one clears it. Acts like a <select>.
+function choice(answers, value) {
+  const box = el("div", { class: "choice" });
+  let cur = value || "";
+  const btns = answers.map((a) => el("button", { type: "button", class: "opt", onclick: () => { box.value = cur === a ? "" : a; box.dispatchEvent(new Event("change")); } }, a));
+  const draw = () => btns.forEach((b, i) => b.classList.toggle("on", answers[i] === cur));
+  Object.defineProperty(box, "value", { get: () => cur, set: (v) => { cur = v || ""; draw(); } });
+  box.append(...btns); draw();
+  return box;
+}
+// "3 months" / "ongoing" as a number plus unit buttons
+function durationInput(value) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(day|week|month|year)s?\s*$/i.exec(value || "");
+  const n = el("input", { class: "i", inputmode: "numeric", style: "width:5em", value: m ? m[1] : "" });
+  const u = choice(["days", "weeks", "months", "years", "ongoing"], m ? m[2].toLowerCase() + "s" : (/ongoing/i.test(value || "") ? "ongoing" : ""));
+  const other = m || /^\s*ongoing\s*$/i.test(value || "") || !value ? "" : value;  // keep anything typed before
+  const wrap = el("div", { class: "date" }, n, u);
+  wrap.get = () => u.value === "ongoing" ? "ongoing" : n.value.trim() && u.value ? `${n.value.trim()} ${n.value.trim() === "1" ? u.value.slice(0, -1) : u.value}` : (n.value.trim() || other);
+  return wrap;
+}
+
+function field(c, value) {
+  // returns [element, getter]
+  const label = (inner) => el("label", { class: "f" }, el("span", { class: c.name_ne ? "en" : "" }, c.name_en, c.units ? ` (${c.units})` : ""),
+    c.name_ne ? el("span", { class: "ne" }, c.name_ne) : null,
+    c.set === "yearly_check" && c.note ? el("span", { class: "muted", style: "font-size:12px" }, c.note) : null, inner);
+  if (c.datatype === "Numeric") {
+    const inp = el("input", { class: "i", inputmode: "decimal", value: value == null ? "" : String(value).replace(/\.0+$/, "") });
+    let unit = null;
+    const parts = [inp];
+    if (SI[c.id]) { unit = el("select", { class: "i" }, el("option", { value: "" }, c.units), el("option", { value: SI[c.id] }, SI[c.id])); parts.push(unit); }
+    return [label(el("div", { class: "num" }, ...parts)), () => inp.value.trim() ? (unit && unit.value ? { value: inp.value, unit: unit.value } : inp.value) : null];
+  }
+  if (c.datatype === "Date") { const d = dateInput(value); return [label(d), () => d.get() || null]; }
+  if (c.datatype === "Coded" && c.answers.length && c.id !== "condition") {
+    const s = c.answers.length <= 8 ? choice(c.answers, value)
+      : el("select", { class: "i" }, el("option", { value: "" }, ""), ...c.answers.map((a) => el("option", { value: a, selected: a === value }, a)));
+    return [label(s), () => s.value || null];
+  }
+  const inp = LONG_TEXT.has(c.id) ? el("textarea", { class: "i" }, value || "") : el("input", { class: "i", value: value || "" });
+  if (c.set === "food_diary") inp.placeholder = "7:00 — milk tea, 2 roti";
+  return [label(inp), () => inp.value.trim() || null];
+}
+
+function checklist(concepts, values, getters) {
+  const LV = ["", "Mild", "Moderate", "Strong"];
+  return el("div", { class: "chips" }, ...concepts.map((c) => {
+    let lvl = Math.max(0, LV.indexOf(values[c.id] || ""));
+    const tag = el("span", { class: "lvl" });
+    const chip = el("div", { class: "chip", title: c.dimension || c.ring }, tag, el("span", { class: "ne" }, c.name_ne), el("span", { class: "en" }, c.name_en));
+    const draw = () => { chip.className = "chip" + (lvl ? " l" + lvl : ""); tag.textContent = LV[lvl].toLowerCase(); };
+    chip.addEventListener("click", () => { lvl = (lvl + 1) % 4; draw(); });
+    draw();
+    getters[c.id] = () => LV[lvl] || null;
+    return chip;
+  }));
+}
+
+// The Wheel: the seven dimensions around the patient. Signs and the yearly situations open per dimension;
+// a segment fills as today's marks add up; the last visit shows as a dashed saffron outline.
+const DIM_NAMES = { physical: ["Physical", "शारीरिक"], emotional: ["Emotional", "भावनात्मक"], intellectual: ["Intellectual", "बौद्धिक"],
+  social: ["Social", "सामाजिक"], spiritual: ["Spiritual", "आध्यात्मिक"], occupational: ["Occupational", "पेशागत"], financial: ["Financial", "आर्थिक"] };
+const SUPPORTS = new Set(["yc_someone_to_talk", "yc_peace"]);  // a "No" here is the weight, not a "Yes"
+function wheel(signs, yearly, values, getters, prev) {
+  const SL = ["", "Mild", "Moderate", "Strong"], YL = ["", "Sometimes", "Yes", "No"];
+  const items = [...signs.map((c) => ({ c, y: false })), ...yearly.map((c) => ({ c, y: true }))];
+  const cur = {};
+  for (const { c } of items) if (values[c.id] != null) cur[c.id] = values[c.id];
+  for (const { c, y } of items) getters[c.id] = () => cur[c.id] || null;
+  const weight = (c, v) => !v ? 0 : SUPPORTS.has(c.id) ? (v === "No" ? 2 : 0) : c.set === "yearly_check" ? (v === "Yes" ? 2 : v === "Sometimes" ? 1 : 0) : Math.max(0, SL.indexOf(v));
+  const dimOf = (c) => c.dimension || "physical";
+  const load = (m, d) => items.filter((x) => dimOf(x.c) === d).reduce((a, x) => a + weight(x.c, m[x.c.id]), 0);
+  const marked = (m, d) => items.filter((x) => dimOf(x.c) === d && weight(x.c, m[x.c.id])).length;
+  const lvl = (x) => Math.min(1, Math.sqrt(x / 10));
+  const pm = prev ? prev.values : null;
+  let sel = DIMENSIONS.find((d) => pm && marked(pm, d)) || "physical";
+  const fig = el("div", { class: "wfig" }), panel = el("div", { class: "wpanel" });
+  const legend = el("div", { class: "wlegend" }, el("span", { class: "lt" }, "Today"), pm ? el("span", { class: "ll" }, `Last visit (${fmtDate(prev.date)})`) : null);
+  const arc = (cx, cy, r0, r1, a0, a1) => { const p = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)]; const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+    return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`; };
+  const drawWheel = () => {
+    const W = fig.clientWidth, H = fig.clientHeight; if (!W) return;
+    const cx = W / 2, cy = H / 2, small = W < 440, R = Math.max(60, Math.min(W / 2 - (small ? 80 : 108), H / 2 - 44)), r0 = R * 0.27, n = DIMENSIONS.length, gap = 0.025;
+    const SH = { intellectual: "Intellect.", occupational: "Work", financial: "Money", emotional: "Emotion" };
+    const lang = document.body.dataset.lang || "en";
+    let out = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--line)"/>`;
+    DIMENSIONS.forEach((k, i) => {
+      const a0 = -Math.PI / 2 + i * 2 * Math.PI / n + gap, a1 = -Math.PI / 2 + (i + 1) * 2 * Math.PI / n - gap, am = (a0 + a1) / 2;
+      const L = lvl(load(cur, k)), r = r0 + (R - r0) * L, on = k === sel;
+      out += `<g class="wseg" data-k="${k}"><path d="${arc(cx, cy, r0, R, a0, a1)}" fill="${on ? "color-mix(in srgb,var(--accent) 12%,var(--bg))" : "color-mix(in srgb,var(--accent) 7%,var(--bg))"}" stroke="${on ? "var(--accent)" : "none"}" stroke-width="1.5"/>`;
+      if (r > r0 + 1) out += `<path d="${arc(cx, cy, r0, r, a0, a1)}" fill="var(--accent)" opacity="${0.55 + 0.45 * L}"/>`;
+      if (pm) { const rp = r0 + (R - r0) * lvl(load(pm, k)); if (rp > r0 + 1) out += `<path d="M${cx + rp * Math.cos(a0)} ${cy + rp * Math.sin(a0)}A${rp} ${rp} 0 0 1 ${cx + rp * Math.cos(a1)} ${cy + rp * Math.sin(a1)}" fill="none" stroke="var(--saffron)" stroke-width="3" stroke-dasharray="6 5"/>`; }
+      const lr = R + (Math.abs(Math.cos(am)) < 0.3 ? 24 : 14), lx = cx + lr * Math.cos(am), ly = cy + lr * Math.sin(am), c = marked(cur, k);
+      const anc = Math.abs(Math.cos(am)) < 0.3 ? "middle" : Math.cos(am) > 0 ? "start" : "end";
+      const [en, ne] = DIM_NAMES[k];
+      const top = lang === "ne" ? ne : small && SH[k] ? SH[k] : en, sub = lang === "both" ? ne : "";
+      out += `<text x="${lx}" y="${ly - (sub ? 4 : 0)}" text-anchor="${anc}" dominant-baseline="middle" font-size="15" font-weight="${on ? 800 : 600}" fill="var(--fg)">${top}${!sub && c && !small ? " · " + c : ""}</text>`;
+      if (sub) out += `<text x="${lx}" y="${ly + 14}" text-anchor="${anc}" font-size="13" fill="var(--muted)">${sub}${c ? " · " + c : ""}</text>`;
+      out += `</g>`;
+    });
+    const tot = DIMENSIONS.reduce((a, k) => a + marked(cur, k), 0);
+    out += `<circle cx="${cx}" cy="${cy}" r="${r0 - 6}" fill="var(--card)" stroke="var(--line)"/><text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${Math.max(15, r0 * 0.3)}" font-weight="800" fill="var(--fg)">${tot}</text><text x="${cx}" y="${cy + Math.max(15, r0 * 0.3)}" text-anchor="middle" font-size="12" fill="var(--muted)">marked</text>`;
+    fig.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Seven dimensions">${out}</svg>`;
+    fig.querySelectorAll(".wseg").forEach((g) => g.addEventListener("click", () => { sel = g.dataset.k; draw(); }));
+  };
+  const name = (c) => [el("span", { class: "en" }, c.name_en), el("span", { class: "ne" }, c.name_ne)];
+  const drawPanel = () => {
+    const [en, ne] = DIM_NAMES[sel];
+    const mine = items.filter((x) => dimOf(x.c) === sel);
+    const rank = (x) => (cur[x.c.id] ? 2 : 0) + (pm && pm[x.c.id] ? 1 : 0);
+    const chip = (x) => {
+      const v = cur[x.c.id] || "", w = pm ? pm[x.c.id] || "" : "";
+      const L = x.y ? YL : SL, lv = x.y ? weight(x.c, v) : Math.max(0, SL.indexOf(v));
+      const b = el("button", { type: "button", class: `wchip l${lv}${w ? " was" : ""}${x.y && v === "No" && !SUPPORTS.has(x.c.id) ? " no" : ""}` }, ...name(x.c),
+        v ? el("b", { class: "wlv" }, v.toLowerCase()) : null, w ? el("span", { class: "wlast" }, `last time: ${w.toLowerCase()}`) : null,
+        x.y && x.c.note ? el("span", { class: "wnote" }, x.c.note) : null);
+      b.addEventListener("click", () => { const i = (L.indexOf(v) + 1) % L.length; if (L[i]) cur[x.c.id] = L[i]; else delete cur[x.c.id]; draw(); });
+      return b;
+    };
+    const ss = mine.filter((x) => !x.y).sort((a, b) => rank(b) - rank(a)), ys = mine.filter((x) => x.y);
+    let change = null;
+    if (pm) {
+      const li = [], he = [], sa = [];
+      for (const x of mine) { const a = weight(x.c, pm[x.c.id]), c = weight(x.c, cur[x.c.id]); if (!a && !c) continue; (c < a ? li : c > a ? he : sa).push(x.c.name_en.toLowerCase()); }
+      if (li.length || he.length || sa.length) change = el("div", { class: "wchange" }, el("b", {}, `Since ${fmtDate(prev.date)}: `),
+        [li.length && "lighter: " + li.join(", "), he.length && "heavier: " + he.join(", "), sa.length && "same: " + sa.join(", ")].filter(Boolean).join(". ") + ".");
+    }
+    panel.replaceChildren(el("div", { class: "whead" }, el("h3", {}, el("span", { class: "en" }, en), " ", el("span", { class: "ne" }, ne))),
+      el("div", { class: "muted", style: "margin-bottom:8px" }, pm ? "Marked last time come first. Tap: mild → moderate → strong → off." : "Tap: mild → moderate → strong → off."),
+      ss.length ? el("div", { class: "wchips" }, ...ss.map(chip)) : el("div", { class: "muted" }, "No signs in this dimension yet."),
+      ys.length ? el("div", { class: "muted", style: "margin:14px 0 6px" }, "Yearly check · tap: sometimes → yes → no → off") : null,
+      ys.length ? el("div", { class: "wchips" }, ...ys.map(chip)) : null, change);
+  };
+  const draw = () => { drawWheel(); drawPanel(); };
+  const ro = new ResizeObserver(() => drawWheel()); ro.observe(fig);
+  const wrap = el("div", { class: "wheel" }, el("div", { class: "wleft" }, fig, legend), panel);
+  wrap.redraw = draw;
+  draw();
+  return wrap;
+}
+
+function rowsTable(section, existing, blankRows = 2) {
+  const cs = section.concepts.filter((c) => !HIDDEN.has(c.id));
+  const tbody = el("tbody");
+  const rows = [];
+  const add = (vals = {}) => {
+    const getters = {};
+    const tr = el("tr", {}, ...cs.map((c) => {
+      let inp;
+      if (c.id === "medicine") inp = medicineBox(el("input", { class: "i", value: vals[c.id] || "", placeholder: "brand or generic" }));
+      else if (c.id === "condition") {
+        const id = "dl-" + Math.random().toString(36).slice(2);
+        inp = el("input", { class: "i", value: vals[c.id] || "", list: id });
+        setTimeout(() => document.body.append(el("datalist", { id }, ...c.answers.map((a) => el("option", { value: a })))), 0);
+      } else if (c.datatype === "Coded" && c.answers.length) inp = el("select", { class: "i" }, el("option", { value: "" }, ""),
+        ...c.answers.map((a) => el("option", { value: a, selected: a === vals[c.id] }, a)));
+      else if (c.datatype === "Date") inp = el("input", { class: "i", type: "date", value: vals[c.id] || "" });
+      else inp = el("input", { class: "i", value: vals[c.id] || "" });
+      getters[c.id] = () => inp.value.trim() || null;
+      return el("td", {}, inp);
+    }), el("td", {}, el("button", { class: "btn small", type: "button", onclick: () => { tr.remove(); rows.splice(rows.indexOf(getters), 1); } }, "×")));
+    rows.push(getters);
+    tbody.append(tr);
+  };
+  (existing && existing.length ? existing : Array.from({ length: blankRows }, () => ({}))).forEach(add);
+  const table = el("table", { class: "rows" }, el("thead", {}, el("tr", {}, ...cs.map((c) => el("th", {}, c.name_en, el("br"), el("span", { class: "unit" }, c.name_ne))), el("th"))), tbody);
+  const wrap = el("div", {}, el("div", { class: "scroll" }, table),
+    el("button", { class: "btn small", type: "button", onclick: () => add() }, "+ add row"));
+  wrap.get = () => rows.map((g) => Object.fromEntries(Object.entries(g).map(([k, f]) => [k, f()]).filter(([, v]) => v))).filter((r) => Object.keys(r).length);
+  return wrap;
+}
+
+let PLACES = null, TOLES = null;
+async function addressBlock(cs, values, getters) {
+  if (!PLACES) [PLACES, TOLES] = await Promise.all([api("/api/places").then((r) => r.data || []), api("/api/toles").then((r) => r.data || [])]);
+  const lab = (id) => CONCEPTS[id] || cs.find((c) => c.id === id) || { name_en: id, name_ne: "" };
+  const wrap = (id, inner) => el("label", { class: "f" }, el("span", {}, lab(id).name_en), el("span", { class: "ne" }, lab(id).name_ne), inner);
+  const opt = (v, text, sel) => el("option", { value: v, selected: !!sel }, text);
+  const prov = el("select", { class: "i" }), dist = el("select", { class: "i" }), muni = el("select", { class: "i" }), ward = el("select", { class: "i" });
+  const findP = (n) => PLACES.find((p) => p.p === n);
+  const allD = () => PLACES.flatMap((p) => p.d.map((d) => ({ ...d, p: p.p })));
+  const findD = (n) => allD().find((d) => d.d === n);
+  const fillP = (v) => prov.replaceChildren(opt("", ""), ...PLACES.map((p) => opt(p.p, `${p.p} · ${p.pn}`, p.p === v)));
+  const fillD = (v) => { const ds = prov.value ? findP(prov.value).d : allD(); dist.replaceChildren(opt("", ""), ...ds.map((d) => opt(d.d, `${d.d} · ${d.dn}`, d.d === v))); };
+  const fillM = (v) => { const d = findD(dist.value); muni.replaceChildren(opt("", ""), ...(d ? d.m : []).map((m) => opt(m[0], `${m[0]} · ${m[1]}`, m[0] === v))); };
+  const fillW = (v) => { const d = findD(dist.value), m = d && d.m.find((x) => x[0] === muni.value), n = m ? m[2] : 0;
+    ward.replaceChildren(opt("", ""), ...Array.from({ length: n || 40 }, (_, i) => opt(i + 1, String(i + 1), String(i + 1) === String(v || "").replace(/\.0+$/, "")))); };
+  const v = (k) => values[k] || "";
+  fillP(v("province") || (findD(v("district")) || {}).p); fillD(v("district")); fillM(v("municipality")); fillW(v("ward"));
+  prov.addEventListener("change", () => { fillD(""); fillM(""); fillW(""); });
+  dist.addEventListener("change", () => { const d = findD(dist.value); if (d && !prov.value) { fillP(d.p); fillD(d.d); } fillM(""); fillW(""); });
+  muni.addEventListener("change", () => fillW(""));
+  // quick find: a few letters of any municipality or district, anywhere in Nepal
+  const quick = el("input", { class: "i", placeholder: "type a few letters of the municipality or district" });
+  let box = null;
+  const close = () => { box && box.remove(); box = null; };
+  const choose = (p, d, m) => { fillP(p); fillD(d); fillM(m || ""); fillW(""); quick.value = ""; close(); (m ? ward : muni).focus(); };
+  quick.addEventListener("input", () => {
+    close();
+    const q = quick.value.trim().toLowerCase();
+    if (q.length < 2) return;
+    const hits = [];
+    for (const p of PLACES) for (const d of p.d) {
+      if (d.d.toLowerCase().startsWith(q) || d.dn.startsWith(q)) hits.push([p.p, d.d, "", `${d.d} district · ${p.p}`]);
+      for (const m of d.m) if (m[0].toLowerCase().startsWith(q) || m[1].startsWith(q) || m[0].toLowerCase().includes(" " + q))
+        hits.push([p.p, d.d, m[0], `${m[0]} · ${m[1]} · ${d.d}`]);
+    }
+    if (!hits.length) return;
+    box = el("div", { class: "sugg" }, ...hits.slice(0, 12).map((h) => el("div", { onmousedown: (ev) => { ev.preventDefault(); choose(h[0], h[1], h[2]); } }, h[3])));
+    const r = quick.getBoundingClientRect();
+    box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
+    document.body.append(box);
+  });
+  quick.addEventListener("blur", () => setTimeout(close, 150));
+  const tole = el("input", { class: "i", value: v("tole"), list: "tole-list" });
+  const toleList = el("datalist", { id: "tole-list" }, ...TOLES.map((t) => el("option", { value: t })));
+  const text = el("textarea", { class: "i" }, v("address_text"));
+  getters.province = () => prov.value || null; getters.district = () => dist.value || null;
+  getters.municipality = () => muni.value || null; getters.ward = () => ward.value || null;
+  getters.tole = () => tole.value.trim() || null; getters.address_text = () => text.value.trim() || null;
+  return el("div", {},
+    el("label", { class: "f", style: "max-width:520px" }, el("span", {}, "Find place"), el("span", { class: "ne" }, "ठाउँ खोज्नुहोस्"), quick),
+    el("div", { class: "grid" }, wrap("province", prov), wrap("district", dist), wrap("municipality", muni), wrap("ward", ward),
+      wrap("tole", el("div", {}, tole, toleList)), wrap("address_text", text)));
+}
+
+let FAVS = null;
+// Bahmni-style medicines: a short order form on the left, the list on the right.
+// The list is the record so far (oldest first) and what is added at this visit; the last entry of a medicine = taking now.
+function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
+  const C = Object.fromEntries(section.concepts.map((c) => [c.id, c]));
+  const sel = (cid) => el("select", { class: "i" }, el("option", { value: "" }, C[cid] && cid === "medicine_stop_reason" ? "" : "choose"),
+    ...(C[cid] ? C[cid].answers : []).map((a) => el("option", { value: a }, a)));
+  const row = (cid, inner, label) => el("label", { class: "of" + (["medicine_start", "medicine_stop"].includes(cid) ? " stack" : "") }, el("span", {}, label || (C[cid] ? C[cid].name_en : cid)), inner);
+  const items = (existing || []).map((r) => ({ ...r }));
+  let editing = -1;
+  // ---- order form ----
+  const st = { generic: "", strength: "", form: "" };
+  const info = el("div", { class: "muted med-info" });
+  const med = medicineBox(el("input", { class: "i", placeholder: "brand or generic name" }), (d) => {
+    st.generic = d.generic || ""; st.strength = d.strength || ""; st.form = d.form || "";
+    if (d.route && !route.value) route.value = d.route;
+    if (!unit.value && /tablet/.test(d.form || "")) unit.value = "tablet";
+    if (!unit.value && /capsule/.test(d.form || "")) unit.value = "capsule";
+    info.replaceChildren([st.generic, st.strength, st.form, d.class, d.intent].filter(Boolean).join(" · ")); pattern.focus();
+  });
+  med.addEventListener("input", () => { st.generic = st.strength = st.form = ""; info.replaceChildren(); });
+  const pattern = el("input", { class: "i", placeholder: "1-0-1-0-0", inputmode: "decimal" });
+  const unit = sel("dose_unit"), freq = sel("frequency"), route = sel("route"), food = sel("food_timing");
+  unit.addEventListener("change", () => { if (["tablet", "capsule", "sachet", "teaspoon"].includes(unit.value) && !route.value) route.value = "By mouth"; });
+  const startBox = el("div"), stopBox = el("div");
+  let start = whenInput(""), stop = whenInput("");
+  const duration = el("input", { class: "i", placeholder: "e.g. 3 months" });
+  const reason = sel("medicine_stop_reason"), source = sel("medicine_source");
+  const forWhat = el("input", { class: "i" }), note = el("input", { class: "i", placeholder: "e.g. 30 min before breakfast" });
+  const msg = el("div", { class: "errors", style: "display:none" });
+  const fill = (v = {}) => {
+    med.value = v.medicine || ""; st.generic = v.medicine_generic || v.generic || ""; st.strength = v.medicine_strength || ""; st.form = v.medicine_form || "";
+    info.replaceChildren([st.generic, st.strength, st.form, v.class, v.intent].filter(Boolean).join(" · "));
+    pattern.value = v.dose_pattern || ""; unit.value = v.dose_unit || ""; freq.value = v.frequency || ""; route.value = v.route || "";
+    food.value = v.food_timing || ""; duration.value = v.duration || ""; reason.value = v.medicine_stop_reason || ""; source.value = v.medicine_source || "";
+    forWhat.value = v.medicine_for || ""; note.value = v.dose_note || "";
+    start = whenInput(v.medicine_start != null ? v.medicine_start : firstVisit || v.medicine_stop ? "" : visitDate()); startBox.replaceChildren(start);
+    stop = whenInput(v.medicine_stop || ""); stopBox.replaceChildren(stop);
+    msg.style.display = "none";
+  };
+  const read = () => Object.fromEntries(Object.entries({
+    medicine: med.value.trim(), medicine_generic: st.generic, medicine_strength: st.strength, medicine_form: st.form,
+    dose_pattern: pattern.value.trim(), dose_unit: unit.value, frequency: freq.value, route: route.value, food_timing: food.value,
+    medicine_start: start.get(), duration: duration.value.trim(), medicine_stop: stop.get(), medicine_stop_reason: reason.value,
+    medicine_source: source.value, medicine_for: forWhat.value.trim(), dose_note: note.value.trim(),
+  }).filter(([, x]) => x));
+  const addBtn = el("button", { class: "btn", type: "button", onclick: () => {
+    const v = read();
+    if (!v.medicine) { msg.textContent = "Write the medicine name."; msg.style.display = ""; med.focus(); return; }
+    if (editing >= 0) items[editing] = v; else items.push(v);
+    editing = -1; addBtn.textContent = "Add"; fill(); draw(); med.focus();
+  } }, "Add");
+  const clearBtn = el("button", { class: "btn small", type: "button", onclick: () => { editing = -1; addBtn.textContent = "Add"; fill(); } }, "Clear");
+  fill();
+  const form = el("div", { class: "order" }, el("h3", {}, "Order drug ", el("span", { class: "muted" }, "औषधी थप्नुहोस्")), msg,
+    row("medicine", el("div", {}, med, info), "Drug name"),
+    row("dose_pattern", pattern, "Dose"), row("dose_unit", unit, "Units"), row("frequency", freq, "Frequency"), row("route", route, "Route"),
+    row("food_timing", food, "With food"),
+    row("medicine_start", startBox, "Start date"), row("duration", duration, "Duration"),
+    row("medicine_stop", stopBox, "Stopped"), row("medicine_stop_reason", reason, "Reason stopped"),
+    row("medicine_source", source, "How we know"), row("medicine_for", forWhat, "For"), row("dose_note", note, "Instructions"),
+    el("div", { class: "row", style: "justify-content:flex-end;margin-top:8px" }, clearBtn, addBtn));
+  // ---- list ----
+  const summary = (v) => [v.dose_pattern && (v.dose_pattern + (v.dose_unit ? " " + v.dose_unit : "")), v.frequency, v.food_timing, v.duration].filter(Boolean).join(" | ");
+  const list = el("div", { class: "order-list" });
+  const draw = () => {
+    const sofar = patientMeds && (patientMeds.history.length || patientMeds.stopped_all) ? medList(patientMeds, (r) => el("span", {},
+      " ", el("button", { class: "btn small", type: "button", title: "new dose from this visit", onclick: () => {
+        const h = (patientMeds.history || []).find((x) => x.name === r.name) || {};
+        editing = -1; fill({ medicine: r.name, medicine_generic: h.generic, class: h.class, intent: h.intent, medicine_start: visitDate() }); med.focus(); } }, "Edit"),
+      " ", el("button", { class: "btn small", type: "button", onclick: () => {
+        const h = (patientMeds.history || []).find((x) => x.name === r.name) || {};
+        editing = -1; fill({ medicine: r.name, medicine_generic: h.generic, class: h.class, intent: h.intent, medicine_start: "", medicine_stop: visitDate() }); reason.focus(); } }, "Stop"))) : null;
+    const now = items.map((v, i) => el("div", { class: "order-row" + (v.medicine_stop ? " muted" : "") },
+      el("div", { style: "flex:1;min-width:180px" }, el("b", {}, v.medicine), v.medicine_generic ? el("span", { class: "muted" }, ` · ${[v.medicine_generic, v.medicine_strength].filter(Boolean).join(" ")}`) : "",
+        el("div", { class: "muted" }, [v.route, v.medicine_for, v.dose_note, v.medicine_source].filter(Boolean).join(" · "))),
+      summary(v) ? el("span", { class: "pill" }, summary(v)) : null,
+      el("div", { class: "muted", style: "min-width:120px" }, [v.medicine_start && "started " + fmtDate(v.medicine_start), v.medicine_stop && "stopped " + fmtDate(v.medicine_stop) + (v.medicine_stop_reason ? ` (${v.medicine_stop_reason})` : "")].filter(Boolean).join(" · ")),
+      el("button", { class: "btn small", type: "button", onclick: () => { editing = i; addBtn.textContent = "Update"; fill(v); med.focus(); } }, "Edit"),
+      el("button", { class: "btn small", type: "button", title: "remove (nothing saved for it yet)", onclick: () => { items.splice(i, 1); if (editing === i) { editing = -1; fill(); } draw(); } }, "×")));
+    list.replaceChildren(...[
+      sofar ? el("div", {}, el("div", { class: "muted", style: "margin-bottom:4px" }, "So far"), sofar) : null,
+      el("div", { class: "muted", style: "margin:10px 0 4px" }, firstVisit ? "Medicines taken (only the year is fine, AD or BS; leave Stopped empty if still taking)" : "At this visit"),
+      now.length ? el("div", {}, ...now) : el("div", { class: "muted" }, "Nothing added yet.")].filter(Boolean));
+  };
+  draw();
+  const wrap = el("div", { class: "order-wrap" }, form, list);
+  wrap.get = () => items.filter((r) => r.medicine);
+  return wrap;
+}
+
+function allergyLine(m) {
+  const a = (m && m.allergies) || [];
+  return a.length ? el("div", { class: "allergy" }, el("b", {}, "Allergies: "), a.map((x) => x.allergen + (x.reaction ? ` (${x.reaction})` : "")).join(" · "),
+    el("span", { class: "muted" }, " · told by the patient")) : null;
+}
+
+function showPhotos(ids, i) {
+  const big = el("img", { class: "lightbox-img", src: "/photo/" + ids[i], alt: "" });
+  const close = () => box.remove();
+  const thumbs = ids.length > 1 ? el("div", { class: "lightbox-thumbs" }, ...ids.map((pid) => el("img", { src: "/photo/" + pid, alt: "",
+    onclick: (ev) => { ev.stopPropagation(); big.src = "/photo/" + pid; } }))) : null;
+  const box = el("div", { class: "lightbox", onclick: close }, big, thumbs, el("button", { class: "btn small lightbox-x", type: "button", onclick: close }, "Close"));
+  const esc = (ev) => { if (ev.key === "Escape") { close(); document.removeEventListener("keydown", esc); } };
+  document.addEventListener("keydown", esc);
+  document.body.append(box);
+}
+
+function storyView(st, d, id, reload) {
+  if (!st) return null;
+  const yr = (x) => !x ? "" : x.year ? (x.about ? "about " : "") + x.year : (x.text || "");
+  const src = (t) => t ? el("div", { class: "muted story-src" }, "“" + t + "”") : null;
+  const holder = el("div");
+  const ans = (CONCEPTS.condition || {}).answers || [];
+  const conditions = (Array.isArray(ans) ? ans : String(ans).split("|")).filter(Boolean);
+  const editor = (r) => {
+    const sel = r ? null : el("select", { class: "i" }, el("option", { value: "" }, "Choose…"), ...conditions.map((c) => el("option", { value: c }, c)));
+    const since = el("input", { class: "i", placeholder: "e.g. 2005 or 10 yr", value: r && r.since ? (r.since.basis === "typed" ? r.since.text : String(r.since.year || "")) : "" });
+    const med = el("input", { class: "i", placeholder: "e.g. Glycomet", value: r && r.first_med ? r.first_med.name : "" });
+    const start = el("input", { class: "i", placeholder: "e.g. 2006 or 9 yr", value: r && r.first_med && r.first_med.year ? String(r.first_med.year) : "" });
+    const who = el("input", { class: "i", placeholder: "your name", value: localStorage.getItem("enteredBy") || "" });
+    const msg = el("div");
+    const names = { diabetes: "Type 2 diabetes", bp: "High blood pressure", lipid: "High cholesterol / triglycerides", thyroid: "Hypothyroidism" };
+    const save = el("button", { class: "btn primary small", type: "button", onclick: async () => {
+      const condition = r ? (names[r.key] || r.label) : sel.value;
+      if (!condition) return msg.replaceChildren(el("div", { class: "errors" }, "Choose the condition."));
+      // only what was changed is saved, so a year worked out from History stays marked "about" unless retyped
+      const changed = (i) => i.value.trim() !== i.defaultValue.trim() ? i.value.trim() : "";
+      const row = { condition, condition_since: changed(since), condition_first_med: changed(med), condition_first_med_start: changed(start) };
+      if (!r) Object.assign(row, { condition_since: since.value.trim(), condition_first_med: med.value.trim(), condition_first_med_start: start.value.trim() });
+      if (r && !row.condition_since && !row.condition_first_med && !row.condition_first_med_start) return msg.replaceChildren(el("div", { class: "muted" }, "Nothing changed."));
+      const r2 = await api("/api/encounter", { form: "story", patient_key: d.patient.key, date: today(), entered_by: who.value.trim(),
+        rows: { conditions: [row] } });
+      if (!r2.ok) return msg.replaceChildren(el("div", { class: "errors" }, ...(r2.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+      localStorage.setItem("enteredBy", who.value.trim());
+      reload();
+    } }, "Save");
+    const lab = (t, i) => el("label", { class: "story-f" }, el("span", { class: "muted" }, t), i);
+    holder.replaceChildren(el("div", { class: "story-edit" },
+      el("b", {}, r ? `Correct: ${r.label}` : "Add a condition"), sel ? lab("Condition", sel) : null,
+      lab("Known since", since), lab("First medicine", med), lab("First medicine started", start), lab("Entered by", who), msg,
+      el("div", { class: "row" }, save, el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren() }, "Cancel"))));
+  };
+  const change = (c) => el("div", { class: c.kind === "stopped" ? "muted" : "" },
+    `${fmtDate(c.date)} · ${c.kind} ${c.medicine}${c.dose ? " " + c.dose : ""}`);
+  const rows = st.rows.map((r) => {
+    const fm = r.first_med;
+    const changes = r.changes.length > 5
+      ? [...r.changes.slice(0, 4).map(change), el("details", {}, el("summary", { class: "muted" }, `${r.changes.length - 4} more`), ...r.changes.slice(4).map(change))]
+      : r.changes.map(change);
+    return el("tr", {},
+      el("td", {}, el("b", {}, r.label)),
+      el("td", {}, yr(r.since) || el("span", { class: "muted" }, "not written"), r.since && r.since.basis !== "typed" ? src(r.since.line) : null),
+      el("td", {}, fm ? el("span", {}, fm.name, " · ", fm.year ? yr(fm) : el("span", { class: "muted" }, st.first_visit ? `before ${fmtDate(st.first_visit)}` : "year not written")) : el("span", { class: "muted" }, "not written"),
+        fm && fm.basis === "history" ? src(fm.line) : null),
+      el("td", {}, ...changes),
+      el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
+        r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
+      el("td", {}, r.key === "antiplatelet" ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+        r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
+  });
+  const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
+    el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
+    el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
+  const before = st.before.length ? el("div", { class: "story-before" }, el("b", {}, "Also written before the first visit: "),
+    st.before.join(" · ")) : null;
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
+    el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition")),
+    holder, table, before);
+}
+
+// every start, change and stop, oldest first: the last entries show what is taken now.
+// act(name) gives buttons (Change / Stop) for medicines still going on, used in the visit form.
+function medList(m, act) {
+  const rows = [];
+  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, info: [h.generic, h.class].filter(Boolean).join(" · ") });
+  if (m.stopped_all && !rows.some((r) => r.kind === "stopped" && r.date === m.stopped_all.date))
+    rows.push({ date: m.stopped_all.date, kind: "stopped", name: "all medicines", info: "", source: "excel", note: m.stopped_all.line });
+  const key = (r) => r.date || (r.source === "excel" ? "0000" : "9999");
+  rows.sort((x, y) => key(x).localeCompare(key(y)));
+  // several medicines stopped by the same History line on the same day: one row
+  for (let i = rows.length - 1; i > 0; i--) {
+    const a = rows[i - 1], c = rows[i];
+    if (a.kind === "stopped" && c.kind === "stopped" && a.source === "excel" && c.source === "excel" && a.date === c.date && a.note === c.note) {
+      a.name += ", " + c.name; a.info = ""; a.dose = ""; rows.splice(i, 1);
+    }
+  }
+  const quote = (n) => `Excel History: “${n.replace(/^date from an earlier line · /, "").replace(/^History:\s*/i, "")}”`;
+  const going = new Set([...(m.now || []).map((x) => x.medicine), ...(m.excel || []).map((x) => x.medicine)].map((x) => x.toLowerCase()));
+  const lastOf = {};
+  rows.forEach((r, i) => { lastOf[r.name.toLowerCase()] = i; });
+  let lastDate = null;
+  const list = rows.map((r, i) => {
+    const d = r.date ? fmtDate(r.date) : r.source === "excel" ? "Before the first visit" : "Date not written";
+    const head = d !== lastDate ? el("div", { class: "med-date" }, d) : null;
+    lastDate = d;
+    const buttons = act && r.kind !== "stopped" && going.has(r.name.toLowerCase()) && lastOf[r.name.toLowerCase()] === i ? act(r) : null;
+    return el("div", { class: "med-ev" }, head,
+      el("div", { class: r.kind === "stopped" ? "muted" : "" }, `${r.kind} `, el("b", {}, r.name), r.dose ? ` ${r.dose}` : "", r.info ? el("span", { class: "muted" }, ` · ${r.info}`) : "",
+        r.source !== "excel" && r.note ? el("span", { class: "muted" }, ` · ${r.note}`) : "", buttons),
+      r.source === "excel" && r.note ? el("div", { class: "muted med-src" }, quote(r.note)) : null);
+  });
+  return list.length ? el("div", { class: "med-list" }, ...list) : el("div", { class: "muted" }, "No medicine written yet.");
+}
+
+function medicinesView(m) {
+  if (!m || (!m.now.length && !m.history.length && !(m.allergies || []).length && !m.stopped_all)) return null;
+  return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
+}
+
+async function showForm(formName, { pid, eid }) {
+  document.body.classList.add("patient");
+  let patient = null, enc = null;
+  if (pid) {
+    const r = await api("/api/patient/" + pid);
+    if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
+    patient = r.data;
+    if (eid) { enc = patient.encounters.find((e) => String(e.id) === String(eid)); if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found.")); formName = enc.form; }
+  }
+  const form = await getForm(formName);
+  const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
+  const title = enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit";
+  const date = dateInput(enc ? enc.date : today());
+  const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", list: "who-list", placeholder: "your name" });
+  const whoList = el("datalist", { id: "who-list" }, ...JSON.parse(localStorage.getItem("enteredByAll") || "[]").map((n) => el("option", { value: n })));
+  const errors = el("div");
+  const secs = [];
+  for (const sec of form.sections) {
+    const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !(c.replaced_by && values[c.id] == null));  // merged items show only on old visits that have them
+    if (!cs.length) continue;
+    if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
+    const [en, ne] = sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);
+    let body;
+    if (sec.set === "medicines") {
+      body = medicineCards(sec, enc && enc.rows.medicines, patient && !enc ? patient.medicines : null, () => date.get() || today(),
+        formName === "first_visit");
+      rowGetters.medicines = body.get;
+      if (patient) { const al = allergyLine(patient.medicines); if (al) body.prepend(al); }
+    } else if (sec.repeating) {
+      body = rowsTable(sec, enc && enc.rows[sec.set], sec.set === "allergies" ? 1 : 2); rowGetters[sec.set] = body.get;
+      if (sec.set === "allergies" && patient && !enc && ((patient.medicines || {}).allergies || []).length)
+        body.prepend(el("div", { class: "muted", style: "margin-bottom:6px" }, "Already recorded: " +
+          patient.medicines.allergies.map((x) => x.allergen + (x.reaction ? ` (${x.reaction})` : "")).join(" · ") + ". Add only new ones."));
+    }
+    else if (sec.set === "zen_checklist") {
+      const ys = (form.sections.find((x) => x.set === "yearly_check") || { concepts: [] }).concepts;
+      const before = enc ? enc.date : "9999";
+      const prevEnc = patient ? patient.encounters.filter((e) => (!enc || e.id !== enc.id) && e.date <= before &&
+        Object.keys(e.values).some((k) => ["zen_checklist", "yearly_check"].includes((CONCEPTS[k] || {}).set))).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
+      body = wheel(cs, ys, values, getters, prevEnc || null);
+    }
+    else if (sec.set === "yearly_check" && form.sections.some((x) => x.set === "zen_checklist")) continue;  // shown inside the wheel
+    else if (sec.set === "address") body = await addressBlock(cs, values, getters);
+    else body = el("div", { class: "grid" }, ...cs.map((c) => { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }));
+    const prev = secs[secs.length - 1];
+    if (!en && !sec.repeating && prev && prev.loose && body.classList.contains("grid")) { prev.grid.append(...body.childNodes); continue; }  // gather short untitled sets into one card
+    // Bahmni-style: a follow-up opens only what most visits need; everything else is one tap away
+    const filled = enc && sec.concepts.some((c) => values[c.id] != null) || (enc && (enc.rows[sec.set] || []).length);
+    const open = formName === "first_visit" && !enc ? true : enc ? !!filled || OPEN_ON_FOLLOW_UP.has(sec.set) : OPEN_ON_FOLLOW_UP.has(sec.set);
+    const title = en || "More about them";
+    const card = el("section", {}, el("details", { open },
+      el("summary", {}, el("h2", { style: "display:inline" }, el("span", { class: "en" }, title), " ", el("span", { class: "muted ne" }, en ? ne : "अन्य विवरण"))), body));
+    if (!en && body.classList && body.classList.contains("grid")) { card.loose = true; card.grid = body; }
+    secs.push(card);
+  }
+  const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
+    const payload = { form: formName, date: date.get(), entered_by: who.value.trim(), values: {}, rows: {} };
+    for (const [k, g] of Object.entries(getters)) { const v = g(); if (v != null) payload.values[k] = v; }
+    for (const [k, g] of Object.entries(rowGetters)) payload.rows[k] = g();
+    if (patient && !enc) payload.patient_key = patient.patient.key;
+    save.disabled = true;
+    const r = await api(enc ? `/api/encounter/${enc.id}` : "/api/encounter", payload);
+    save.disabled = false;
+    if (!r.ok) { errors.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x)))); window.scrollTo(0, 0); return; }
+    FAVS = null;  // favourites learn from this save
+    localStorage.setItem("enteredBy", payload.entered_by);
+    const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
+    localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    location.hash = "p/" + r.data.patient_id;
+  } }, "Save");
+  $("#main").replaceChildren(
+    el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
+    el("h2", { class: "p-name", style: "margin-top:10px" }, title),
+    errors,
+    el("section", {}, el("div", { class: "grid" },
+      el("label", { class: "f" }, el("span", {}, "Visit date"), el("span", { class: "ne" }, "मिति"), date),
+      el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
+    ...secs,
+    el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
+  window.scrollTo(0, 0);
+}
+
+fetch("/api/status").then((r) => r.json()).then((s) => {
+  $("#hint").textContent = `${s.patients} patients` + (s.imported_at ? ` · imported ${s.imported_at.replace("T", " ")}` : "");
+});
+drawTabs();
+route();
+
+// one language at a time (EN or नेपाली), or both while typing in from the paper form; remembered on this computer
+{
+  let L = "en"; try { L = localStorage.getItem("lang") || "en"; } catch (e) {}
+  const setLang = (l) => { document.body.dataset.lang = l; try { localStorage.setItem("lang", l); } catch (e) {}
+    document.querySelectorAll("#langsw button").forEach((b) => b.classList.toggle("on", b.dataset.l === l));
+    document.querySelectorAll(".wheel").forEach((w) => w.redraw && w.redraw()); };
+  document.querySelectorAll("#langsw button").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.l)));
+  setLang(L);
+}
+</script>
+</body>
+</html>

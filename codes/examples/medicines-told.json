@@ -1,0 +1,10 @@
+{
+  "format": "zentrust.exchange.v1",
+  "made_at": "2026-12-04T08:05:00Z",
+  "from": "abhilekh",
+  "link_id": "lnk_SAMPLE_0001",
+  "kind": "medicines",
+  "medicines": [
+    {"as_written": "Glycomet 500", "strength": "500 mg", "start": "2015", "source": "Told by the patient · not from a paper"}
+  ]
+}

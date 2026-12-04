@@ -1,0 +1,17 @@
+{
+  "format": "zentrust.exchange.v1",
+  "codes_version": "v0.1.0",
+  "made_at": "2026-12-04T08:00:00Z",
+  "from": "abhilekh",
+  "link_id": "lnk_SAMPLE_0001",
+  "kind": "told",
+  "told": {
+    "source": "Told by the patient · not from a paper",
+    "entered_by": "patient",
+    "date": "2026-12-04",
+    "answers": [
+      {"code": "yc_peace", "answer": "Sometimes"},
+      {"code": "yc_someone_to_talk", "answer": "Yes"}
+    ]
+  }
+}
