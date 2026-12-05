@@ -445,3 +445,45 @@ def test_medicine_history_with_dates(clinic):
     ev = next(h for h in m["history"] if h["name"].lower() == "glycomet")["events"]
     assert [(e["date"], e["kind"]) for e in ev] == [("1998", "started"), ("2004", "stopped"), ("2010-03-01", "started"), ("2015", "stopped")]
     assert "Seen on a prescription" in ev[2]["note"]
+
+
+def test_four_pillars_replace_the_signs(clinic):
+    # the clinic form asks the Four Pillars now (decided 5 Dec 2026); the 61 signs stay in the dictionary for old visits
+    from register import pillars
+    for f in ("first_visit", "follow_up"):
+        sets = [s["set"] for s in dic.form(f)["sections"]]
+        assert "four_pillars" in sets and "zen_checklist" not in sets
+    B = pillars.bank()
+    assert len(B["questions"]) == 12 and B["questions"][0]["core"]["ne"]
+    fp = [c for c in dic.concepts().values() if c["set"] == "four_pillars"]
+    assert len(fp) == 12 * 3 + 4
+    con = clinic["db"]
+    new = json.loads(json.dumps(NEW))
+    new["values"].update({"fp_A1": "3", "fp_A1_follow": "I had more time to think | Something else", "fp_A1_other": "festival week",
+                          "fp_C2": "Not applicable", "fp_note_aahar": "SAMPLE: food is a family matter"})
+    res = entries.save(con, new)
+    assert not res.get("errors"), res
+    assert names(con, "festival week") == ["Maya Gurung"]                     # their own words are searchable
+    # the list follows the score: one for 1-2 and 4-5, up to three for 3; lone choices stand alone; no list without a number
+    bad = [({"fp_A1": "2", "fp_A1_follow": "What was already available | What I could afford"}, "choose one"),
+           ({"fp_A1": "4", "fp_A1_follow": "I had more time to think"}, "not on the list"),
+           ({"fp_A1": "3", "fp_A1_follow": "I’m not sure | I had more time to think"}, "stands alone"),
+           ({"fp_A1_follow": "What I could afford"}, "choose 1 to 5 first"),
+           ({"fp_C2": "Not applicable", "fp_C2_follow": "Time, money, or effort"}, "choose 1 to 5 first"),
+           ({"fp_A1": "2", "fp_A1_follow": "What I could afford", "fp_A1_other": "x"}, "Something else")]
+    for vals, msg in bad:
+        n = json.loads(json.dumps(NEW)); n["values"].update(vals)
+        r = entries.save(con, n)
+        assert r.get("errors") and msg in r["errors"][0], (vals, r)
+
+
+def test_editing_an_old_visit_keeps_its_signs(clinic):
+    con = clinic["db"]
+    res = entries.save(con, json.loads(json.dumps(NEW)))                      # NEW has two of the old signs
+    eid = res["encounter_id"]
+    edit = json.loads(json.dumps(NEW)); edit["values"]["weight"] = "71"
+    for k in ("thirst", "life_empty"):
+        edit["values"].pop(k)                                                 # the form no longer shows them
+    assert not entries.save(con, edit, encounter_id=eid).get("errors")
+    kept = {r["concept"] for r in con.execute("SELECT concept FROM entries WHERE encounter_id=? AND voided=0", (eid,))}
+    assert {"thirst", "life_empty"} <= kept

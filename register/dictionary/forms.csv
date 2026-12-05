@@ -8,7 +8,7 @@ first_visit,6,profession
 first_visit,7,household
 first_visit,8,children
 first_visit,9,diabetes_since
-first_visit,10,zen_checklist
+first_visit,10,four_pillars
 first_visit,11,sugar_checks
 first_visit,12,nocturia
 first_visit,13,family_diabetes
@@ -29,7 +29,7 @@ first_visit,27,doctor_note
 first_visit,28,consent
 follow_up,1,vitals
 follow_up,2,self_ratings
-follow_up,3,zen_checklist
+follow_up,3,four_pillars
 follow_up,4,allergies
 follow_up,5,medicines
 follow_up,6,foot_check

@@ -22,6 +22,7 @@ from . import documents
 from . import criteria
 from . import embedded_photos
 from . import entries
+from . import pillars
 from . import story
 from .search import search
 
@@ -165,6 +166,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     meta = {r["k"]: r["v"] for r in con.execute("SELECT k, v FROM meta")}
                     n = con.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
                     return self._json({"patients": n, **meta})
+                if parts == ["api", "four-pillars"]:  # the question bank, the same text as Abhilekh
+                    return self._json(pillars.bank())
                 if parts == ["api", "review"]:
                     return self._json([dict(r) for r in con.execute("SELECT kind, detail, patient_ids FROM review")])
                 if len(parts) == 2 and parts[0] == "photo" and parts[1].isdigit():
