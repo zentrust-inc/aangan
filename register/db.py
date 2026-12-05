@@ -70,6 +70,14 @@ CREATE TABLE IF NOT EXISTS entries (
     voided INTEGER NOT NULL DEFAULT 0, voided_at TEXT, voided_by TEXT, replaced_by INTEGER
 );
 CREATE INDEX IF NOT EXISTS ent_encounter ON entries(encounter_id);
+-- Every saved change from the Forms screen (superadmin). Never updated or deleted: the newest version is in use.
+CREATE TABLE IF NOT EXISTS dict_versions (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,              -- 'form', 'section' or 'concept'
+    key TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL,
+    saved_by TEXT NOT NULL, saved_at TEXT NOT NULL, note TEXT,
+    UNIQUE(kind, key, version)
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
     patient_id UNINDEXED, field UNINDEXED, display UNINDEXED, weight UNINDEXED,
     raw, skel, tokenize = 'unicode61 remove_diacritics 2'
@@ -84,6 +92,8 @@ def connect(path: str) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
+    if "form_version" not in [r[1] for r in con.execute("PRAGMA table_info(encounters)")]:
+        con.execute("ALTER TABLE encounters ADD COLUMN form_version INTEGER")  # which version of the form was filled
     return con
 
 
