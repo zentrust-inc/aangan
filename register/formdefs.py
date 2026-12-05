@@ -21,7 +21,7 @@ import time
 
 from . import dictionary as dic
 
-# The Four Pillars bank is the same text as Abhilekh (register/dictionary/four_pillars.json): not edited here.
+# Four Pillars is edited in its own editor (save_bank: wording and follow-up lists), not question by question.
 LOCKED_SECTIONS = {"four_pillars"}
 # Sections with their own screen (medicine cards, address lists, the Wheel): titles and wording can change,
 # but new questions there would not show, so none can be added.
@@ -69,7 +69,11 @@ def restore(con: sqlite3.Connection, body: dict) -> dict:
     kind, key, who = body.get("kind"), str(body.get("key") or ""), _who(body)
     if not who:
         return {"errors": ["please write your name"]}
-    if kind == "form" and str(body.get("version")) == "0" and key in dic.BASE_FORMS:  # back to forms.csv
+    if kind == "bank" and str(body.get("version")) == "0":  # back to the bank that came with Aangan
+        from . import pillars
+
+        data = pillars.base_bank()
+    elif kind == "form" and str(body.get("version")) == "0" and key in dic.BASE_FORMS:  # back to forms.csv
         en, ne, k = dic.BASE_FORMS[key]
         data = {"label_en": en, "label_ne": ne, "kind": k, "retired": False, "items": dic._base_form_items(key)}
     else:
@@ -79,7 +83,71 @@ def restore(con: sqlite3.Connection, body: dict) -> dict:
             return {"errors": ["that version was not found"]}
         data = json.loads(r["data"])
     v = _save(con, kind, key, data, who, f"put back version {body.get('version')}")
+    if kind == "bank":
+        _pillar_names(con, who)
     return {"version": v}
+
+
+def _bi(x, old: dict, n: int = 300) -> dict:
+    x = x if isinstance(x, dict) else {}
+    return {"en": str(x.get("en", old.get("en", "")) or "").strip()[:n], "ne": str(x.get("ne", old.get("ne", "")) or "").strip()[:n]}
+
+
+def save_bank(con: sqlite3.Connection, body: dict) -> dict:
+    """Four Pillars: the wording of each question and its follow-up lists, in English and Nepali.
+    The 12 questions, their scale and which lists allow one or up to three stay as they are."""
+    from . import pillars
+
+    cur = pillars.bank()
+    who = _who(body)
+    if not who:
+        return {"errors": ["please write your name"]}
+    sent = {q.get("id"): q for q in body.get("questions") or [] if isinstance(q, dict)}
+    errors, questions = [], []
+    for q in cur["questions"]:
+        s = sent.get(q["id"]) or {}
+        nq = {**q, "title": _bi(s.get("title"), q["title"], 120), "occasion": _bi(s.get("occasion"), q["occasion"], 120),
+              "core": _bi(s.get("core"), q["core"]), "bands": {}}
+        if not nq["title"]["en"] or not nq["core"]["en"]:
+            errors.append(f"{q['id']}: the title and the question need English wording")
+        for k, band in q["bands"].items():
+            sb = (s.get("bands") or {}).get(k) or {}
+            choices = []
+            for c in sb.get("choices", band["choices"]):
+                en = str((c or {}).get("en") or "").strip()[:150]
+                if not en:
+                    continue
+                was = next((x for x in band["choices"] if x["en"] == en), {})
+                choices.append({"en": en, "ne": str(c.get("ne") or "").strip()[:150], **({"exclusive": True} if was.get("exclusive") else {})})
+            if len([c for c in choices if not c.get("exclusive")]) < 2:
+                errors.append(f"{q['id']}: each list needs at least two choices")
+            if len({c["en"] for c in choices}) != len(choices):
+                errors.append(f"{q['id']}: a choice is in the same list twice")
+            gone = [c["en"] for c in band["choices"] if c["en"] not in {x["en"] for x in choices}]
+            old = list(dict.fromkeys((band.get("choices_old") or []) + gone))
+            nq["bands"][k] = {**band, "prompt": _bi(sb.get("prompt"), band["prompt"]), "choices": choices,
+                              **({"choices_old": old} if old else {})}
+        if q.get("not_applicable"):
+            nq["not_applicable"] = {**q["not_applicable"], **_bi(s.get("not_applicable"), q["not_applicable"], 150)}
+        questions.append(nq)
+    if errors:
+        return {"errors": errors}
+    data = {**cur, "intro": _bi(body.get("intro"), cur["intro"], 600), "pillar_note": _bi(body.get("pillar_note"), cur["pillar_note"]),
+            "questions": questions}
+    v = _save(con, "bank", "four_pillars", data, who, body.get("note") or "")
+    _pillar_names(con, who)
+    return {"version": v}
+
+
+def _pillar_names(con: sqlite3.Connection, who: str) -> None:
+    """The names the visit list and search use follow the Four Pillars titles in use."""
+    from . import pillars
+
+    for q in pillars.bank()["questions"]:
+        c = dic.concepts().get(f"fp_{q['id']}")
+        name_en, name_ne = f"{q['id']} {q['title']['en']}", q["title"]["ne"]
+        if c and (c["name_en"], c["name_ne"]) != (name_en, name_ne):
+            _save(con, "concept", c["id"], {"name_en": name_en, "name_ne": name_ne, "note": q["core"]["en"]}, who, "Four Pillars wording")
 
 
 def _who(body: dict) -> str:
@@ -306,7 +374,7 @@ def save_section(con: sqlite3.Connection, key: str, body: dict) -> dict:
     if key not in _all_sets():
         return {"errors": ["section not found"]}
     if key in LOCKED_SECTIONS:
-        return {"errors": ["Four Pillars is the same bank as Abhilekh and is not changed here"]}
+        return {"errors": ["Four Pillars is changed in its own editor: open the Four Pillars section"]}
     if not _who(body):
         return {"errors": ["please write your name"]}
     members = [c["id"] for c in dic.section_members(key)]
@@ -354,7 +422,7 @@ def save_concept(con: sqlite3.Connection, cid: str, body: dict) -> dict:
     if not c:
         return {"errors": ["question not found"]}
     if c["set"] in LOCKED_SECTIONS:
-        return {"errors": ["Four Pillars is the same bank as Abhilekh and is not changed here"]}
+        return {"errors": ["Four Pillars is changed in its own editor: open the Four Pillars section"]}
     if body.get("datatype") and body["datatype"] != c["datatype"]:
         return {"errors": ["the kind of answer cannot change once a question exists; retire it and add a new one"]}
     if not _who(body):

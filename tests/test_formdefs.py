@@ -170,3 +170,32 @@ def test_admin_api_needs_the_pin(clinic):
         assert [f["name"] for f in call("/api/forms")[1]] == ["first_visit", "follow_up"]
     finally:
         srv.shutdown()
+
+
+def test_four_pillars_wording_and_lists_are_the_clinics_to_change(clinic):
+    from register import pillars
+
+    key = clinic.execute("SELECT key FROM patients LIMIT 1").fetchone()[0]
+    a1 = pillars.bank()["questions"][0]
+    first = a1["bands"]["circumstances"]["choices"][0]["en"]
+    saved = entries.save(clinic, {"form": "follow_up", "date": "2026-12-01", "entered_by": "Dr Test", "patient_key": key,
+                                  "values": {"fp_A1": "2", "fp_A1_follow": first}})
+    assert not saved.get("errors"), saved
+    new_choices = [{"en": "Whatever was in the kitchen", "ne": "भान्सामा जे थियो"}] + a1["bands"]["circumstances"]["choices"][1:]
+    res = formdefs.save_bank(clinic, {**ME, "questions": [{"id": "A1", "title": {"en": "Deciding what to eat", "ne": "के खाने निर्णय"},
+                                                          "bands": {"circumstances": {"choices": new_choices}}}]})
+    assert res["version"] == 1, res
+    b = pillars.bank()
+    assert b["questions"][0]["title"]["en"] == "Deciding what to eat"
+    assert b["questions"][0]["bands"]["circumstances"]["choices_old"] == [first]
+    assert b["questions"][1] == pillars.base_bank()["questions"][1]           # questions not sent stay as they were
+    assert dic.concepts()["fp_A1"]["name_en"] == "A1 Deciding what to eat"
+    # the old visit, which picked the reworded choice, still saves; the new choice works on a new visit
+    again = entries.save(clinic, {"form": "follow_up", "date": "2026-12-01", "entered_by": "Dr Test",
+                                  "values": {"fp_A1": "2", "fp_A1_follow": first}}, encounter_id=saved["encounter_id"])
+    assert not again.get("errors"), again
+    assert not pillars.check({"fp_A1": "1", "fp_A1_follow": "Whatever was in the kitchen"})
+    assert formdefs.save_bank(clinic, {**ME, "questions": [{"id": "A1", "bands": {"circumstances": {"choices": [{"en": "only one"}]}}}]})["errors"]
+    formdefs.restore(clinic, {**ME, "kind": "bank", "key": "four_pillars", "version": 0})
+    assert pillars.bank()["questions"][0]["title"] == pillars.base_bank()["questions"][0]["title"]
+    assert dic.concepts()["fp_A1"]["name_en"] == "A1 Choosing what to eat"

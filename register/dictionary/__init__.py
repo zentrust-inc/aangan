@@ -16,12 +16,12 @@ def _read(name: str) -> list[dict]:
 
 # What the superadmin changed in the Forms screen (register/formdefs.py keeps every version in the database).
 # kind -> key -> the latest version's data. The CSV files stay the starting point and are never written.
-_OVERLAY: dict[str, dict[str, dict]] = {"form": {}, "section": {}, "concept": {}}
+_OVERLAY: dict[str, dict[str, dict]] = {"form": {}, "section": {}, "concept": {}, "bank": {}}
 
 
 def set_overlay(overlay: dict[str, dict[str, dict]]) -> None:
     global _OVERLAY
-    _OVERLAY = {k: dict(overlay.get(k) or {}) for k in ("form", "section", "concept")}
+    _OVERLAY = {k: dict(overlay.get(k) or {}) for k in ("form", "section", "concept", "bank")}
     concepts.cache_clear()
     form.cache_clear()
 

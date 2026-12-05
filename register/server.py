@@ -168,7 +168,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     meta = {r["k"]: r["v"] for r in con.execute("SELECT k, v FROM meta")}
                     n = con.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
                     return self._json({"patients": n, **meta})
-                if parts == ["api", "four-pillars"]:  # the question bank, the same text as Abhilekh
+                if parts == ["api", "four-pillars"]:  # the question bank in use (Forms screen versions, else the file)
                     return self._json(pillars.bank())
                 if parts == ["api", "review"]:
                     return self._json([dict(r) for r in con.execute("SELECT kind, detail, patient_ids FROM review")])
@@ -205,6 +205,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     if len(parts) == 4 and parts[2] == "form":
                         f = formdefs.form_detail(con, parts[3])
                         return self._json(f) if f else self._json({"errors": ["not found"]}, 404)
+                    if parts == ["api", "admin", "bank"]:
+                        return self._json({"bank": pillars.bank(), "history": formdefs.history(con, "bank", "four_pillars")})
                     if len(parts) == 5 and parts[2] == "history" and parts[3] in ("section", "concept"):
                         return self._json(formdefs.history(con, parts[3], parts[4]))
                 if len(parts) == 2 and parts[0] == "page" and parts[1].isdigit() and docs_dir:
@@ -292,6 +294,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return formdefs.new_concept(con, body)
             if len(parts) == 2 and parts[0] == "concept":
                 return formdefs.save_concept(con, parts[1], body)
+            if parts == ["bank"]:
+                return formdefs.save_bank(con, body)
             if parts == ["restore"]:
                 return formdefs.restore(con, body)
             return {"errors": ["not found"]}

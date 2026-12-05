@@ -559,7 +559,7 @@ function byDimension(title, groups) {
 
 
 // ---------------- Four Pillars (decided 5 Dec 2026): in place of the 61 signs ----------------
-// The patient's own reflection on the past four weeks, the same 12 questions as Abhilekh. The 1 to 5 answer comes
+// The patient's own reflection on the past four weeks, this clinic's 12 questions (wording edited in Forms). The 1 to 5 answer comes
 // first; then the list it opens (1-2 circumstances: one, 3 what varies: up to three, 4-5 what sustains it: one).
 // Reflection only: no total, no average, no comparison between pillars, no advice.
 let PILLARS = null;
@@ -1285,7 +1285,7 @@ async function adminApi(url, body) {
 const adminWho = () => { try { return localStorage.getItem("enteredBy") || ""; } catch (e) { return ""; } };
 const errBox = () => el("div");
 const showErr = (box, r) => box.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
-const forgetForms = () => { FORMS = {}; FORMLIST = null; for (const k of Object.keys(CONCEPTS)) delete CONCEPTS[k]; };
+const forgetForms = () => { PILLARS = null; FORMS = {}; FORMLIST = null; for (const k of Object.keys(CONCEPTS)) delete CONCEPTS[k]; };
 const KIND_TEXT = { first: "starts a new patient", visit: "a later visit" };
 const TYPE_TEXT = { Text: "Text", Numeric: "Number", Coded: "Choice", Date: "Date", Boolean: "Tick" };
 function whoField() {
@@ -1392,7 +1392,7 @@ async function adminForm(name) {
     return el("div", { class: "item" },
       el("div", { class: "grow", onclick: () => { if (dirty && !confirm("Leave without saving the form?")) return; location.hash = `admin/s/${k}/${name}`; } },
         el("div", { class: "t" }, title(s), s.label_ne ? el("span", { class: "muted" }, " · " + s.label_ne) : null),
-        el("div", { class: "s" }, (s.single ? "1 question" : `${n} question${n === 1 ? "" : "s"}`) + (k === "four_pillars" ? " · same as Abhilekh, locked" : ""))),
+        el("div", { class: "s" }, (s.single ? "1 question" : `${n} question${n === 1 ? "" : "s"}`) + (k === "four_pillars" ? " · wording and lists in its own editor" : ""))),
       el("button", { class: "ic", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
       el("button", { class: "ic", title: "Move down", disabled: i === items.length - 1, onclick: () => move(1) }, "↓"),
       el("button", { class: "ic", title: "Take off this form", onclick: () => { items.splice(i, 1); mark(); draw(); } }, "✕"));
@@ -1439,6 +1439,53 @@ async function adminForm(name) {
   window.onbeforeunload = null;
 }
 
+// Four Pillars: the wording of the 12 questions and their follow-up lists. The scale and how many can be picked stay.
+async function adminBank(formName, msg) {
+  const { bank: B, history: hist } = (await adminApi("/api/admin/bank")).data;
+  const err = errBox(), [whoEl, who] = whoField();
+  if (msg) err.append(el("div", { class: "muted" }, msg));
+  const pair = (x, n = 1) => { const en = el(n > 1 ? "textarea" : "input", { class: "i", rows: n }), ne = el(n > 1 ? "textarea" : "input", { class: "i", rows: n });
+    en.value = x.en || ""; ne.value = x.ne || ""; const g = el("div", { class: "grid" }, el("label", { class: "f" }, "English", en), el("label", { class: "f" }, "नेपाली", ne));
+    g.get = () => ({ en: en.value.trim(), ne: ne.value.trim() }); return g; };
+  const lines = (choices) => { const t = el("textarea", { class: "i", rows: Math.max(4, choices.length + 1) });
+    t.value = choices.map((c) => `${c.en} | ${c.ne || ""}`).join("\n");
+    t.get = () => t.value.split("\n").map((l) => l.split("|")).filter((p) => p[0].trim()).map((p) => ({ en: p[0].trim(), ne: (p.slice(1).join("|") || "").trim() }));
+    return t; };
+  const BAND_TEXT = { circumstances: "after 1 or 2", varies: "after 3", sustains: "after 4 or 5" };
+  const intro = pair(B.intro, 3), note = pair(B.pillar_note);
+  const qs = B.questions.map((q) => {
+    const title = pair(q.title), core = pair(q.core, 2), occ = pair(q.occasion);
+    const na = q.not_applicable ? pair(q.not_applicable) : null;
+    const bands = Object.entries(q.bands).map(([k, b]) => { const pr = pair(b.prompt, 2), ch = lines(b.choices);
+      return { k, pr, ch, box: el("div", { style: "margin-top:10px" }, el("b", {}, `List ${BAND_TEXT[k] || k} (${b.select === "up_to_3" ? "up to three" : "one"})`),
+        pr, el("label", { class: "f" }, "Choices, one on each line: English | नेपाली", ch)) }; });
+    const box = el("details", { style: "border-top:1px solid var(--line);padding:8px 0" },
+      el("summary", {}, `${q.id} ${q.title.en}`, el("span", { class: "muted" }, " · " + q.title.ne)),
+      el("div", { class: "stack", style: "margin-top:8px" }, el("b", {}, "Title"), title, el("b", {}, "When"), occ, el("b", {}, "Question"), core,
+        na ? el("b", {}, "“This did not happen” option") : null, na, ...bands.map((b) => b.box)));
+    return { q, box, get: () => ({ id: q.id, title: title.get(), occasion: occ.get(), core: core.get(), not_applicable: na ? na.get() : undefined,
+      bands: Object.fromEntries(bands.map((b) => [b.k, { prompt: b.pr.get(), choices: b.ch.get() }])) }) };
+  });
+  const noteIn = el("input", { class: "i", placeholder: "optional: what changed and why" });
+  const histRows = hist.map((h) => el("div", { class: "item" }, el("div", { class: "grow" }, el("div", { class: "t" }, `Version ${h.version}` + (h === hist[0] ? " (in use)" : "")),
+    el("div", { class: "s" }, `${h.saved_at.replace("T", " ")} · ${h.saved_by}${h.note ? " · " + h.note : ""}`)),
+    h === hist[0] ? null : el("button", { class: "btn small", onclick: () => restoreVersion("bank", "four_pillars", h.version, () => adminBank(formName)) }, "Put back")));
+  if (hist.length) histRows.push(el("div", { class: "item" }, el("div", { class: "grow" }, el("div", { class: "t" }, "As installed"), el("div", { class: "s" }, "final v1, 5 Dec 2026")),
+    el("button", { class: "btn small", onclick: () => restoreVersion("bank", "four_pillars", 0, () => adminBank(formName)) }, "Put back")));
+  adminPage(el("div", { class: "muted" }, el("a", { href: `#admin/f/${formName}` }, "← back to the form")),
+    el("h2", {}, "Four Pillars", el("span", { class: "muted" }, " · चार स्तम्भ")), err,
+    el("div", { class: "muted", style: "font-size:13px" }, "Change the wording and the follow-up lists. The 1 to 5 scale, “Something else”, “I’m not sure” and “Prefer to skip” stay. A choice you reword or take off still shows on the visits that used it."),
+    el("section", {}, el("b", {}, "Opening words"), intro, el("b", { style: "display:block;margin-top:10px" }, "Note after each pillar"), note),
+    el("section", {}, el("b", {}, "The 12 questions"), ...qs.map((x) => x.box)),
+    el("section", {}, el("div", { class: "grid" }, whoEl, el("label", { class: "f" }, "Note", noteIn)),
+      el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "btn primary", onclick: async () => {
+        const r = await adminApi("/api/admin/bank", { intro: intro.get(), pillar_note: note.get(), questions: qs.map((x) => x.get()), note: noteIn.value, saved_by: who() });
+        if (!r.ok) { showErr(err, r); window.scrollTo(0, 0); return; }
+        forgetForms(); await adminBank(formName, `Saved as version ${r.data.version}.`);
+      } }, "Save Four Pillars"))),
+    histRows.length ? el("section", {}, el("details", {}, el("summary", {}, "Earlier versions"), ...histRows)) : null);
+}
+
 async function restoreVersion(kind, key, version, then) {
   const who = adminWho() || prompt("Your name");
   if (!who || !confirm(`Put back version ${version || "as installed"}? The current one stays in the list of versions.`)) return;
@@ -1448,6 +1495,7 @@ async function restoreVersion(kind, key, version, then) {
 }
 
 async function adminSection(key, formName) {
+  if (key === "four_pillars") return adminBank(formName);
   const f = (await adminApi("/api/admin/form/" + (formName || "follow_up"))).data;
   let s = f && f.sections && f.sections.find((x) => x.key === key);
   if (!s) return adminPage(el("div", { class: "empty" }, "Section not found. Save the form first, then open the section."));
@@ -1473,8 +1521,7 @@ async function adminSection(key, formName) {
       s.locked ? null : el("button", { class: "btn small", onclick: () => questionEditor(editor, q, key, formName, err) }, "Edit"));
   }));
   draw();
-  const lockNote = s.locked ? el("div", { class: "muted" }, "Four Pillars is the same question bank as Abhilekh, so it is changed only together with Abhilekh, not here.")
-    : s.fixed && !s.single ? el("div", { class: "muted", style: "font-size:13px" }, "This section has its own screen, so the wording can change but new questions cannot be added.") : null;
+  const lockNote = s.fixed && !s.single ? el("div", { class: "muted", style: "font-size:13px" }, "This section has its own screen, so the wording can change but new questions cannot be added.") : null;
   adminPage(el("div", { class: "muted" }, el("a", { href: `#admin/f/${formName}` }, "← " + (f.label_en || "form"))),
     el("h2", {}, s.label_en || (s.single ? s.questions[0].name_en : "Untitled section")), err,
     s.single || s.locked ? null : el("section", {}, el("div", { class: "grid" }, el("label", { class: "f" }, "Title (English)", t), el("label", { class: "f" }, "शीर्षक (नेपाली)", tn), whoEl),
