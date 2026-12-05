@@ -137,6 +137,14 @@
   .dim { margin: 2px 0; } .dimname { display: inline-block; min-width: 7.5em; font-size: 12px; color: var(--muted); }
   .tick { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; margin: 2px 4px 2px 0; font-size: 13px; }
   details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .pillars .pillar { border-top: 1px solid var(--line, #ddd); padding-top: 10px; margin-top: 10px; }
+  .pillars h3 { margin: 4px 0 8px; font-size: 16px; }
+  .pq { margin: 10px 0 14px; } .pqhead { margin-bottom: 2px; }
+  .pscale, .plist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .plist { flex-direction: column; align-items: stretch; }
+  .pbtn, .pchip { border: 1.5px solid var(--line, #ccc); background: var(--bg, #fff); color: inherit; border-radius: 10px; padding: 6px 10px; cursor: pointer; text-align: left; font: inherit; }
+  .pbtn.on, .pchip.on { border-color: var(--accent, #1F4E4A); box-shadow: 0 0 0 1px var(--accent, #1F4E4A); font-weight: 600; }
+  .pbtn.na { border-style: dashed; }
+  .pview .dim > div { display: inline-block; vertical-align: top; }
   .wheel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 820px) { .wheel { grid-template-columns: 1fr; } }
   .wleft { position: sticky; top: 8px; } @media (max-width: 820px) { .wleft { position: static; } }
@@ -326,6 +334,7 @@ async function loadConcepts() {
 const SECTION = {
   identity: ["Who", "बिरामी"], address: ["Address", "ठेगाना"], vitals: ["Vitals", "उचाई, तौल, रक्तचाप"],
   zen_checklist: ["Signs and situations", "लक्षण र परिस्थिति"],
+  four_pillars: ["Four Pillars (the past four weeks)", "चार स्तम्भ (बितेका चार हप्ता)"],
   food_diary: ["Daily food (time and what)", "दैनिक खानपिन"], conditions: ["Other health problems", "अन्य स्वास्थ्य समस्याहरू"],
   medicines: ["Medication history", "औषधीको इतिहास"], allergies: ["Allergies (as the patient tells)", "एलर्जी"], self_ratings: ["How they rate themselves today", "आज आफूलाई कस्तो लाग्छ"],
   doctor_note: ["Doctor's note", "डाक्टरको टिप्पणी"],
@@ -415,7 +424,7 @@ async function showPatient(id) {
   document.body.classList.add("patient");
   const r = await api("/api/patient/" + id);
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
-  await loadConcepts();
+  await loadConcepts(); await getPillars();
   const d = r.data, p = d.patient;
   const back = el("div", { class: "back", onclick: () => history.back() }, "← back");
   const fields = [
@@ -482,6 +491,7 @@ function encounterView(e, pid) {
   const ticks = {}, yearly = {}, vals = [], nums = [];
   for (const [k, v] of Object.entries(e.values)) {
     const c = CONCEPTS[k] || {};
+    if (c.set === "four_pillars") continue;  // shown together below, as the patient answered
     if (c.set === "zen_checklist") (ticks[c.dimension || "physical"] ||= []).push(el("span", { class: "tick", title: c.name_ne }, `${c.name_en} · ${v.toLowerCase()}`));
     else if (c.set === "yearly_check") (yearly[c.dimension || "physical"] ||= []).push(el("span", { class: "tick", title: c.name_ne }, `${c.name_en} · ${v.toLowerCase()}`));
     else if (["Vital", "Lab", "Self-rating"].includes(c.class)) nums.push(`${name(k)} ${String(v).replace(/\.0+$/, "")}${c.units ? " " + c.units : ""}`);
@@ -509,7 +519,7 @@ function encounterView(e, pid) {
       `${e.form === "first_visit" ? "first visit" : "follow-up"} · entered by ${e.entered_by}`),
       el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
-    byDimension("Signs and situations", ticks), byDimension("Yearly check", yearly),
+    byDimension("Signs and situations", ticks), pillarsView(e.values), byDimension("Yearly check", yearly),
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
     vals.length ? el("dl", {}, ...vals.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null);
@@ -523,10 +533,98 @@ function byDimension(title, groups) {
     ...dims.map((d) => el("div", { class: "dim" }, el("span", { class: "dimname" }, d[0].toUpperCase() + d.slice(1)), ...groups[d])));
 }
 
+
+// ---------------- Four Pillars (decided 5 Dec 2026): in place of the 61 signs ----------------
+// The patient's own reflection on the past four weeks, the same 12 questions as Abhilekh. The 1 to 5 answer comes
+// first; then the list it opens (1-2 circumstances: one, 3 what varies: up to three, 4-5 what sustains it: one).
+// Reflection only: no total, no average, no comparison between pillars, no advice.
+let PILLARS = null;
+async function getPillars() { if (!PILLARS) PILLARS = (await api("/api/four-pillars")).data; return PILLARS; }
+const bi = (o, cls = "") => [el("span", { class: "en " + cls }, o.en), " ", el("span", { class: "ne " + cls }, o.ne)];
+const pBand = (B, s) => Object.keys(B.bands).find((k) => B.bands[k].scores.includes(s));
+
+function pillarsBlock(B, values, getters) {
+  const box = el("div", { class: "pillars" });
+  box.append(el("div", { class: "muted" }, ...bi(B.intro)));
+  for (const p of B.pillars) {
+    const part = el("div", { class: "pillar" }, el("h3", {}, ...bi(p.title)));
+    for (const q of B.questions.filter((x) => x.pillar === p.key)) part.append(pillarQuestion(B, q, values, getters));
+    const note = el("textarea", { class: "i", rows: 2, placeholder: B.pillar_note.en });
+    note.value = values["fp_note_" + p.key] || "";
+    getters["fp_note_" + p.key] = () => note.value.trim() || null;
+    part.append(el("label", { class: "f" }, el("span", {}, B.pillar_note.en), el("span", { class: "ne" }, B.pillar_note.ne), note));
+    box.append(part);
+  }
+  return box;
+}
+
+function pillarQuestion(B, q, values, getters) {
+  const id = "fp_" + q.id, wrap = el("div", { class: "pq" });
+  let score = values[id] === "Not applicable" ? "Not applicable" : values[id] ? Number(values[id]) : null;
+  let picks = values[id + "_follow"] ? String(values[id + "_follow"]).split(" | ") : [];
+  let other = values[id + "_other"] || "";
+  getters[id] = () => score == null ? null : String(score);
+  getters[id + "_follow"] = () => typeof score === "number" && picks.length ? picks.join(" | ") : null;
+  getters[id + "_other"] = () => typeof score === "number" && picks.includes("Something else") && other.trim() ? other.trim() : null;
+  const draw = () => {
+    const kids = [el("div", { class: "pqhead" }, el("b", {}, q.id + " "), ...bi(q.core)),
+      el("div", { class: "muted" }, ...bi({ en: B.window.en + " · " + q.occasion.en, ne: B.window.ne + " · " + q.occasion.ne }))];
+    const row = el("div", { class: "pscale" });
+    for (const x of B.scale) row.append(el("button", { type: "button", class: "pbtn" + (score === x.value ? " on" : ""), title: x.ne, onclick: () => {
+      if (score === x.value) { score = null; picks = []; } else { if (pBand(B, x.value) !== (typeof score === "number" ? pBand(B, score) : null)) picks = []; score = x.value; }
+      draw(); } }, el("b", {}, String(x.value)), " ", ...bi(x)));
+    if (q.not_applicable) row.append(el("button", { type: "button", class: "pbtn na" + (score === "Not applicable" ? " on" : ""), onclick: () => {
+      score = score === "Not applicable" ? null : "Not applicable"; picks = []; draw(); } }, ...bi(q.not_applicable)));
+    kids.push(row);
+    if (typeof score === "number") {
+      const band = q.bands[pBand(B, score)], limit = band.select === "up_to_3" ? 3 : 1;
+      const lone = (en) => !!((band.choices.find((c) => c.en === en) || B.always.find((a) => a.en === en) || {}).exclusive);
+      const toggle = (en) => {
+        if (picks.includes(en)) picks = picks.filter((x) => x !== en);
+        else if (lone(en) || picks.some(lone) || limit === 1) picks = [en];
+        else if (picks.length < limit) picks = [...picks, en];
+        draw();
+      };
+      const list = el("div", { class: "plist" }, el("div", { class: "muted" }, ...bi(B.bands[pBand(B, score)].label)), el("div", {}, ...bi(band.prompt)));
+      for (const c of [...band.choices, ...B.always]) list.append(el("button", { type: "button", class: "pchip" + (picks.includes(c.en) ? " on" : ""), onclick: () => toggle(c.en) }, ...bi(c)));
+      if (picks.includes("Something else")) {
+        const t = el("input", { class: "i", value: other, placeholder: "In their own words · आफ्नै शब्दमा", oninput: (e) => { other = e.target.value; } });
+        list.append(t);
+      }
+      kids.push(list);
+    }
+    wrap.replaceChildren(...kids);
+  };
+  draw();
+  return wrap;
+}
+
+// a saved visit: their answers in the fixed pillar order, each with the rating that opened its list
+function pillarsView(values) {
+  const B = PILLARS, ids = Object.keys(values).filter((k) => k.startsWith("fp_"));
+  if (!ids.length) return null;
+  if (!B) { getPillars(); return el("div", { class: "muted" }, "Four Pillars answers saved (open again to see them)."); }
+  const out = el("div", { class: "pview" }, el("div", { class: "muted" }, "Four Pillars · their own reflection"));
+  for (const p of B.pillars) {
+    const lines = [];
+    for (const q of B.questions.filter((x) => x.pillar === p.key)) {
+      const s = values["fp_" + q.id];
+      if (s == null) continue;
+      const lab = s === "Not applicable" ? q.not_applicable.en : (B.scale.find((x) => String(x.value) === String(s)) || {}).en || s;
+      const f = values["fp_" + q.id + "_follow"], o = values["fp_" + q.id + "_other"];
+      lines.push(el("div", {}, el("b", {}, q.title.en), ` · ${lab}`, f ? el("span", { class: "muted" }, ` · ${f}`) : "", o ? el("span", { class: "muted" }, ` · “${o}”`) : ""));
+    }
+    const n = values["fp_note_" + p.key];
+    if (n) lines.push(el("div", { class: "muted" }, `In their words: “${n}”`));
+    if (lines.length) out.append(el("div", { class: "dim" }, el("span", { class: "dimname" }, p.title.en.split(" · ")[0]), el("div", {}, ...lines)));
+  }
+  return out;
+}
+
 // ---------------- forms ----------------
 const LONG_TEXT = new Set(["household", "children", "other_info", "doctor_note", "habits_cant_live_without", "family_diabetes", "life_event",
   "stress_source", "exercise", "purpose", "address_text"]);
-const OPEN_ON_FOLLOW_UP = new Set(["doctor_note", "vitals", "zen_checklist", "medicines", "allergies"]);
+const OPEN_ON_FOLLOW_UP = new Set(["doctor_note", "vitals", "zen_checklist", "four_pillars", "medicines", "allergies"]);
 const HIDDEN = new Set(["clinic_id", "first_name", "middle_name", "last_name", "prefix"]);
 const SI = { glucose: "mmol/L", glucose_pp: "mmol/L", tg: "mmol/L", hdl: "mmol/L", ldl: "mmol/L", total_cholesterol: "mmol/L",
              creatinine: "µmol/L", uric_acid: "µmol/L", hba1c: "mmol/mol" };
@@ -1075,6 +1173,7 @@ async function showForm(formName, { pid, eid }) {
       body = wheel(cs, ys, values, getters, prevEnc || null);
     }
     else if (sec.set === "yearly_check" && form.sections.some((x) => x.set === "zen_checklist")) continue;  // shown inside the wheel
+    else if (sec.set === "four_pillars") body = pillarsBlock(await getPillars(), values, getters);
     else if (sec.set === "address") body = await addressBlock(cs, values, getters);
     else body = el("div", { class: "grid" }, ...cs.map((c) => { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }));
     const prev = secs[secs.length - 1];

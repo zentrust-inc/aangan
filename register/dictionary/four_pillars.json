@@ -1,0 +1,1410 @@
+{
+ "format": "abhilekh.pillars.v1",
+ "version": "final v1, 2026-12-05",
+ "name": {
+  "en": "Four Pillars of Well-being",
+  "ne": "समग्र भलाइका चार स्तम्भ"
+ },
+ "window": {
+  "en": "Past four weeks",
+  "ne": "बितेका चार हप्ता"
+ },
+ "intro": {
+  "en": "This check-in covers four areas of everyday life. It gives you a place to reflect on the past four weeks. A fuller picture of your health would include other areas. You can skip any question.",
+  "ne": "यो प्रश्नावलीले तपाईंको दैनिक जीवनका चार पक्ष समेट्छ। यसले तपाईंलाई बितेका चार हप्ताबारे सोच्ने अवसर दिन्छ। तपाईंको स्वास्थ्यको पूरा तस्बिर बुझ्न अरू पक्ष पनि विचार गर्नुपर्छ। तपाईं कुनै पनि प्रश्न छोड्न सक्नुहुन्छ।"
+ },
+ "pillars": [
+  {
+   "key": "aahar",
+   "title": {
+    "en": "Aahar · Nourishment",
+    "ne": "आहार · पोषण"
+   }
+  },
+  {
+   "key": "vihar",
+   "title": {
+    "en": "Vihar · Movement, sleep and restoration",
+    "ne": "विहार · शारीरिक चलहल, निद्रा र विश्राम"
+   }
+  },
+  {
+   "key": "aachar",
+   "title": {
+    "en": "Aachar · Routines, values and relationships",
+    "ne": "आचार · दिनचर्या, मूल्य र सम्बन्ध"
+   }
+  },
+  {
+   "key": "vichar",
+   "title": {
+    "en": "Vichar · Awareness, perspective and meaning",
+    "ne": "विचार · सचेतता, दृष्टिकोण र अर्थ"
+   }
+  }
+ ],
+ "scale": [
+  {
+   "value": 1,
+   "en": "Never",
+   "ne": "एक पटक पनि भएन"
+  },
+  {
+   "value": 2,
+   "en": "Rarely",
+   "ne": "विरलै"
+  },
+  {
+   "value": 3,
+   "en": "Sometimes",
+   "ne": "कहिलेकाहीँ"
+  },
+  {
+   "value": 4,
+   "en": "Often",
+   "ne": "धेरैजसो"
+  },
+  {
+   "value": 5,
+   "en": "Almost always",
+   "ne": "लगभग सधैं"
+  }
+ ],
+ "bands": {
+  "circumstances": {
+   "scores": [
+    1,
+    2
+   ],
+   "label": {
+    "en": "1–2 / Circumstances. Select one.",
+    "ne": "१–२ / परिस्थिति। एउटा छान्नुहोस्।"
+   }
+  },
+  "varies": {
+   "scores": [
+    3
+   ],
+   "label": {
+    "en": "3 / What varies. Select up to three.",
+    "ne": "३ / के फरक पर्छ। बढीमा तीनवटा छान्नुहोस्।"
+   }
+  },
+  "sustains": {
+   "scores": [
+    4,
+    5
+   ],
+   "label": {
+    "en": "4–5 / What sustains it. Select one.",
+    "ne": "४–५ / के कुराले निरन्तरता दिन्छ। एउटा छान्नुहोस्।"
+   }
+  }
+ },
+ "always": [
+  {
+   "key": "something_else",
+   "en": "Something else",
+   "ne": "अरू केही"
+  },
+  {
+   "key": "not_sure",
+   "en": "I’m not sure",
+   "ne": "मलाई पक्का थाहा छैन",
+   "exclusive": true
+  },
+  {
+   "key": "skip",
+   "en": "Prefer to skip",
+   "ne": "यो प्रश्न छोड्न चाहन्छु",
+   "exclusive": true
+  }
+ ],
+ "pillar_note": {
+  "en": "Is there anything about your answers in this area you’d like to put in your own words?",
+  "ne": "यस पक्षमा दिनुभएका उत्तरबारे आफ्नै शब्दमा थप्न चाहनुभएको केही छ?"
+ },
+ "questions": [
+  {
+   "id": "A1",
+   "pillar": "aahar",
+   "title": {
+    "en": "Choosing what to eat",
+    "ne": "के खाने भनेर छान्ने"
+   },
+   "occasion": {
+    "en": "Each meal",
+    "ne": "हरेक पटक खाना खाँदा"
+   },
+   "core": {
+    "en": "How often did you take a moment to decide what you wanted to eat?",
+    "ne": "के खाने भन्ने निर्णय गर्न तपाईंले कति पटक एकछिन सोच्नुभयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What usually shaped what you ate when you had little room to choose?",
+      "ne": "छान्ने गुन्जायस कम हुँदा, तपाईंले के खानुभयो भन्ने कुरा प्रायः केले तय गर्थ्यो?"
+     },
+     "choices": [
+      {
+       "en": "What was already available",
+       "ne": "त्यतिबेला जे उपलब्ध थियो"
+      },
+      {
+       "en": "What I could afford",
+       "ne": "मैले किन्न सक्ने खानेकुरा"
+      },
+      {
+       "en": "How much time I had",
+       "ne": "मसँग भएको समय"
+      },
+      {
+       "en": "What someone else chose or prepared",
+       "ne": "अरू कसैले छानेको वा तयार गरेको खाना"
+      },
+      {
+       "en": "What I had the energy to make",
+       "ne": "जाँगर भएको बेला बनाउन सक्ने खानेकुरा"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What was different about meals where you took a moment to choose?",
+      "ne": "खाना छान्न एकछिन सोच्नुभएका बेला के फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "I had more time to think",
+       "ne": "मसँग सोच्ने बढी समय थियो"
+      },
+      {
+       "en": "I had more options available",
+       "ne": "मसँग छान्ने बढी विकल्प थिए"
+      },
+      {
+       "en": "I was deciding for myself",
+       "ne": "निर्णय आफैं गरिरहेको थिएँ"
+      },
+      {
+       "en": "I already had a clear idea of what I wanted",
+       "ne": "मलाई के खान मन थियो भन्ने पहिल्यै प्रस्ट थियो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep making space to decide what you want to eat?",
+      "ne": "के खान मन छ भनेर सोच्न समय निकालिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Keeping a few options I enjoy on hand",
+       "ne": "आफूलाई मन पर्ने केही खानेकुरा सजिलै उपलब्ध हुने गरी राख्नु"
+      },
+      {
+       "en": "Having a say in what’s bought or cooked",
+       "ne": "के किन्ने वा पकाउने भन्ने निर्णयमा आफ्नो कुरा राख्न पाउनु"
+      },
+      {
+       "en": "Leaving time to decide",
+       "ne": "निर्णय गर्न समय छुट्याउनु"
+      },
+      {
+       "en": "Thinking ahead about meals",
+       "ne": "खानाबारे पहिल्यै सोच्नु"
+      },
+      {
+       "en": "Knowing what tends to suit me",
+       "ne": "आफूलाई प्रायः के खान ठीक लाग्छ भनेर थाहा हुनु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "A2",
+   "pillar": "aahar",
+   "title": {
+    "en": "Hunger and fullness",
+    "ne": "भोक र अघाएको महसुस"
+   },
+   "occasion": {
+    "en": "Each meal",
+    "ne": "हरेक पटक खाना खाँदा"
+   },
+   "core": {
+    "en": "How often did you eat in response to your hunger and fullness signals?",
+    "ne": "भोक र अघाएको सङ्केतअनुसार तपाईंले कति पटक खानुभयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "When those signals were hard to read, what else guided when or how much you ate?",
+      "ne": "ती सङ्केत बुझ्न गाह्रो हुँदा, कहिले वा कति खाने भन्ने कुरा अरू केले तय गर्थ्यो?"
+     },
+     "choices": [
+      {
+       "en": "The time of day or my schedule",
+       "ne": "दिनको समय वा मेरो तालिका"
+      },
+      {
+       "en": "The portion I was served",
+       "ne": "मलाई पस्किएको खानाको मात्रा"
+      },
+      {
+       "en": "When other people were eating",
+       "ne": "अरू मानिसले खाने समय"
+      },
+      {
+       "en": "What was available at the time",
+       "ne": "त्यतिबेला उपलब्ध खानेकुरा"
+      },
+      {
+       "en": "My mood or energy level",
+       "ne": "मेरो मनस्थिति वा जाँगर"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "At which meals or moments were those signals clearest to you?",
+      "ne": "कुन खाना खाने बेला वा कुन समयमा ती सङ्केत तपाईंलाई सबैभन्दा प्रस्ट भए?"
+     },
+     "choices": [
+      {
+       "en": "At my first meal of the day",
+       "ne": "दिनको पहिलो खाना खाँदा"
+      },
+      {
+       "en": "After I’d gone a while without eating",
+       "ne": "केही बेर नखाई बसेपछि"
+      },
+      {
+       "en": "During meals I could eat slowly",
+       "ne": "बिस्तारै खान पाएको बेला"
+      },
+      {
+       "en": "When I ate with fewer distractions",
+       "ne": "ध्यान भड्काउने कुरा कम भएको बेला"
+      },
+      {
+       "en": "When I served my own portion",
+       "ne": "आफ्नो खाना आफैं पस्कँदा"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep noticing how hungry or full you feel as you eat?",
+      "ne": "खाँदै गर्दा कति भोक लागेको छ वा कति अघाएको छु भन्ने थाहा पाइरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Eating at a pace that suits me",
+       "ne": "आफूलाई सहज लाग्ने गतिमा खानु"
+      },
+      {
+       "en": "Pausing briefly during the meal",
+       "ne": "खाँदै गर्दा एकछिन रोकिनु"
+      },
+      {
+       "en": "Having fewer distractions while I eat",
+       "ne": "खाना खाँदा ध्यान भड्काउने कुरा कम हुनु"
+      },
+      {
+       "en": "Serving myself so I can adjust the portion",
+       "ne": "खानाको मात्रा मिलाउन आफैं पस्कनु"
+      },
+      {
+       "en": "Recognizing familiar signs in my body",
+       "ne": "शरीरका चिनेजानेका सङ्केत चिन्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "A3",
+   "pillar": "aahar",
+   "title": {
+    "en": "Food variety",
+    "ne": "खानामा विविधता"
+   },
+   "occasion": {
+    "en": "Each meal",
+    "ne": "हरेक पटक खाना खाँदा"
+   },
+   "core": {
+    "en": "How often did a meal include several different foods, such as grains, beans, vegetables, fruit, or other foods common where you live?",
+    "ne": "तपाईंको खानामा अन्न, गेडागुडी, तरकारी, फलफूल वा तपाईं बस्ने ठाउँमा चलनमा रहेका अरू खानेकुराजस्ता विभिन्न खानेकुरा कति पटक परे?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What shaped the variety of foods you could get or prepare?",
+      "ne": "तपाईंले पाउन वा तयार गर्न सक्ने खानेकुराको विविधतामा कस्ता कुराले प्रभाव पारे?"
+     },
+     "choices": [
+      {
+       "en": "What was affordable",
+       "ne": "मैले किन्न सक्ने मूल्यका खानेकुरा"
+      },
+      {
+       "en": "What was available nearby or in season",
+       "ne": "नजिकै वा मौसमअनुसार पाइने खानेकुरा"
+      },
+      {
+       "en": "How much time or energy I had to cook",
+       "ne": "पकाउन मसँग भएको समय वा जाँगर"
+      },
+      {
+       "en": "What was already at home",
+       "ne": "घरमा पहिल्यै भएको खानेकुरा"
+      },
+      {
+       "en": "What others bought or prepared",
+       "ne": "अरूले किनेको वा तयार गरेको खाना"
+      },
+      {
+       "en": "Which foods suited my preferences or needs",
+       "ne": "मेरो रुचि वा आवश्यकताअनुसार मिल्ने खानेकुरा"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What was different about meals that included more variety?",
+      "ne": "बढी विविधता भएका खानामा के फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "I had more ingredients on hand",
+       "ne": "मसँग बढी सामग्री उपलब्ध थिए"
+      },
+      {
+       "en": "I had more time or energy to prepare food",
+       "ne": "खाना तयार गर्न मसँग बढी समय वा जाँगर थियो"
+      },
+      {
+       "en": "Someone shared or prepared a meal",
+       "ne": "कसैले खाना बाँड्नुभयो वा तयार गरिदिनुभयो"
+      },
+      {
+       "en": "I ate somewhere with more choices",
+       "ne": "मैले बढी विकल्प भएको ठाउँमा खाएँ"
+      },
+      {
+       "en": "I combined foods I already had",
+       "ne": "मसँग पहिल्यै भएका खानेकुरा मिलाएर खाएँ"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What makes it easy to keep including different foods in your usual meals?",
+      "ne": "आफ्नो नियमित खानामा विभिन्न खानेकुरा समावेश गरिरहन के कुराले सजिलो बनाउँछ?"
+     },
+     "choices": [
+      {
+       "en": "Keeping different ingredients on hand",
+       "ne": "फरकफरक सामग्री सजिलै उपलब्ध हुने गरी राख्नु"
+      },
+      {
+       "en": "Having access to a range of affordable foods",
+       "ne": "किन्न सक्ने मूल्यमा थरीथरीका खानेकुरा पाउनु"
+      },
+      {
+       "en": "Using familiar meals that combine several foods",
+       "ne": "विभिन्न खानेकुरा मिसाइने आफूलाई परिचित परिकार बनाउनु"
+      },
+      {
+       "en": "Sharing shopping or cooking with others",
+       "ne": "अरूसँग किनमेल वा पकाउने काम बाँड्नु"
+      },
+      {
+       "en": "Using leftovers in different ways",
+       "ne": "उब्रिएको खाना फरक तरिकाले प्रयोग गर्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "V1",
+   "pillar": "vihar",
+   "title": {
+    "en": "Everyday movement",
+    "ne": "दैनिक शारीरिक चलहल"
+   },
+   "occasion": {
+    "en": "Each day",
+    "ne": "हरेक दिन"
+   },
+   "core": {
+    "en": "How often did physical movement happen as part of your day?",
+    "ne": "तपाईंको दिनचर्यामा कति पटक शारीरिक चलहल भयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What made it harder to move in ways that worked for you?",
+      "ne": "आफूलाई मिल्ने तरिकाले चलहल गर्न तपाईंलाई केले गाह्रो बनायो?"
+     },
+     "choices": [
+      {
+       "en": "Much of my day was spent sitting or staying in one place",
+       "ne": "दिनको धेरैजसो समय बसेर वा एकै ठाउँमा बित्यो"
+      },
+      {
+       "en": "Work or care responsibilities took up my time",
+       "ne": "काम वा हेरचाहको जिम्मेवारीमा समय गयो"
+      },
+      {
+       "en": "Pain, fatigue, or limited mobility affected what I could do",
+       "ne": "दुखाइ, थकान वा हिँडडुलको सीमाले मैले गर्न सक्ने काममा असर पार्‍यो"
+      },
+      {
+       "en": "I had few safe or accessible places to move",
+       "ne": "सुरक्षित वा सजिलै पुग्न सकिने ठाउँ थोरै थिए"
+      },
+      {
+       "en": "Weather or travel conditions made movement harder",
+       "ne": "मौसम वा यात्राको अवस्थाले चलहल गर्न गाह्रो बनायो"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What was different about the days when you moved more?",
+      "ne": "बढी चलहल भएका दिनमा के फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "Getting where I needed to go involved more movement",
+       "ne": "जानुपर्ने ठाउँमा पुग्न बढी चलहल गर्नुपर्‍यो"
+      },
+      {
+       "en": "I did more physical tasks at home or at work",
+       "ne": "घरमा वा काममा शरीर चलाउनुपर्ने काम बढी गरें"
+      },
+      {
+       "en": "I had more energy or felt more comfortable moving",
+       "ne": "मसँग बढी जाँगर थियो वा चलहल गर्न बढी सहज लाग्यो"
+      },
+      {
+       "en": "I spent more time outdoors",
+       "ne": "मैले घरबाहिर बढी समय बिताएँ"
+      },
+      {
+       "en": "I was with someone I could move alongside",
+       "ne": "सँगै चलहल गर्न मिल्ने कोही मेरो साथमा हुनुहुन्थ्यो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps movement stay part of your day when your schedule changes?",
+      "ne": "दैनिकी फेरिँदा पनि चलहललाई दिनको हिस्सा बनाइराख्न तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Moving while getting where I need to go",
+       "ne": "जानुपर्ने ठाउँमा पुग्ने क्रममै चलहल गर्नु"
+      },
+      {
+       "en": "Taking short breaks to move when I can",
+       "ne": "मिल्ने बेला एकछिन उठेर वा शरीर चलाएर विश्राम लिनु"
+      },
+      {
+       "en": "Having ways to move that fit my energy or mobility",
+       "ne": "आफ्नो जाँगर वा हिँडडुल गर्न सक्ने अवस्थाअनुसार चलहल गर्ने तरिका हुनु"
+      },
+      {
+       "en": "Having an accessible place nearby",
+       "ne": "नजिकै सजिलै पुग्न सकिने ठाउँ हुनु"
+      },
+      {
+       "en": "Fitting movement into chores or errands",
+       "ne": "घरको काम वा किनमेलजस्ता काममै चलहल समेट्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "V2",
+   "pillar": "vihar",
+   "title": {
+    "en": "Waking up rested",
+    "ne": "ताजगी महसुस गर्दै उठ्ने"
+   },
+   "occasion": {
+    "en": "Each time you woke up from your main sleep",
+    "ne": "मुख्य निद्राबाट ब्युँझिएको हरेक पटक"
+   },
+   "core": {
+    "en": "How often did you wake up feeling rested?",
+    "ne": "निद्राबाट उठ्दा तपाईंलाई कति पटक आराम पुगेको महसुस भयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What was usually going on around the times you woke up tired?",
+      "ne": "थकित भएर उठ्नुभएका बेलातिर प्रायः के भइरहेको हुन्थ्यो?"
+     },
+     "choices": [
+      {
+       "en": "I had less time to sleep",
+       "ne": "सुत्नका लागि कम समय थियो"
+      },
+      {
+       "en": "My work or sleep schedule shifted",
+       "ne": "मेरो काम वा सुत्ने तालिका फेरिएको थियो"
+      },
+      {
+       "en": "Noise, light, or temperature interrupted my sleep",
+       "ne": "आवाज, उज्यालो वा तापक्रमले मेरो निद्रा बिथोल्यो"
+      },
+      {
+       "en": "Responsibilities woke me up",
+       "ne": "जिम्मेवारीका कारण म ब्युँझिएँ"
+      },
+      {
+       "en": "Thoughts or worries kept me awake",
+       "ne": "सोच वा चिन्ताले मलाई जागै राख्यो"
+      },
+      {
+       "en": "Physical discomfort made sleep harder",
+       "ne": "शारीरिक असहजताले सुत्न गाह्रो बनायो"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What tended to differ between the times you woke up rested and the times you woke up tired?",
+      "ne": "आराम पुगेको महसुस गर्दै उठेको बेला र थकित भएर उठेको बेलामा प्रायः के फरक हुन्थ्यो?"
+     },
+     "choices": [
+      {
+       "en": "I had more or less time to sleep",
+       "ne": "सुत्न पाएको समय कहिले बढी, कहिले कम थियो"
+      },
+      {
+       "en": "My sleep and wake times shifted",
+       "ne": "मेरो सुत्ने र उठ्ने समय फेरिएको थियो"
+      },
+      {
+       "en": "I slept in one unbroken stretch",
+       "ne": "म बीचमा नब्युँझी लगातार सुतें"
+      },
+      {
+       "en": "My surroundings were quieter or more comfortable",
+       "ne": "वरिपरिको वातावरण बढी शान्त वा सहज थियो"
+      },
+      {
+       "en": "How much was on my mind changed",
+       "ne": "मनमा खेलिरहेका कुराको चाप फरक थियो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep waking up rested?",
+      "ne": "निद्राबाट उठ्दा आराम पुगेको महसुस भइरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Keeping a sleep schedule that suits me",
+       "ne": "आफूलाई मिल्ने सुत्ने तालिका कायम राख्नु"
+      },
+      {
+       "en": "Having enough time set aside for sleep",
+       "ne": "निद्राका लागि पर्याप्त समय छुट्याउनु"
+      },
+      {
+       "en": "Having a comfortable place to sleep",
+       "ne": "सुत्ने ठाउँ सहज हुनु"
+      },
+      {
+       "en": "Having time to wind down before sleep",
+       "ne": "सुत्नुअघि शान्त हुन समय पाउनु"
+      },
+      {
+       "en": "Having fewer interruptions during sleep",
+       "ne": "सुत्दा कम अवरोध हुनु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "V3",
+   "pillar": "vihar",
+   "title": {
+    "en": "Unwinding",
+    "ne": "मन हलुका बनाउने समय"
+   },
+   "occasion": {
+    "en": "Each day",
+    "ne": "हरेक दिन"
+   },
+   "core": {
+    "en": "How often did you spend time doing something that helped you unwind?",
+    "ne": "मन हलुका बनाउन मद्दत गर्ने कुनै काममा तपाईंले कति पटक समय बिताउनुभयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What shaped whether you had a chance to unwind?",
+      "ne": "मन हलुका बनाउने समय पाउने वा नपाउने कुरामा केले असर गर्‍यो?"
+     },
+     "choices": [
+      {
+       "en": "Work, study, or household tasks filled the day",
+       "ne": "काम, पढाइ वा घरायसी काममै दिन बित्यो"
+      },
+      {
+       "en": "Other people needed my time",
+       "ne": "अरू मानिसलाई मेरो समय चाहिएको थियो"
+      },
+      {
+       "en": "I had little quiet or privacy",
+       "ne": "मसँग एकान्त वा शान्त ठाउँ कम थियो"
+      },
+      {
+       "en": "I had time but very little energy",
+       "ne": "समय त थियो, तर जाँगर निकै कम थियो"
+      },
+      {
+       "en": "The things I enjoy were hard to fit in or get to",
+       "ne": "मन पर्ने काम गर्न समय मिलाउन वा त्यसका लागि ठाउँमा पुग्न गाह्रो थियो"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What was different about the days when you found time to unwind?",
+      "ne": "मन हलुका बनाउन समय पाउनुभएका दिनमा के फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "There was a gap between responsibilities",
+       "ne": "जिम्मेवारीहरूबीच केही फुर्सद थियो"
+      },
+      {
+       "en": "I had enough energy to do something I enjoyed",
+       "ne": "आफूलाई मन पर्ने काम गर्न पुग्ने जाँगर थियो"
+      },
+      {
+       "en": "Someone else took care of a task",
+       "ne": "कुनै काम अरू कसैले सम्हालिदिनुभयो"
+      },
+      {
+       "en": "Something I enjoy was easy to get to",
+       "ne": "आफूलाई मन पर्ने काम गर्न सजिलो थियो"
+      },
+      {
+       "en": "I felt able to leave something unfinished for a while",
+       "ne": "अधुरो काम केही बेर थाती राख्न सक्छु जस्तो लाग्यो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep making time for things that let you unwind?",
+      "ne": "मन हलुका बनाउने कामका लागि समय निकालिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Having something I enjoy that’s easy to start",
+       "ne": "सुरु गर्न सजिलो पर्ने मनपर्ने काम हुनु"
+      },
+      {
+       "en": "Using short pockets of time",
+       "ne": "बीचबीचमा पाइने छोटो फुर्सद उपयोग गर्नु"
+      },
+      {
+       "en": "Having a regular point in the day when I pause",
+       "ne": "दिनको कुनै निश्चित बेला एकछिन रोकिनु"
+      },
+      {
+       "en": "Sharing responsibilities with others",
+       "ne": "अरूसँग जिम्मेवारी बाँड्नु"
+      },
+      {
+       "en": "Making plans with someone to do something we enjoy",
+       "ne": "दुवैलाई मन पर्ने काम गर्न कसैसँग योजना बनाउनु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C1",
+   "pillar": "aachar",
+   "title": {
+    "en": "Supportive routines",
+    "ne": "सहयोगी दिनचर्या"
+   },
+   "occasion": {
+    "en": "Each day",
+    "ne": "हरेक दिन"
+   },
+   "core": {
+    "en": "How often did your daily routines support what mattered to you?",
+    "ne": "तपाईंको दिनचर्याले आफूलाई महत्त्वपूर्ण लाग्ने कुराका लागि कति पटक सहयोग गर्‍यो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "Which part of your day was hardest to shape around what mattered to you?",
+      "ne": "तपाईंलाई महत्त्वपूर्ण लाग्ने कुराअनुसार मिलाउन दिनको कुन भाग सबैभन्दा गाह्रो थियो?"
+     },
+     "choices": [
+      {
+       "en": "Getting started in the morning",
+       "ne": "बिहानको सुरुवात गर्न"
+      },
+      {
+       "en": "Finding time for my own priorities",
+       "ne": "आफ्ना प्राथमिकताका लागि समय निकाल्न"
+      },
+      {
+       "en": "Switching between work, study, or home responsibilities",
+       "ne": "काम, पढाइ वा घरको जिम्मेवारीबीच तालमेल मिलाउन"
+      },
+      {
+       "en": "Keeping up with everyday tasks",
+       "ne": "दैनिक काम भ्याउन"
+      },
+      {
+       "en": "Bringing the day to a close",
+       "ne": "दिन टुङ्ग्याउन"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What changed in your routine on days when it felt less supportive of what mattered?",
+      "ne": "दिनचर्याले आफूलाई महत्त्वपूर्ण लाग्ने कुरामा कम साथ दिएको दिन के फेरिएको थियो?"
+     },
+     "choices": [
+      {
+       "en": "My priorities changed during the day",
+       "ne": "दिनको बीचमै मेरा प्राथमिकता फेरिए"
+      },
+      {
+       "en": "My routine took more time or energy than I had",
+       "ne": "दिनचर्या धान्न मसँग भएभन्दा बढी समय वा जाँगर चाहियो"
+      },
+      {
+       "en": "I had less say over how my time was used",
+       "ne": "आफ्नो समय कसरी बिताउने भन्नेमा मेरो निर्णय कम चल्यो"
+      },
+      {
+       "en": "The usual cue or support was missing",
+       "ne": "सधैंको सङ्केत वा सहयोग थिएन"
+      },
+      {
+       "en": "I kept the routine, but it didn’t fit what I needed that day",
+       "ne": "दिनचर्या कायम थियो, तर त्यो दिनको मेरो आवश्यकतासँग मिलेन"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep the routines that make room for what matters to you?",
+      "ne": "आफूलाई महत्त्वपूर्ण लाग्ने कुराका लागि ठाउँ दिने दिनचर्या कायम राख्न तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Keeping the routine simple enough to repeat",
+       "ne": "दोहोर्‍याउन सजिलो हुने गरी दिनचर्या सरल राख्नु"
+      },
+      {
+       "en": "Linking it to something I already do",
+       "ne": "पहिल्यै गर्दै आएको कुनै कामसँग जोड्नु"
+      },
+      {
+       "en": "Being able to adjust it when the day changes",
+       "ne": "दिन फेरिँदा दिनचर्या मिलाउन सक्नु"
+      },
+      {
+       "en": "Having help or shared responsibilities",
+       "ne": "सहयोग पाउनु वा जिम्मेवारी बाँड्नु"
+      },
+      {
+       "en": "Seeing how it makes room for something I care about",
+       "ne": "यसले आफूलाई महत्त्वपूर्ण लाग्ने कुराका लागि समय दिन्छ भन्ने देख्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C2",
+   "pillar": "aachar",
+   "title": {
+    "en": "Values under inconvenience",
+    "ne": "अप्ठ्यारोमा पनि आफ्नो मूल्यअनुसार निर्णय"
+   },
+   "occasion": {
+    "en": "Each choice where acting on what mattered felt inconvenient",
+    "ne": "आफूलाई महत्त्वपूर्ण लाग्ने कुरा रोज्न सजिलो नभएको हरेक निर्णय"
+   },
+   "core": {
+    "en": "How often did you make a choice that matched what mattered most to you, even when it was inconvenient?",
+    "ne": "सजिलो नभए पनि, आफूलाई सबैभन्दा महत्त्वपूर्ण लाग्ने कुराअनुसार तपाईंले कति पटक निर्णय गर्नुभयो?"
+   },
+   "not_applicable": {
+    "en": "I didn’t face this kind of choice",
+    "ne": "मलाई यस्तो निर्णय गर्नुपर्ने अवस्था आएन"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What else were you weighing when it felt hard to choose what mattered most to you?",
+      "ne": "आफूलाई सबैभन्दा महत्त्वपूर्ण लाग्ने कुरा रोज्न गाह्रो हुँदा, तपाईंले अरू के विचार गरिरहनुभएको थियो?"
+     },
+     "choices": [
+      {
+       "en": "What someone else needed or expected",
+       "ne": "अरू कसैको आवश्यकता वा अपेक्षा"
+      },
+      {
+       "en": "Time, money, or effort",
+       "ne": "समय, पैसा वा मेहनत"
+      },
+      {
+       "en": "Another commitment that also mattered",
+       "ne": "आफूलाई उत्तिकै महत्त्वपूर्ण लाग्ने अर्को प्रतिबद्धता"
+      },
+      {
+       "en": "The effect on a relationship",
+       "ne": "सम्बन्धमा पर्न सक्ने असर"
+      },
+      {
+       "en": "What I knew about the situation at the time",
+       "ne": "त्यतिबेला परिस्थितिबारे मलाई थाहा भएका कुरा"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What was different about situations where it was easier to act on what mattered to you?",
+      "ne": "आफूलाई महत्त्वपूर्ण लाग्ने कुराअनुसार काम गर्न सजिलो भएका परिस्थितिमा के फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "I had more time to think it through",
+       "ne": "मसँग राम्रोसँग विचार गर्न बढी समय थियो"
+      },
+      {
+       "en": "It was clearer what mattered most in that situation",
+       "ne": "त्यो अवस्थामा के सबैभन्दा महत्त्वपूर्ण थियो भन्ने बढी प्रस्ट थियो"
+      },
+      {
+       "en": "I had more room to choose",
+       "ne": "मसँग रोज्ने बढी गुन्जायस थियो"
+      },
+      {
+       "en": "Someone understood or supported my choice",
+       "ne": "कसैले मेरो निर्णय बुझ्नुभयो वा साथ दिनुभयो"
+      },
+      {
+       "en": "The cost or consequences felt more manageable",
+       "ne": "त्यसको मूल्य वा परिणाम धान्न सकिने जस्तो लाग्यो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep acting on what matters to you when doing so is inconvenient?",
+      "ne": "सजिलो नभएको बेला पनि आफूलाई महत्त्वपूर्ण लाग्ने कुराअनुसार काम गरिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Taking time to think before committing",
+       "ne": "निर्णयमा पुग्नुअघि सोच्ने समय लिनु"
+      },
+      {
+       "en": "Remembering what I’m trying to protect or honour",
+       "ne": "आफूले जोगाउन वा सम्मान गर्न खोजेको कुरा सम्झनु"
+      },
+      {
+       "en": "Knowing which trade-offs I can live with",
+       "ne": "कुन कुरा छोडेर कुन कुरा रोज्न आफू तयार छु भन्ने थाहा हुनु"
+      },
+      {
+       "en": "Talking things through with someone I trust",
+       "ne": "विश्वास लाग्ने कसैसँग खुलेर कुरा गर्नु"
+      },
+      {
+       "en": "Drawing on similar choices I’ve made before",
+       "ne": "पहिले गरेका यस्तै निर्णयको अनुभवबाट सिक्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C3",
+   "pillar": "aachar",
+   "title": {
+    "en": "Meaningful connection",
+    "ne": "अर्थपूर्ण सम्पर्क"
+   },
+   "occasion": {
+    "en": "Each day",
+    "ne": "हरेक दिन"
+   },
+   "core": {
+    "en": "How often did you make time to connect in a meaningful way with someone you care about?",
+    "ne": "आफूले माया वा वास्ता गर्ने कसैसँग अर्थपूर्ण रूपमा जोडिन तपाईंले कति पटक समय निकाल्नुभयो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What made it harder to find time for a connection that felt meaningful?",
+      "ne": "अर्थपूर्ण लाग्ने भेटघाट वा कुराकानीका लागि समय निकाल्न केले गाह्रो बनायो?"
+     },
+     "choices": [
+      {
+       "en": "Our schedules didn’t line up",
+       "ne": "हाम्रो समय मिलेन"
+      },
+      {
+       "en": "Distance or travel made it harder",
+       "ne": "दूरी वा यात्राले गाह्रो बनायो"
+      },
+      {
+       "en": "I had responsibilities competing for my attention",
+       "ne": "मेरो ध्यान दिनुपर्ने अरू जिम्मेवारी थिए"
+      },
+      {
+       "en": "I had little energy left for conversation",
+       "ne": "कुराकानी गर्न मसँग खासै जाँगर बाँकी थिएन"
+      },
+      {
+       "en": "There was tension or something difficult to talk about",
+       "ne": "तनाव थियो वा कुरा गर्न गाह्रो हुने कुनै विषय थियो"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What made some moments of connection feel more meaningful than others?",
+      "ne": "कुन कुराले केही भेटघाट वा कुराकानी अरूभन्दा बढी अर्थपूर्ण लागे?"
+     },
+     "choices": [
+      {
+       "en": "We had time without interruptions",
+       "ne": "हामीले बीचमा अवरोध नआई समय बिताउन पायौं"
+      },
+      {
+       "en": "I felt heard or understood",
+       "ne": "मेरो कुरा सुनियो वा बुझियो जस्तो लाग्यो"
+      },
+      {
+       "en": "We shared an activity we both enjoyed",
+       "ne": "हामी दुवैलाई मन पर्ने काम सँगै गर्‍यौं"
+      },
+      {
+       "en": "We could talk about something that mattered",
+       "ne": "हामीले महत्त्वपूर्ण लाग्ने कुराबारे कुरा गर्न पायौं"
+      },
+      {
+       "en": "Someone checked in when I needed it",
+       "ne": "मलाई आवश्यक परेको बेला कसैले मेरो हालखबर सोध्नुभयो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep making time for meaningful connection?",
+      "ne": "अर्थपूर्ण सम्पर्कका लागि समय निकालिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Having a recurring time to catch up",
+       "ne": "कुराकानीका लागि नियमित समय हुनु"
+      },
+      {
+       "en": "Reaching out in small ways between longer conversations",
+       "ne": "लामो कुराकानी नभएका बेला पनि सानातिना तरिकाले सम्पर्कमा रहनु"
+      },
+      {
+       "en": "Doing something together as part of ordinary life",
+       "ne": "दैनिक जीवनको कुनै काम सँगै गर्नु"
+      },
+      {
+       "en": "Having people who also make time and reach out",
+       "ne": "अरूले पनि समय निकाल्नु र आफैं सम्पर्क गर्नु"
+      },
+      {
+       "en": "Finding ways to connect that fit our schedules or distance",
+       "ne": "हाम्रो समय वा दूरीअनुसार मिल्ने सम्पर्कको तरिका खोज्नु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "I1",
+   "pillar": "vichar",
+   "title": {
+    "en": "Noticing familiar reactions",
+    "ne": "चिनेजानेका प्रतिक्रिया ख्याल गर्ने"
+   },
+   "occasion": {
+    "en": "Each time a familiar thought or reaction came up",
+    "ne": "चिनेजानेको सोच वा प्रतिक्रिया आएको हरेक पटक"
+   },
+   "core": {
+    "en": "How often did you notice a familiar thought or emotional reaction as it was happening?",
+    "ne": "पहिल्यै अनुभव गरेको कुनै सोच वा भावनात्मक प्रतिक्रिया आउँदै गर्दा नै तपाईंले कति पटक त्यसलाई ख्याल गर्नुभयो?"
+   },
+   "not_applicable": {
+    "en": "I don’t recall a familiar thought or reaction coming up",
+    "ne": "त्यस्तो चिनेजानेको सोच वा प्रतिक्रिया आएको सम्झना छैन"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What usually drew your attention to a familiar thought or reaction after it had passed?",
+      "ne": "चिनेजानेको सोच वा प्रतिक्रिया बितिसकेपछि प्रायः केले त्यसतर्फ तपाईंको ध्यान खिच्थ्यो?"
+     },
+     "choices": [
+      {
+       "en": "Replaying the moment later",
+       "ne": "पछि त्यो क्षण सम्झनु"
+      },
+      {
+       "en": "Someone asking about or pointing out my reaction",
+       "ne": "कसैले मेरो प्रतिक्रियाबारे सोध्नु वा औंल्याउनु"
+      },
+      {
+       "en": "Seeing how the conversation or situation turned out",
+       "ne": "कुराकानी वा परिस्थिति कसरी टुङ्गियो भन्ने देख्नु"
+      },
+      {
+       "en": "Noticing how I felt in my body afterward",
+       "ne": "पछि शरीरमा कस्तो महसुस भयो भन्ने ख्याल गर्नु"
+      },
+      {
+       "en": "Recognizing the same pattern when it happened again",
+       "ne": "फेरि त्यस्तै हुँदा उही ढाँचा चिन्नु"
+      },
+      {
+       "en": "I rarely noticed the reaction afterward",
+       "ne": "पछि पनि मैले त्यो प्रतिक्रिया ख्याल नगर्ने गर्थें",
+       "exclusive": true
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "In which situations was it easier to notice a familiar thought or reaction in the moment?",
+      "ne": "कुन परिस्थितिमा चिनेजानेको सोच वा प्रतिक्रिया आउँदै गर्दा ख्याल गर्न सजिलो भयो?"
+     },
+     "choices": [
+      {
+       "en": "When I had a moment to pause",
+       "ne": "एकछिन रोकिएर ध्यान दिन पाउँदा"
+      },
+      {
+       "en": "When the reaction was strong enough to stand out",
+       "ne": "प्रतिक्रिया सजिलै ख्याल हुने गरी तीव्र हुँदा"
+      },
+      {
+       "en": "When I was with someone I felt at ease with",
+       "ne": "आफूलाई सहज लाग्ने कसैको साथमा हुँदा"
+      },
+      {
+       "en": "When I noticed a change in my body or tone",
+       "ne": "शरीर वा बोल्ने स्वरमा परिवर्तन ख्याल गर्दा"
+      },
+      {
+       "en": "When I recognized a situation that usually brings up that reaction",
+       "ne": "प्रायः त्यस्तो प्रतिक्रिया आउने परिस्थिति चिन्दा"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep noticing familiar thoughts or reactions as they happen?",
+      "ne": "चिनेजानेका सोच वा प्रतिक्रिया आउँदै गर्दा नै ख्याल गरिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Taking brief pauses during the day",
+       "ne": "दिनभरि बेलाबेला एकछिन रोकिनु"
+      },
+      {
+       "en": "Paying attention to changes in my body or tone",
+       "ne": "शरीर वा बोल्ने स्वरमा हुने परिवर्तनमा ध्यान दिनु"
+      },
+      {
+       "en": "Recognizing situations that tend to bring up a familiar reaction",
+       "ne": "प्रायः त्यस्तो प्रतिक्रिया आउने परिस्थिति चिन्नु"
+      },
+      {
+       "en": "Putting words to what I’m feeling or thinking",
+       "ne": "आफ्नो भावना वा सोचलाई शब्दमा भन्नु"
+      },
+      {
+       "en": "Having enough breathing room to notice what’s happening",
+       "ne": "के भइरहेको छ भन्ने ख्याल गर्न पुग्ने समय र फुर्सद हुनु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "I2",
+   "pillar": "vichar",
+   "title": {
+    "en": "Finding perspective",
+    "ne": "स्थिति फरक कोणबाट हेर्ने"
+   },
+   "occasion": {
+    "en": "Each stressful or uncertain situation",
+    "ne": "हरेक तनावपूर्ण वा अनिश्चित परिस्थिति"
+   },
+   "core": {
+    "en": "When something felt stressful or uncertain, how often were you able to step back and see the situation more clearly?",
+    "ne": "कुनै कुरा तनावपूर्ण वा अनिश्चित लाग्दा, त्यसबाट एकछिन अलग भएर स्थितिलाई अझ प्रस्टसँग हेर्न तपाईं कति पटक सक्नुभयो?"
+   },
+   "not_applicable": {
+    "en": "I didn’t encounter this",
+    "ne": "मैले यस्तो परिस्थिति भोगिनँ"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "What made it harder to step back in those moments?",
+      "ne": "त्यस्ता बेला स्थितिबाट एकछिन अलग भएर हेर्न केले गाह्रो बनायो?"
+     },
+     "choices": [
+      {
+       "en": "I needed to respond right away",
+       "ne": "मैले तुरुन्तै प्रतिक्रिया दिनुपर्थ्यो"
+      },
+      {
+       "en": "The outcome mattered a great deal to me",
+       "ne": "त्यसको नतिजा मेरो लागि निकै महत्त्वपूर्ण थियो"
+      },
+      {
+       "en": "I had too little information to make sense of it",
+       "ne": "स्थिति बुझ्न पुग्ने जानकारी थिएन"
+      },
+      {
+       "en": "I felt too caught up in the moment",
+       "ne": "म त्यही क्षणमा धेरै अल्झिएको महसुस गर्थें"
+      },
+      {
+       "en": "I had several things demanding my attention at once",
+       "ne": "एकै पटक धेरै कुरामा ध्यान दिनुपरेको थियो"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "Think of a time you could step back. What was different about that situation?",
+      "ne": "स्थितिबाट एकछिन अलग भएर हेर्न सक्नुभएको कुनै समय सम्झनुहोस्। त्यो परिस्थिति के कुराले फरक थियो?"
+     },
+     "choices": [
+      {
+       "en": "I had time before I needed to respond",
+       "ne": "प्रतिक्रिया दिनुअघि मसँग समय थियो"
+      },
+      {
+       "en": "I could take a break from the situation",
+       "ne": "मैले परिस्थितिबाट एकछिन अलग हुने मौका पाएँ"
+      },
+      {
+       "en": "Someone helped me see another angle",
+       "ne": "कसैले अर्को कोणबाट हेर्न मद्दत गर्नुभयो"
+      },
+      {
+       "en": "I got a piece of information that changed how I saw it",
+       "ne": "एउटा जानकारी पाएपछि स्थिति हेर्ने मेरो तरिका फेरियो"
+      },
+      {
+       "en": "The situation felt familiar enough to make sense of",
+       "ne": "स्थिति पहिलेदेखि चिनेजानेजस्तो भएकाले बुझ्न सजिलो थियो"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What helps you keep finding perspective when things feel stressful or uncertain?",
+      "ne": "तनावपूर्ण वा अनिश्चित बेला पनि स्थितिलाई फरक कोणबाट हेरिरहन तपाईंलाई केले मद्दत गर्छ?"
+     },
+     "choices": [
+      {
+       "en": "Giving myself time before responding",
+       "ne": "प्रतिक्रिया दिनुअघि आफूलाई समय दिनु"
+      },
+      {
+       "en": "Talking with someone who helps me think it through",
+       "ne": "कुरा केलाउन साथ दिने कसैसँग कुरा गर्नु"
+      },
+      {
+       "en": "Checking what I know and what I’m assuming",
+       "ne": "मलाई थाहा भएको र मैले अनुमान गरेको कुरा छुट्याउनु"
+      },
+      {
+       "en": "Stepping away briefly when I have the option",
+       "ne": "मिल्ने बेला एकछिन अलग हुनु"
+      },
+      {
+       "en": "Remembering how similar situations have unfolded",
+       "ne": "यस्तै परिस्थिति पहिले कसरी अघि बढेका थिए भन्ने सम्झनु"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "I3",
+   "pillar": "vichar",
+   "title": {
+    "en": "Everyday meaning",
+    "ne": "दैनिक जीवनमा अर्थ"
+   },
+   "occasion": {
+    "en": "Each day",
+    "ne": "हरेक दिन"
+   },
+   "core": {
+    "en": "How often did something in your day feel meaningful to you?",
+    "ne": "तपाईंको दिनमा कति पटक कुनै कुरा आफूलाई अर्थपूर्ण लाग्यो?"
+   },
+   "bands": {
+    "circumstances": {
+     "select": "one",
+     "prompt": {
+      "en": "On days that felt less meaningful, what took up most of your attention?",
+      "ne": "दिन कम अर्थपूर्ण लागेको बेला तपाईंको ध्यान सबैभन्दा बढी केमा गयो?"
+     },
+     "choices": [
+      {
+       "en": "Keeping up with everyday tasks",
+       "ne": "दैनिक काम भ्याउनमा"
+      },
+      {
+       "en": "Work, study, or caregiving demands",
+       "ne": "काम, पढाइ वा हेरचाहको जिम्मेवारीमा"
+      },
+      {
+       "en": "Dealing with an immediate concern",
+       "ne": "तत्काल ध्यान दिनुपर्ने कुरा सम्हाल्नमा"
+      },
+      {
+       "en": "Getting through the day with the energy I had",
+       "ne": "आफूसँग भएको जाँगरले दिन कटाउनमा"
+      },
+      {
+       "en": "Waiting to see how something uncertain would turn out",
+       "ne": "अनिश्चित कुरा कसरी टुङ्गिन्छ भनेर पर्खनमा"
+      }
+     ]
+    },
+    "varies": {
+     "select": "up_to_3",
+     "prompt": {
+      "en": "What made the days with a meaningful moment feel different?",
+      "ne": "अर्थपूर्ण क्षण भएका दिन के कुराले फरक लागे?"
+     },
+     "choices": [
+      {
+       "en": "I felt connected to someone",
+       "ne": "मलाई कसैसँग जोडिएको महसुस भयो"
+      },
+      {
+       "en": "I had time for something I cared about",
+       "ne": "आफूलाई महत्त्वपूर्ण लाग्ने कामका लागि समय पाएँ"
+      },
+      {
+       "en": "I contributed to something that mattered to me",
+       "ne": "आफूलाई महत्त्वपूर्ण लाग्ने कुरामा योगदान गरें"
+      },
+      {
+       "en": "I got curious about something or learned something new",
+       "ne": "कुनै कुरामा जिज्ञासा जाग्यो वा नयाँ कुरा सिकें"
+      },
+      {
+       "en": "I had a quiet moment I could appreciate",
+       "ne": "आनन्द लिन सक्ने शान्त क्षण पाएँ"
+      }
+     ]
+    },
+    "sustains": {
+     "select": "one",
+     "prompt": {
+      "en": "What keeps giving your days a sense of meaning?",
+      "ne": "तपाईंका दिनहरूलाई अर्थपूर्ण बनाइराख्ने कुरा के हो?"
+     },
+     "choices": [
+      {
+       "en": "Staying connected to people or a community I care about",
+       "ne": "आफूलाई महत्त्वपूर्ण लाग्ने मानिस वा समुदायसँग जोडिइरहनु"
+      },
+      {
+       "en": "Making time for something I enjoy or want to learn",
+       "ne": "आफूलाई रमाइलो लाग्ने वा सिक्न मन लागेको कुराका लागि समय निकाल्नु"
+      },
+      {
+       "en": "Contributing in a way that feels worthwhile",
+       "ne": "सार्थक लाग्ने तरिकाले योगदान गर्नु"
+      },
+      {
+       "en": "Feeling that my everyday actions reflect what matters to me",
+       "ne": "दैनिक कामले आफूलाई महत्त्वपूर्ण लाग्ने कुरा झल्काउँछ भन्ने महसुस गर्नु"
+      },
+      {
+       "en": "Having space to appreciate ordinary moments",
+       "ne": "साधारण क्षणको आनन्द लिन फुर्सद पाउनु"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

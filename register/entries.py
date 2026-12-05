@@ -12,6 +12,7 @@ import re
 import sqlite3
 
 from . import dictionary as dic
+from . import pillars
 from .textnorm import roman_text, skeleton_text
 
 ENTRY_FIELDS = ("medicine", "symptom", "diagnosis", "visit note", "document", "allergy")
@@ -79,6 +80,7 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
             errors.append(err)
         elif v is not None:
             clean.append((cid, row, v))
+    errors += pillars.check({cid: v for cid, row, v in clean if row == 0})
     if errors:
         return {"errors": errors}
 
@@ -116,8 +118,11 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
             if o is not None:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=?, replaced_by=? WHERE id=?",
                             (ts, who, new_id, o["id"]))
+        # only items this form still asks are cleared when left empty; an old visit keeps answers to items the form
+        # no longer has (the 61 signs, replaced by the Four Pillars on 5 Dec 2026)
+        asked = {c["id"] for sec in dic.form(form_name)["sections"] for c in sec["concepts"]}
         for k, o in old.items():
-            if k not in seen:
+            if k not in seen and k[0] in asked:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=? WHERE id=?", (ts, who, o["id"]))
     else:
         encounter_id = con.execute(
@@ -392,6 +397,9 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
                 add("diagnosis", e["value"], 4)
             elif c["set"] == "zen_checklist":
                 add("symptom", f"{c['name_en']} ({e['value'].lower()})", 3, c["name_ne"])
+            elif c["set"] == "four_pillars" and c["datatype"] == "Coded":
+                scale = {str(x["value"]): x["en"] for x in pillars.bank()["scale"]}
+                add("visit note", f"{c['name_en']}: {scale.get(e['value'], e['value'])}", 2, c["name_ne"])
             elif c["set"] == "yearly_check":
                 add("visit note", f"{c['name_en']}: {e['value']}", 2, c["name_ne"])
             elif c["datatype"] == "Text" and c["set"] not in ("identity", "address", "medicines", "allergies") and c["id"] not in (
