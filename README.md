@@ -27,6 +27,20 @@ While the register is open it copies `register.db` once a day into
 `backups` inside that folder (the last 30 are kept), and also into
 `backup_dir` if you set one in `config.ini`.
 
+## Changing the forms (superadmin)
+
+Tap **Forms** at the top of the page. The first time, set a superadmin PIN
+(6 to 12 digits); after that the PIN opens the Forms screen for 30 minutes.
+There you can make new forms, add, remove and reorder sections, add questions
+(text, long text, number, choice, date), and change the English and Nepali
+wording and the answer choices.
+
+- Every save is a new version in `register.db`; earlier versions can be put back.
+  `forms.csv` and `concepts.csv` are never written, so updating the app keeps your changes.
+- Nothing is deleted: a question you take off is retired, so old visits still show
+  it, and a choice you take off still counts on the visits that used it.
+- Forgot the PIN? In this folder run `python -m register reset-pin`, then set a new one.
+
 ## What it does (v1)
 
 - **Universal search**: name, any part of a phone number, address, referred by,

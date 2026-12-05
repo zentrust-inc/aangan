@@ -1,4 +1,4 @@
-"""python -m register [import|serve|report]
+"""python -m register [import|serve|report|reset-pin]
 
 Settings come from config.ini next to this project (see config.example.ini).
 """
@@ -36,7 +36,7 @@ def load_config(path: str | None = None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="register")
-    ap.add_argument("command", choices=["import", "serve", "report"], nargs="?", default="serve")
+    ap.add_argument("command", choices=["import", "serve", "report", "reset-pin"], nargs="?", default="serve")
     ap.add_argument("--config")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args(argv)
@@ -61,6 +61,13 @@ def main(argv: list[str] | None = None) -> int:
             f.write(text + "\n")
         if args.command == "import":
             return 0
+    if args.command == "reset-pin":  # a forgotten superadmin PIN: the next visit to Forms sets a new one
+        from . import db as dbm
+        from . import formdefs
+
+        formdefs.reset_pin(dbm.connect(db_path))
+        print("The superadmin PIN is cleared. Open Forms in Aangan to set a new one.")
+        return 0
     if args.command == "report":
         from . import db as dbm
 

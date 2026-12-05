@@ -22,6 +22,7 @@ from . import documents
 from . import criteria
 from . import embedded_photos
 from . import entries
+from . import formdefs
 from . import pillars
 from . import story
 from .search import search
@@ -58,7 +59,7 @@ def patient(con: sqlite3.Connection, pid: int) -> dict | None:
     for o in obs:
         if o["code"] == "sex":
             continue
-        row = table.setdefault(o["code"], {"code": o["code"], "name": LAB_NAMES.get(o["code"], o["code"]),
+        row = table.setdefault(o["code"], {"code": o["code"], "name": LAB_NAMES.get(o["code"]) or dic.concepts().get(o["code"], {}).get("name_en") or o["code"],
                                            "unit": "", "values": {}, "pdf": {}})
         if o["unit"] and (not row["unit"] or o["kind"] != "lab pdf" and row.get("unit_from_pdf")):
             row["unit"], row["unit_from_pdf"] = o["unit"], o["kind"] == "lab pdf"
@@ -123,6 +124,7 @@ def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
 
 
 def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | None = None):
+    formdefs.load(con)  # what the superadmin changed in the Forms screen
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
             pass
@@ -187,6 +189,24 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if len(parts) == 3 and parts[:2] == ["api", "form"]:
                     f = dic.form(parts[2])
                     return self._json(f) if f else self._json({"error": "not found"}, 404)
+                if parts == ["api", "forms"]:  # the forms in use, for the New patient and New visit buttons
+                    return self._json([f for f in formdefs.forms_list() if not f["retired"]])
+                if parts == ["api", "concepts"]:  # every question ever asked, so old visits show their names
+                    return self._json({k: {x: v for x, v in c.items() if not x.startswith("_")} for k, c in dic.concepts().items()})
+                if parts == ["api", "admin", "status"]:
+                    return self._json({"has_pin": formdefs.has_pin(con), "signed_in": formdefs.check(self.headers.get("X-Admin-Token"))})
+                if parts[:2] == ["api", "admin"]:
+                    if not formdefs.check(self.headers.get("X-Admin-Token")):
+                        return self._json({"errors": ["superadmin PIN needed"]}, 401)
+                    if parts == ["api", "admin", "forms"]:
+                        return self._json(formdefs.forms_list())
+                    if parts == ["api", "admin", "library"]:
+                        return self._json(formdefs.library())
+                    if len(parts) == 4 and parts[2] == "form":
+                        f = formdefs.form_detail(con, parts[3])
+                        return self._json(f) if f else self._json({"errors": ["not found"]}, 404)
+                    if len(parts) == 5 and parts[2] == "history" and parts[3] in ("section", "concept"):
+                        return self._json(formdefs.history(con, parts[3], parts[4]))
                 if len(parts) == 2 and parts[0] == "page" and parts[1].isdigit() and docs_dir:
                     r = con.execute("SELECT sha256, mime FROM document_pages WHERE id=?", (int(parts[1]),)).fetchone()
                     return self._file(documents.page_path(docs_dir, r["sha256"], r["mime"]) if r else None)
@@ -223,6 +243,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return self._json({"errors": ["bad request"]}, 400)
             parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
             with lock:
+                if parts[:2] == ["api", "admin"]:
+                    res = self._admin(parts[2:], body)
+                    return self._json(res, 401 if res.get("signin") else 400 if res.get("errors") else 200)
                 if parts == ["api", "encounter"]:
                     res = entries.save(con, body)
                 elif len(parts) == 3 and parts[:2] == ["api", "encounter"] and parts[2].isdigit():
@@ -242,6 +265,36 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 else:
                     return self._send(404, b"not found", "text/plain")
             return self._json(res, 400 if res.get("errors") else 200)
+
+        def _admin(self, parts: list[str], body: dict) -> dict:
+            """The Forms screen. Everything except setting up and signing in needs the superadmin's token."""
+            if parts == ["setup"]:
+                return formdefs.setup_pin(con, str(body.get("pin") or ""))
+            if parts == ["login"]:
+                return formdefs.login(con, str(body.get("pin") or ""))
+            token = self.headers.get("X-Admin-Token")
+            if parts == ["logout"]:
+                formdefs.logout(token)
+                return {"ok": True}
+            if not formdefs.check(token):
+                return {"errors": ["superadmin PIN needed"], "signin": True}
+            if parts == ["pin"]:
+                return formdefs.change_pin(con, str(body.get("old") or ""), str(body.get("new") or ""))
+            if parts == ["forms"]:
+                return formdefs.new_form(con, body)
+            if len(parts) == 2 and parts[0] == "form":
+                return formdefs.save_form(con, parts[1], body)
+            if parts == ["section"]:
+                return formdefs.new_section(con, body)
+            if len(parts) == 2 and parts[0] == "section":
+                return formdefs.save_section(con, parts[1], body)
+            if parts == ["concept"]:
+                return formdefs.new_concept(con, body)
+            if len(parts) == 2 and parts[0] == "concept":
+                return formdefs.save_concept(con, parts[1], body)
+            if parts == ["restore"]:
+                return formdefs.restore(con, body)
+            return {"errors": ["not found"]}
 
     return Handler
 

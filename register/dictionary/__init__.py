@@ -14,14 +14,47 @@ def _read(name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+# What the superadmin changed in the Forms screen (register/formdefs.py keeps every version in the database).
+# kind -> key -> the latest version's data. The CSV files stay the starting point and are never written.
+_OVERLAY: dict[str, dict[str, dict]] = {"form": {}, "section": {}, "concept": {}}
+
+
+def set_overlay(overlay: dict[str, dict[str, dict]]) -> None:
+    global _OVERLAY
+    _OVERLAY = {k: dict(overlay.get(k) or {}) for k in ("form", "section", "concept")}
+    concepts.cache_clear()
+    form.cache_clear()
+
+
+def overlay() -> dict[str, dict[str, dict]]:
+    return _OVERLAY
+
+
 @functools.lru_cache(maxsize=1)
-def concepts() -> dict[str, dict]:
+def base_concepts() -> dict[str, dict]:
     out = {}
-    for r in _read("concepts.csv"):
+    for i, r in enumerate(_read("concepts.csv")):
         r["answers"] = [a for a in r["answers"].split("|") if a]
         for k in ("absolute_low", "absolute_high"):
             r[k] = float(r[k]) if r[k] else None
+        r["_pos"] = i
         out[r["id"]] = r
+    return out
+
+
+CONCEPT_BLANK = {"class": "Question", "ring": "", "datatype": "Text", "units": "", "name_en": "", "name_ne": "", "synonyms": "",
+                 "answers": [], "absolute_low": None, "absolute_high": None, "set": "", "note": "", "snomed": "", "loinc": "",
+                 "dimension": "", "replaced_by": ""}
+
+
+@functools.lru_cache(maxsize=1)
+def concepts() -> dict[str, dict]:
+    out = {k: dict(v) for k, v in base_concepts().items()}
+    n = len(out)
+    for cid, data in _OVERLAY["concept"].items():
+        if cid not in out:
+            n += 1
+        out[cid] = {**CONCEPT_BLANK, "_pos": n, **(out.get(cid) or {}), **data, "id": cid}
     return out
 
 
@@ -38,21 +71,79 @@ def medicine_lookup() -> dict[str, dict]:
 REPEATING = {"medicines", "conditions", "allergies"}  # sets entered as rows of a table
 
 
-@functools.lru_cache(maxsize=4)
-def form(name: str) -> dict | None:
-    items = [r for r in _read("forms.csv") if r["form"] == name]
-    if not items:
+# Section titles (English, Nepali). A set without a title is gathered with other short ones under "More about them".
+SECTION_LABELS = {
+    "identity": ("Who", "बिरामी"), "address": ("Address", "ठेगाना"), "vitals": ("Vitals", "उचाई, तौल, रक्तचाप"),
+    "zen_checklist": ("Signs and situations", "लक्षण र परिस्थिति"),
+    "four_pillars": ("Four Pillars (the past four weeks)", "चार स्तम्भ (बितेका चार हप्ता)"),
+    "food_diary": ("Daily food (time and what)", "दैनिक खानपिन"), "conditions": ("Other health problems", "अन्य स्वास्थ्य समस्याहरू"),
+    "medicines": ("Medication history", "औषधीको इतिहास"), "allergies": ("Allergies (as the patient tells)", "एलर्जी"),
+    "self_ratings": ("How they rate themselves today", "आज आफूलाई कस्तो लाग्छ"), "doctor_note": ("Doctor's note", "डाक्टरको टिप्पणी"),
+    "yearly_check": ("Yearly check (about the last month)", "वार्षिक जाँच (पछिल्लो एक महिना)"),
+}
+# The forms in forms.csv: name -> (English, Nepali, kind). "first" starts a new patient; "visit" is a later visit.
+BASE_FORMS = {"first_visit": ("First visit", "पहिलो भेट", "first"), "follow_up": ("Follow-up visit", "फलो-अप भेट", "visit")}
+INTERNAL_FORMS = {"lab_report", "story"}  # filled by the app itself, never shown in the Forms screen
+
+
+def _base_form_items(name: str) -> list[str]:
+    return [r["item"] for r in sorted((r for r in _read("forms.csv") if r["form"] == name), key=lambda r: int(r["order"]))]
+
+
+def form_names() -> list[str]:
+    names = list(dict.fromkeys(r["form"] for r in _read("forms.csv")))
+    return names + [n for n in _OVERLAY["form"] if n not in names]
+
+
+def form_info(name: str) -> dict | None:
+    """Title, kind, version and section keys of a form as it is now (the latest saved version, else forms.csv)."""
+    o = _OVERLAY["form"].get(name)
+    base = _base_form_items(name)
+    if not o and not base:
         return None
+    en, ne, kind = BASE_FORMS.get(name, (name.replace("_", " ").capitalize(), "", "internal" if name in INTERNAL_FORMS else "visit"))
+    info = {"name": name, "label_en": en, "label_ne": ne, "kind": kind, "version": 0, "retired": False, "items": base}
+    if o:
+        info.update({k: o[k] for k in ("label_en", "label_ne", "kind", "retired", "items") if k in o})
+        info["version"] = o.get("_version", 0)
+    return info
+
+
+def section_label(key: str) -> tuple[str, str]:
+    o = _OVERLAY["section"].get(key) or {}
+    en, ne = SECTION_LABELS.get(key, ("", ""))
+    return o.get("label_en", en), o.get("label_ne", ne)
+
+
+def section_members(key: str) -> list[dict]:
+    """The questions of a section, in the order the superadmin set (new ones go last)."""
+    cs = concepts()
+    members = [c for c in cs.values() if c["set"] == key or c["set"] == f"panel: {key}"]
+    order = (_OVERLAY["section"].get(key) or {}).get("order") or []
+    rank = {cid: i for i, cid in enumerate(order)}
+    return sorted(members, key=lambda c: (rank.get(c["id"], len(rank)), c["_pos"]))
+
+
+def build_form(name: str, items: list[str]) -> dict:
     cs = concepts()
     sections = []
-    for it in sorted(items, key=lambda r: int(r["order"])):
-        key = it["item"]
+    for key in items:
+        en, ne = section_label(key)
         if key in cs:
-            sections.append({"set": key, "repeating": False, "concepts": [cs[key]]})
+            sections.append({"set": key, "repeating": False, "concepts": [cs[key]], "en": en, "ne": ne})
         else:
-            members = [c for c in cs.values() if c["set"] == key or c["set"] == f"panel: {key}"]
-            sections.append({"set": key, "repeating": key in REPEATING, "concepts": members})
+            sections.append({"set": key, "repeating": key in REPEATING, "concepts": section_members(key), "en": en, "ne": ne})
     return {"name": name, "sections": sections}
+
+
+@functools.lru_cache(maxsize=16)
+def form(name: str) -> dict | None:
+    info = form_info(name)
+    if not info:
+        return None
+    out = build_form(name, info["items"])
+    out.update({k: info[k] for k in ("label_en", "label_ne", "kind", "version", "retired")})
+    return out
 
 
 # multiply a value in the alternative unit by this factor to get the stored unit
@@ -88,7 +179,7 @@ def validate(concept_id: str, raw, unit: str | None = None) -> tuple[object, str
             return None, f"{c['name_en']}: {v:g} looks like a typing mistake (expected {lo:g}–{hi:g} {c['units']})"
         return v, None
     if dt == "Coded" and c["answers"] and c["set"] != "conditions" and c["id"] != "medicine":
-        if str(raw) not in c["answers"]:
+        if str(raw) not in c["answers"] and str(raw) not in (c.get("answers_old") or []):
             return None, f"{c['name_en']}: '{raw}' is not one of the choices"
         return str(raw), None
     if dt == "Boolean":

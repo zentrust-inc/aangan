@@ -121,13 +121,15 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
         # only items this form still asks are cleared when left empty; an old visit keeps answers to items the form
         # no longer has (the 61 signs, replaced by the Four Pillars on 5 Dec 2026)
         asked = {c["id"] for sec in dic.form(form_name)["sections"] for c in sec["concepts"]}
+        # questions taken off the form since this visit are shown under "Answered on this visit" and can be cleared too
+        asked |= {str(x) for x in payload.get("shown") or [] if str(x) in dic.concepts()}
         for k, o in old.items():
             if k not in seen and k[0] in asked:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=? WHERE id=?", (ts, who, o["id"]))
     else:
         encounter_id = con.execute(
-            "INSERT INTO encounters(patient_key, form, date, entered_by, created_at) VALUES (?,?,?,?,?)",
-            (key, form_name, date, who, ts)).lastrowid
+            "INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version) VALUES (?,?,?,?,?,?)",
+            (key, form_name, date, who, ts, dic.form(form_name).get("version", 0))).lastrowid
         for cid, row, v in clean:
             _insert(con, encounter_id, cid, row, v, who, ts)
     pid = materialize(con, key)
@@ -164,7 +166,7 @@ def encounters_for(con: sqlite3.Connection, key: str) -> list[dict]:
                 rows.setdefault(c["set"] if c else "other", {}).setdefault(r["row"], {})[r["concept"]] = r["value"]
             else:
                 vals[r["concept"]] = r["value"]
-        out.append({"id": e["id"], "form": e["form"], "date": e["date"], "entered_by": e["entered_by"],
+        out.append({"id": e["id"], "form": e["form"], "form_version": e["form_version"], "date": e["date"], "entered_by": e["entered_by"],
                     "values": vals, "rows": {s: [rows[s][i] for i in sorted(rows[s])] for s in rows}})
     return out
 
@@ -400,6 +402,8 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
             elif c["set"] == "four_pillars" and c["datatype"] == "Coded":
                 scale = {str(x["value"]): x["en"] for x in pillars.bank()["scale"]}
                 add("visit note", f"{c['name_en']}: {scale.get(e['value'], e['value'])}", 2, c["name_ne"])
+            elif c["id"].startswith("q_") and c["datatype"] != "Text":  # a question added in the Forms screen
+                add("visit note", f"{c['name_en']}: {e['value']}{' ' + c['units'] if c.get('units') else ''}", 2, c["name_ne"])
             elif c["set"] == "yearly_check":
                 add("visit note", f"{c['name_en']}: {e['value']}", 2, c["name_ne"])
             elif c["datatype"] == "Text" and c["set"] not in ("identity", "address", "medicines", "allergies") and c["id"] not in (
