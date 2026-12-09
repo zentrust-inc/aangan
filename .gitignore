@@ -1,0 +1,24 @@
+# Never commit patient data or databases
+*.xls
+*.xlsx
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.db
+*.db-*
+*.sqlite
+config.ini
+data/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# keys and sign-in files: only ever on the clinic PC
+clinic-key.json
+google-client.json
+google-token.json
+mirror-manifest.json
+*.aan
+!register/static/icons/*.png

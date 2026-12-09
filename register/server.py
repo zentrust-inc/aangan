@@ -1,0 +1,516 @@
+"""Local web page. Listens on 127.0.0.1 only, so no other computer can reach it."""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import datetime as dt
+import glob
+import secrets
+import shutil
+
+from . import bs
+from . import db as dbm
+from . import dictionary as dic
+from . import documents
+from . import entries
+from . import formdefs
+from . import mirror
+from . import outbox
+from . import saving
+from . import clinic
+from . import snap
+from . import story
+from .search import search
+
+STATIC = os.path.join(os.path.dirname(__file__), "static")
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # so Edge and Chrome offer "Install Aangan"
+mimetypes.add_type("image/x-icon", ".ico")
+
+LAB_ORDER = ["weight", "height", "waist", "sbp", "dbp", "pulse", "glucose", "insulin", "hba1c", "tg", "hdl",
+             "ldl", "total_cholesterol", "uric_acid", "creatinine", "urine_protein", "urine_creatinine",
+             "alt", "ast", "ggt", "hscrp", "ft3", "ft4", "tsh", "glucose_pp", "ldl", "urine_albumin", "haemoglobin",
+             "vitamin_d", "vitamin_b12", "spo2", "temperature", "resp_rate", "age"]
+LAB_NAMES = {
+    "weight": "Weight", "height": "Height", "waist": "Waist", "sbp": "Systolic BP", "dbp": "Diastolic BP",
+    "pulse": "Pulse", "glucose": "Glucose (fasting)", "insulin": "Insulin", "hba1c": "HbA1c", "tg": "Triglycerides",
+    "hdl": "HDL", "ldl": "LDL", "total_cholesterol": "Total cholesterol", "uric_acid": "Uric acid",
+    "creatinine": "Creatinine", "urine_protein": "Urine protein", "urine_creatinine": "Spot urine creatinine",
+    "alt": "ALT (SGPT)", "ast": "AST (SGOT)", "ggt": "GGT", "hscrp": "hsCRP", "ft3": "FT3", "ft4": "FT4",
+    "tsh": "TSH", "age": "Age recorded", "sex": "Sex",
+}
+for _c in dic.concepts().values():  # everything else is named by the dictionary
+    LAB_NAMES.setdefault(_c["id"], _c["name_en"])
+
+
+def patient(con: sqlite3.Connection, pid: int) -> dict | None:
+    p = con.execute("SELECT * FROM patients WHERE id=?", (pid,)).fetchone()
+    if not p:
+        return None
+    obs = con.execute("SELECT date, code, value_num, value_text, unit FROM observations WHERE patient_id=? ORDER BY date",
+                      (pid,)).fetchall()
+    dates = sorted({o["date"] for o in obs})
+    table: dict[str, dict] = {}
+    for o in obs:
+        if o["code"] == "sex":
+            continue
+        row = table.setdefault(o["code"], {"code": o["code"], "name": LAB_NAMES.get(o["code"]) or dic.concepts().get(o["code"], {}).get("name_en") or o["code"],
+                                           "unit": "", "values": {}})
+        if o["unit"] and not row["unit"]:
+            row["unit"] = o["unit"]
+        if o["date"] in row["values"]:
+            continue
+        row["values"][o["date"]] = o["value_num"] if o["value_num"] is not None else o["value_text"]
+    rows = sorted(table.values(), key=lambda r: (LAB_ORDER.index(r["code"]) if r["code"] in LAB_ORDER else 99, r["name"]))
+    review = [dict(r) for r in con.execute(
+        "SELECT kind, detail, patient_ids FROM review WHERE ','||patient_ids||',' LIKE ?", (f"%,{pid},%",))]
+    reg = con.execute("SELECT clinic_id FROM registry WHERE key=?", (p["key"],)).fetchone()
+    meds = entries.medicine_timeline(con, p["key"])
+    return {"patient": dict(p), "dates": dates, "labs": rows, "review": review,
+            "clinic_id": reg["clinic_id"] if reg else None,
+            "encounters": [e for e in entries.encounters_for(con, p["key"]) if e["form"] != "story"],
+            "changes": entries.history_of_changes(con, p["key"]),
+            "medicines": meds,
+            "story": story.build(con, p["key"], meds),
+            "documents": documents.for_patient(con, p["key"]),
+            "phone_held": outbox.held_for(con, p["key"])}
+
+
+def blank_patient(con: sqlite3.Connection) -> dict:
+    """The page of a patient with nothing yet: the phone fills in a new patient's name until the PC takes it in."""
+    none = "\x00none"
+    meds = entries.medicine_timeline(con, none)
+    return {"patient": {}, "dates": [], "labs": [], "review": [], "clinic_id": None, "encounters": [],
+            "changes": entries.history_of_changes(con, none), "medicines": meds, "story": story.build(con, none, meds),
+            "documents": [], "phone_held": []}
+
+
+def mirror_files(con: sqlite3.Connection, pid: int, data: dict, docs_dir: str | None) -> list:
+    """The papers a patient's page names, for the mirror: (ref, identity, loader)."""
+    out = []
+
+    def stamp(path):
+        try:
+            st = os.stat(path)
+            return f"{st.st_size}:{int(st.st_mtime)}"
+        except OSError:
+            return "missing"
+
+    for doc in data.get("documents") or []:
+        for pg in doc.get("pages") or []:
+            r = con.execute("SELECT sha256, mime FROM document_pages WHERE id=?", (pg["id"],)).fetchone()
+            if r and docs_dir:
+                path = documents.page_path(docs_dir, r["sha256"], r["mime"])
+                out.append((f"page:{pg['id']}", f"page:{r['sha256']}", lambda p=path: open(p, "rb").read()))
+    return out
+
+
+def search_rows(con: sqlite3.Connection) -> dict:
+    """The desktop's search lines, for the phone app: all but the lab-test lines, which the app makes from the
+    lab values it already has."""
+    out: dict[str, list] = {}
+    for r in con.execute("SELECT patient_id, field, display, weight, raw, skel FROM search WHERE field != 'lab test'"):
+        out.setdefault(str(r[0]), []).append([r[1], r[2], r[3], r[4], r[5]])
+    return out
+
+
+def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
+    """One copy per day, made with SQLite's own backup so it is consistent; keep the last `keep`."""
+    made = []
+    day = dt.date.today().isoformat()
+    for d in dirs:
+        try:
+            os.makedirs(d, exist_ok=True)
+            target = os.path.join(d, f"register-{day}.db")
+            if not os.path.exists(target):
+                src = sqlite3.connect(db_path)
+                dst = sqlite3.connect(target)
+                with dst:
+                    src.backup(dst)
+                dst.close()
+                src.close()
+                made.append(target)
+            for old in sorted(glob.glob(os.path.join(d, "register-*.db")))[:-keep]:
+                os.remove(old)
+            src_docs = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
+            if os.path.isdir(src_docs) and os.path.abspath(d) != os.path.abspath(src_docs):
+                for root, _, files in os.walk(src_docs):  # papers are never changed, so copying new ones is enough
+                    for fn in files:
+                        if fn.endswith(".part"):
+                            continue
+                        dst_dir = os.path.join(d, "documents", os.path.relpath(root, src_docs))
+                        if not os.path.exists(os.path.join(dst_dir, fn)):
+                            os.makedirs(dst_dir, exist_ok=True)
+                            shutil.copy2(os.path.join(root, fn), os.path.join(dst_dir, fn))
+        except OSError as e:  # a missing USB stick must not stop the app
+            print(f"Backup to {d} skipped: {e}")
+    return made
+
+
+# The read requests that answer the same for any visitor, used by the clinic PC's own screens and, through the
+# sync, by the phone app's copy of the same screens: one table, so the two can never answer differently.
+def _status(con):
+    meta = {r["k"]: r["v"] for r in con.execute("SELECT k, v FROM meta")}
+    n = con.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+    return {"patients": n, **{k: v for k, v in meta.items() if not k.startswith("admin")}, **clinic.public()}
+
+
+def _toles(con):
+    addrs = [r[0] for r in con.execute("SELECT value FROM entries WHERE concept='address_text' AND voided=0")]
+    typed = [r[0] for r in con.execute("SELECT value FROM entries WHERE concept='tole' AND voided=0")]
+    return [t for t, _ in dic.tole_suggestions(addrs, typed)][:3000]
+
+
+READ_API = {
+    "status": _status,
+    "review": lambda con: [dict(r) for r in con.execute("SELECT kind, detail, patient_ids FROM review")],
+    "forms": lambda con: [f for f in formdefs.forms_list() if not f["retired"]],
+    "concepts": lambda con: {k: {x: v for x, v in c.items() if not x.startswith("_")} for k, c in dic.concepts().items()},
+    "document-types": lambda con: documents.TYPES,
+    "favourites": lambda con: entries.favourites(con),
+    "places": lambda con: dic.places_tree(),
+    "toles": _toles,
+    "patient-blank": blank_patient,
+    "bs-calendar": lambda con: {"first_year": bs.FIRST_BS_YEAR, "ref_ad": bs.REF_AD.isoformat(),
+                                "months": bs._table(), "names": bs.MONTHS_NE},
+}
+
+
+def read_api_all(con: sqlite3.Connection) -> dict:
+    """Every answer in READ_API, and every form, as the phone app's copy of the screens asks for them."""
+    out = {f"/api/{k}": fn(con) for k, fn in READ_API.items()}
+    names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report"}
+    for n in sorted(names):
+        f = dic.form(n)
+        if f:
+            out[f"/api/form/{n}"] = f
+    return out
+
+
+# Open Aangan windows on this PC (each page says "still here" every few seconds, and "bye" when it closes), so
+# "python -m register app" can stop Aangan when its last window is closed.
+WINDOWS: dict[str, float] = {}
+WINDOWS_LOCK = threading.Lock()
+
+
+def busy() -> bool:
+    """Work that must not be cut off by closing the window."""
+    return mirror.STATUS.as_dict()["state"] == "running"
+
+
+def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | None = None,
+                 db_path: str | None = None):
+    data_dir = os.path.dirname(os.path.abspath(db_path)) if db_path else None
+    pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
+    formdefs.load(con)  # what the superadmin changed in the Forms screen
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
+            pass
+
+        def _send(self, code: int, body: bytes, ctype: str):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, obj, code: int = 200):
+            self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode(), "application/json; charset=utf-8")
+
+        def _file(self, path: str | None):
+            if not path or not os.path.isfile(path):
+                return self._send(404, b"not found", "text/plain")
+            with open(path, "rb") as f:
+                data = f.read()
+            self._send(200, data, mimetypes.guess_type(path)[0] or "application/octet-stream")
+
+        def do_GET(self):
+            # refuse requests that did not come to the loopback address (DNS-rebinding guard)
+            host = (self.headers.get("Host") or "").split(":")[0]
+            if host not in ("127.0.0.1", "localhost"):
+                return self._send(403, b"forbidden", "text/plain")
+            url = urllib.parse.urlparse(self.path)
+            qs = urllib.parse.parse_qs(url.query)
+            parts = [p for p in url.path.split("/") if p]
+            with lock:
+                if not parts:
+                    return self._file(os.path.join(STATIC, "index.html"))
+                if len(parts) == 2 and parts[0] == "api" and parts[1] in READ_API:
+                    return self._json(READ_API[parts[1]](con))
+                if parts == ["api", "search"]:
+                    return self._json(search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0]))
+                if len(parts) == 3 and parts[:2] == ["api", "patient"] and parts[2].isdigit():
+                    data = patient(con, int(parts[2]))
+                    return self._json(data) if data else self._json({"error": "not found"}, 404)
+                if parts == ["api", "mirror"] and data_dir:  # the Sync page
+                    dr = mirror.Drive(data_dir)
+                    return self._json({**mirror.STATUS.as_dict(), "has_client": dr.has_client, "connected": dr.connected,
+                                       "has_key": mirror.load_key(data_dir, make=False) is not None,
+                                       "synced_at": mirror.last_synced(con), "data_dir": data_dir})
+                if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
+                    since = (qs.get("from") or ["0"])[0]
+                    res = snap.received(parts[2], int(since) if since.isdigit() else 0)
+                    return self._json(res, 404 if res.get("errors") else 200)
+                if parts == ["api", "alive"]:  # an open Aangan window
+                    wid = (qs.get("w") or [""])[0][:40]
+                    if wid:
+                        with WINDOWS_LOCK:
+                            WINDOWS[wid] = time.time()
+                    return self._json({"ok": True})
+                if parts == ["api", "outbox", "held"]:  # changes from the phone the PC did not apply
+                    return self._json([dict(r) for r in con.execute(
+                        "SELECT o.id, o.path, o.made_at, o.device, o.entered_by, o.reason, o.patient_key, p.id AS patient_id, p.name "
+                        "FROM outbox o LEFT JOIN patients p ON p.key=o.patient_key WHERE o.status='held' ORDER BY o.made_at")])
+                if parts == ["api", "mirror", "waiting"] and data_dir:  # notes from phones not taken in yet
+                    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
+                    if not folder or not dr.connected:
+                        return self._json({"n": 0})
+                    try:
+                        return self._json({"n": len(dr.list(folder))})
+                    except mirror.DriveError:
+                        return self._json({"n": None})
+                if parts == ["api", "mirror", "connect"] and data_dir:
+                    dr = mirror.Drive(data_dir)
+                    if not dr.has_client:
+                        return self._json({"errors": ["google-client.json is not in the register folder yet"]}, 400)
+                    state, verifier = secrets.token_urlsafe(16), secrets.token_urlsafe(48)
+                    pending_auth.clear()
+                    pending_auth[state] = verifier
+                    port = self.server.server_address[1]
+                    return self._json({"url": dr.auth_url(f"http://127.0.0.1:{port}/oauth2callback", state, verifier)})
+                if parts == ["oauth2callback"] and data_dir:  # Google sends the browser back here after sign-in
+                    state, code = (qs.get("state") or [""])[0], (qs.get("code") or [""])[0]
+                    verifier = pending_auth.pop(state, None)
+                    if not verifier or not code:
+                        msg = "Sign-in was not completed. Close this tab and click Connect again."
+                    else:
+                        try:
+                            port = self.server.server_address[1]
+                            mirror.Drive(data_dir).exchange(code, f"http://127.0.0.1:{port}/oauth2callback", verifier)
+                            msg = "Google Drive is connected. You can close this tab and go back to Aangan."
+                        except mirror.DriveError as e:
+                            msg = f"Google Drive could not be connected: {e}"
+                    return self._send(200, f"<!doctype html><meta charset=utf-8><body style='font:18px sans-serif;padding:40px'>{msg}".encode(),
+                                      "text/html; charset=utf-8")
+                if parts == ["enrol"] and data_dir:  # the QR code a phone scans, once, to receive the clinic key
+                    key = mirror.load_key(data_dir)
+                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key))
+                    return self._send(200, page.encode(), "text/html; charset=utf-8")
+                if parts == ["recovery-key"] and data_dir:  # printed once and kept at home
+                    key = mirror.load_key(data_dir)
+                    page = RECOVERY_PAGE.replace("{KEY}", mirror.recovery_text(key)).replace("{DATE}", dt.date.today().isoformat())
+                    return self._send(200, page.encode(), "text/html; charset=utf-8")
+                if parts == ["api", "drugs"]:
+                    return self._json(dic.find_drugs((qs.get("q") or [""])[0]))
+                if len(parts) == 3 and parts[:2] == ["api", "form"]:
+                    f = dic.form(parts[2])
+                    return self._json(f) if f else self._json({"error": "not found"}, 404)
+                if parts == ["api", "admin", "status"]:
+                    return self._json({"has_pin": formdefs.has_pin(con), "signed_in": formdefs.check(self.headers.get("X-Admin-Token"))})
+                if parts[:2] == ["api", "admin"]:
+                    if not formdefs.check(self.headers.get("X-Admin-Token")):
+                        return self._json({"errors": ["superadmin PIN needed"]}, 401)
+                    if parts == ["api", "admin", "forms"]:
+                        return self._json(formdefs.forms_list())
+                    if parts == ["api", "admin", "library"]:
+                        return self._json(formdefs.library())
+                    if len(parts) == 4 and parts[2] == "form":
+                        f = formdefs.form_detail(con, parts[3])
+                        return self._json(f) if f else self._json({"errors": ["not found"]}, 404)
+                    if parts == ["api", "admin", "start"]:
+                        return self._json({"needed": formdefs.start_needed(con)})
+                    if len(parts) == 5 and parts[2] == "history" and parts[3] in ("section", "concept"):
+                        return self._json(formdefs.history(con, parts[3], parts[4]))
+                if len(parts) == 2 and parts[0] == "page" and parts[1].isdigit() and docs_dir:
+                    r = con.execute("SELECT sha256, mime FROM document_pages WHERE id=?", (int(parts[1]),)).fetchone()
+                    return self._file(documents.page_path(docs_dir, r["sha256"], r["mime"]) if r else None)
+                # the app's own files (icons, manifest, the phone's helpers): served here too, though only phones use them
+                path = os.path.normpath(os.path.join(STATIC, *parts))
+                if path.startswith(STATIC + os.sep) and os.path.isfile(path):
+                    return self._file(path)
+            return self._send(404, b"not found", "text/plain")
+
+        def do_POST(self):
+            host = (self.headers.get("Host") or "").split(":")[0]
+            origin = self.headers.get("Origin") or ""
+            # only this page may write: same host, and an Origin header from the loopback address
+            if host not in ("127.0.0.1", "localhost") or not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+                return self._send(403, b"forbidden", "text/plain")
+            if self.path.startswith("/api/bye?w="):  # a window closing (sent as it closes, so not JSON)
+                with WINDOWS_LOCK:
+                    WINDOWS.pop(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("w", [""])[0], None)
+                return self._send(204, b"", "text/plain")
+            if (self.headers.get("Content-Type") or "").split(";")[0] != "application/json":
+                return self._send(415, b"json only", "text/plain")
+            n = int(self.headers.get("Content-Length") or 0)
+            is_doc = self.path.split("?")[0] == "/api/document"
+            if n > (200_000_000 if is_doc else 1_000_000):
+                return self._send(413, b"too large", "text/plain")
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self._json({"errors": ["bad request"]}, 400)
+            parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
+            with lock:
+                if parts[:2] == ["api", "admin"]:
+                    res = self._admin(parts[2:], body)
+                    return self._json(res, 401 if res.get("signin") else 400 if res.get("errors") else 200)
+                res = saving.apply(con, "/" + "/".join(parts), body, docs_dir) if saving.PHONE_PATHS.match("/" + "/".join(parts)) else None
+                if res is not None:
+                    pass
+                elif parts == ["api", "mirror", "sync"] and data_dir and db_path:
+                    if mirror.STATUS.as_dict()["state"] == "running":
+                        res = {"ok": True, "already": True}
+                    else:
+                        dr = mirror.Drive(data_dir)
+                        if not dr.connected:
+                            res = {"errors": ["connect Google Drive first"]}
+                        else:
+                            mirror.STATUS.set(state="running", message="Starting", error="", done=0, total=0)
+                            threading.Thread(target=mirror.sync, daemon=True, args=(
+                                db_path, dr, patient, lambda c, pid, d: mirror_files(c, pid, d, docs_dir)),
+                                kwargs={"search_fn": search_rows, "api_fn": read_api_all,
+                                        "take_in_fn": take_in_fn(con, lock, data_dir, docs_dir)}).start()
+                            res = {"ok": True}
+                elif parts == ["api", "snap"]:
+                    key = body.get("patient_key") or ""
+                    res = snap.open_code(key, self.server.server_address[1] + 1) if con.execute(
+                        "SELECT 1 FROM patients WHERE key=?", (key,)).fetchone() else {"errors": ["patient not found"]}
+                elif len(parts) == 4 and parts[:2] == ["api", "snap"] and parts[3] == "close":
+                    res = snap.close(parts[2])
+                elif len(parts) == 4 and parts[:2] == ["api", "outbox"] and parts[3] in ("apply", "dismiss"):
+                    res = outbox.resolve(con, parts[2], parts[3], docs_dir)
+                else:
+                    return self._send(404, b"not found", "text/plain")
+            return self._json(res, 400 if res.get("errors") else 200)
+
+        def _admin(self, parts: list[str], body: dict) -> dict:
+            """The Forms screen. Everything except setting up and signing in needs the superadmin's token."""
+            if parts == ["setup"]:
+                return formdefs.setup_pin(con, str(body.get("pin") or ""))
+            if parts == ["login"]:
+                return formdefs.login(con, str(body.get("pin") or ""))
+            token = self.headers.get("X-Admin-Token")
+            if parts == ["logout"]:
+                formdefs.logout(token)
+                return {"ok": True}
+            if not formdefs.check(token):
+                return {"errors": ["superadmin PIN needed"], "signin": True}
+            if parts == ["pin"]:
+                return formdefs.change_pin(con, str(body.get("old") or ""), str(body.get("new") or ""))
+            if parts == ["forms"]:
+                return formdefs.new_form(con, body)
+            if len(parts) == 2 and parts[0] == "form":
+                return formdefs.save_form(con, parts[1], body)
+            if parts == ["section"]:
+                return formdefs.new_section(con, body)
+            if len(parts) == 2 and parts[0] == "section":
+                return formdefs.save_section(con, parts[1], body)
+            if parts == ["concept"]:
+                return formdefs.new_concept(con, body)
+            if len(parts) == 2 and parts[0] == "concept":
+                return formdefs.save_concept(con, parts[1], body)
+            if parts == ["start"]:
+                return formdefs.choose_start(con, body)
+            if parts == ["restore"]:
+                return formdefs.restore(con, body)
+            return {"errors": ["not found"]}
+
+    return Handler
+
+
+def take_in_fn(con, lock, data_dir, docs_dir):
+    def run(drive, folder):
+        return outbox.take_in(con, drive, mirror.load_key(data_dir), folder, docs_dir, lock)
+    return run
+
+
+def take_in_at_start(con, lock, data_dir, docs_dir) -> None:
+    """When Aangan starts: what was saved on a phone overnight is in the register before the first patient."""
+    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
+    if not folder or not dr.connected or mirror.load_key(data_dir, make=False) is None:
+        return
+    try:
+        got = take_in_fn(con, lock, data_dir, docs_dir)(dr, folder)
+    except Exception as e:  # no internet, or Google not answering: the next Sync takes them in
+        print(f"Changes from the phone: not taken in now ({e}); Sync will do it.")
+        return
+    if got["applied"] or got["held"]:
+        msg = f"Took in {got['applied']} change{'s' * (got['applied'] != 1)} from the phone" + (
+            f"; {got['held']} wait{'s' * (got['held'] == 1)} in Review." if got["held"] else ".")
+        print(msg)
+        if mirror.STATUS.as_dict()["state"] == "idle":
+            mirror.STATUS.set(message=msg)
+
+
+def start(db_path: str, port: int = 8765, drug_index: str | None = None,
+          backup_dirs: list[str] | None = None) -> ThreadingHTTPServer:
+    """Everything serve() does except waiting: returns the server, not yet answering (call serve_forever)."""
+    con = dbm.connect(db_path)
+    n = dic.load_drug_index(drug_index)
+    print(f"Medicine list: {n} registered products" if n else "Medicine list: the common list only (drug_index not set or not found)")
+    if backup_dirs:
+        def daily():
+            backup(db_path, backup_dirs)
+            t = threading.Timer(3600, daily)
+            t.daemon = True
+            t.start()
+        daily()
+    docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
+    lock = threading.Lock()
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path))
+    data_dir = os.path.dirname(os.path.abspath(db_path))
+    threading.Thread(target=take_in_at_start, args=(con, lock, data_dir, docs_dir), daemon=True).start()
+    return httpd
+
+
+def serve(db_path: str, port: int = 8765, open_browser: bool = True, drug_index: str | None = None,
+          backup_dirs: list[str] | None = None) -> None:
+    httpd = start(db_path, port, drug_index, backup_dirs)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Register is running at {url}  (close this window to stop)")
+    if open_browser:
+        import webbrowser
+
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+RECOVERY_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan recovery key</title>
+<style>body{font:16px/1.5 "Segoe UI",Arial,sans-serif;max-width:640px;margin:40px auto;color:#1a1d21}
+.k{font:600 22px/1.6 Consolas,monospace;letter-spacing:.06em;border:2px solid #1a1d21;padding:16px 20px;margin:20px 0}
+@media print{button{display:none}}</style></head><body>
+<h1>Aangan · recovery key</h1>
+<p>Printed {DATE}. This key unlocks Aangan's copies in Google Drive if the clinic PC is ever lost or broken.</p>
+<div class="k">{KEY}</div>
+<p><b>Keep this paper at home, away from the clinic.</b> Do not photograph it, e-mail it, save it in Google Drive
+or give it to any AI. Whoever has this key and the Google account can read the records.</p>
+<button onclick="window.print()">Print</button></body></html>"""
+
+
+ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan · add a phone</title>
+<style>body{font:16px/1.5 "Segoe UI",Arial,sans-serif;max-width:720px;margin:30px auto;color:#1a1d21}
+.qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
+#hide{font-size:15px;padding:6px 14px}</style></head><body>
+<h1>Add a phone or notebook</h1>
+<ol><li>On the phone, open the Aangan app (clinic.abhilekh.org) and tap <b>Scan the code on the clinic PC</b>.</li>
+<li>Point the phone at this code. Then choose a PIN on the phone.</li>
+<li>Close this page when done.</li></ol>
+<div class="qr" id="qr">{QR}</div>
+<p><b>This code is the clinic key.</b> Show it only to your own phone, never photograph it with another camera,
+and close this page as soon as the phone has it. It closes by itself after 2 minutes.</p>
+<button id="hide" onclick="document.getElementById('qr').remove();this.remove()">Hide the code now</button>
+<script>setTimeout(function(){var q=document.getElementById('qr');if(q){q.remove();}document.body.insertAdjacentHTML('beforeend','<p><b>The code is hidden.</b> Open this page again to show it.</p>');},120000)</script>
+</body></html>"""

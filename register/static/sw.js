@@ -1,0 +1,273 @@
+/* Aangan on a phone or notebook: the stand-in for the clinic PC.
+ *
+ * The screens are the clinic PC's own (index.html, the same file). They ask "/api/…", "/page/…" and so on, as
+ * on the PC; here this service worker answers, from the locked copy the PC sent on Sync, unlocked in memory
+ * with the clinic key. So the phone shows the same screens, and a change to them reaches the phone by itself.
+ * Papers are fetched from Google Drive by the open page (it holds the Google sign-in) and unlocked
+ * here; nothing unlocked is ever written to the phone's storage.
+ *
+ * Saving: the screens send the same requests as on the PC. Here each one is locked with the clinic key and kept as
+ * a note ("out:<id>", locked) until the open page sends it to the outbox folder in Google Drive; the clinic PC takes
+ * it in on Sync or when it starts, through its own saving code. Until then the patient's page lists it as waiting.
+ */
+"use strict";
+importScripts("/remote/lock.js", "/remote/search.js");
+
+const SHELL = "aangan-shell-6";
+const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
+  "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
+let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
+const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
+const IDENTITY = { name: "name", mobile: "phones", tole: "address", address_text: "address", municipality: "address", referred_by: "referred_by",
+  accompanied_by: "accompanied_by", profession: "profession", email: "email", dob: "dob", sex: "sex" };
+const te = new TextEncoder(), td = new TextDecoder();
+const DEVICE = (() => { const u = (self.navigator && navigator.userAgent) || "";
+  return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android phone" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows PC" : "browser"; })();
+
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).catch(() => {})); self.skipWaiting(); });
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+async function load(key) {
+  const sealed = await AL.store.get("index");
+  if (!sealed) throw new Error("no records on this device yet");
+  const ix = await AL.openJson(key, sealed, "index");
+  ix.lines = AS.build(ix);
+  KEY_PID = {}; ENC_PID = {}; DOC_PID = {};
+  for (const [pid, d] of Object.entries(ix.patients)) {
+    KEY_PID[d.patient.key] = pid;
+    for (const e of d.encounters || []) ENC_PID[e.id] = pid;
+    for (const x of d.documents || []) DOC_PID[x.id] = pid;
+  }
+  KEY = key; IX = ix; PENDING = null;
+  // what the clinic PC has taken in is no longer waiting here
+  const taken = new Set(ix.taken_in || []);
+  for (const k of await AL.store.keys()) if (String(k).startsWith("out:") && taken.has(String(k).slice(4))) await AL.store.del(k);
+}
+
+// ---------------- the outbox ----------------
+const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+function localIso() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+async function pendingNotes() {
+  if (PENDING) return PENDING;
+  const out = {};
+  for (const k of await AL.store.keys()) {
+    if (!String(k).startsWith("out:")) continue;
+    const id = String(k).slice(4), v = await AL.store.get(k);
+    try { out[id] = Object.assign(JSON.parse(td.decode(await AL.gunzip(await AL.unseal(KEY, v.sealed, "outbox/" + id)))), { sent: !!v.sent }); }
+    catch (e) { /* locked with another clinic's key: left alone */ }
+  }
+  return (PENDING = out);
+}
+function keyOf(n) {
+  if (n.path === "/api/encounter" && !n.body.patient_key) return "pending:" + n.id;
+  if (n.body.patient_key) return n.body.patient_key;
+  let m = n.path.match(/^\/api\/encounter\/(\d+)/);
+  if (m && ENC_PID[m[1]]) return IX.patients[ENC_PID[m[1]]].patient.key;
+  m = n.path.match(/^\/api\/document\/(\d+)/);
+  if (m && DOC_PID[m[1]]) return IX.patients[DOC_PID[m[1]]].patient.key;
+  return null;
+}
+const pidOf = (key) => (key && key.startsWith("pending:") ? "n" + key.slice(8) : KEY_PID[key] || null);
+function summary(n) {
+  const b = n.body || {};
+  const m = n.path.match(/^\/api\/encounter\/(\d+)$/);
+  let visit_date = null;
+  if (m && ENC_PID[m[1]]) { const e = IX.patients[ENC_PID[m[1]]].encounters.find((x) => String(x.id) === m[1]); visit_date = e && e.date; }
+  return { id: n.id, path: n.path, form: b.form || null, new_patient: n.path === "/api/encounter" && !b.patient_key,
+    date: b.date || b.date_written || null, visit_date, entered_by: b.entered_by || "", made_at: n.made_at, sent: n.sent,
+    doc_type: b.doc_type || null, pages: (b.pages || []).length, reason: b.reason || null };
+}
+async function pendingFor(key) {
+  return Object.values(await pendingNotes()).filter((n) => keyOf(n) === key).sort((a, b) => a.made_at.localeCompare(b.made_at)).map(summary);
+}
+function newPatientPage(n) {
+  const d = JSON.parse(JSON.stringify(IX.api["/api/patient-blank"] || {}));
+  const v = n.body.values || {}, p = { id: "n" + n.id, key: "pending:" + n.id };
+  for (const [c, col] of Object.entries(IDENTITY)) if (v[c] != null && v[c] !== "" && !p[col]) p[col] = typeof v[c] === "object" ? v[c].value : v[c];
+  d.patient = p; d.clinic_id = "given at the next Sync";
+  return d;
+}
+async function saveHere(req, path, clientId, skipId) {
+  if (!PHONE_PATHS.test(path)) return json({ errors: ["This is done on the clinic PC."] }, 400);
+  let body;
+  try { body = await req.json(); } catch (e) { return json({ errors: ["bad request"] }, 400); }
+  // the same first checks as the clinic PC; the rest are made there when it takes this in
+  if (!String(body.entered_by || "").trim()) return json({ errors: ["please choose who is entering this"] }, 400);
+  if (path === "/api/encounter" && !body.patient_key && !(body.values || {}).name) return json({ errors: ["a new patient needs a name"] }, 400);
+  if (path === "/api/document") {
+    if (!(IX.api["/api/document-types"] || []).includes(body.doc_type)) return json({ errors: ["please choose what kind of paper this is"] }, 400);
+    if (!(body.pages || []).length) return json({ errors: ["add at least one page"] }, 400);
+  }
+  if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);
+  const id = hex(16);
+  const note = { v: 1, id, made_at: localIso(), base: IX.made_at, device: DEVICE, path, body };
+  const sealed = await AL.seal(KEY, await AL.gzip(te.encode(JSON.stringify(note))), "outbox/" + id);
+  await AL.store.put("out:" + id, { sealed, sent: false, made_at: note.made_at });
+  (await pendingNotes())[id] = Object.assign(note, { sent: false });
+  helper(clientId, skipId).then((c) => ask(c, { type: "flush" }, 100));   // the page sends it to Google Drive
+  const key = keyOf(note);
+  return json({ ok: true, pending: id, patient_key: key, patient_id: pidOf(key), encounter_id: null });
+}
+
+self.addEventListener("message", (e) => {
+  const m = e.data || {}, reply = (x) => e.ports[0] && e.ports[0].postMessage(x);
+  if (m.type === "unlock") load(m.key).then(() => reply({ ok: true }), (err) => reply({ ok: false, error: String(err.message || err) }));
+  else if (m.type === "lock") { KEY = null; IX = null; PENDING = null; reply({ ok: true }); }
+  else if (m.type === "unsent") {  // locked notes not yet in Google Drive: the page sends them
+    (async () => {
+      const out = [];
+      for (const k of await AL.store.keys()) if (String(k).startsWith("out:")) { const v = await AL.store.get(k); if (!v.sent) out.push({ id: String(k).slice(4), sealed: v.sealed }); }
+      reply({ notes: out, folder: IX && IX.outbox });
+    })();
+  }
+  else if (m.type === "sent") {
+    (async () => {
+      const v = await AL.store.get("out:" + m.id);
+      if (v) { v.sent = true; await AL.store.put("out:" + m.id, v); }
+      if (PENDING && PENDING[m.id]) PENDING[m.id].sent = true;
+      reply({ ok: true });
+    })();
+  }
+  else if (m.type === "outbox-state") {
+    (async () => {
+      let waiting = 0, unsent = 0;
+      for (const k of await AL.store.keys()) if (String(k).startsWith("out:")) { waiting++; if (!(await AL.store.get(k)).sent) unsent++; }
+      reply({ waiting, unsent });
+    })();
+  }
+  else if (m.type === "state") reply({ unlocked: !!IX, made_at: IX && IX.made_at });
+  else if (m.type === "get-key") reply({ key: IX ? KEY : null });
+});
+
+// after the phone stopped this worker, the key is asked back from an open Aangan page (it keeps it in memory)
+function ask(client, msg, ms = 4000) {
+  return new Promise((res) => {
+    if (!client) return res(null);
+    const ch = new MessageChannel(); const t = setTimeout(() => res(null), ms);
+    ch.port1.onmessage = (e) => { clearTimeout(t); res(e.data); };
+    client.postMessage(msg, [ch.port2]);
+  });
+}
+// the open Aangan screen that can help (it answers "ping"): the one that asked, else any other open one
+async function helper(clientId, skipId) {
+  const all = await self.clients.matchAll({ type: "window" });
+  const own = clientId ? all.filter((c) => c.id === clientId) : [];
+  for (const c of [...own, ...all.filter((c) => c.id !== clientId && c.id !== skipId)]) {
+    const r = await ask(c, { type: "ping" }, 700);
+    if (r && r.bridge) return c;
+  }
+  return null;
+}
+async function ready(clientId, skipId) {
+  if (IX) return true;
+  const client = await helper(clientId, skipId);
+  const got = await ask(client, { type: "need-key" });
+  if (got && got.key) { try { await load(got.key); return true; } catch (e) { return false; } }
+  return false;
+}
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
+const html = (body, status = 200) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.5 system-ui,sans-serif;padding:24px;max-width:640px;margin:auto;background:#f7f4ea;color:#1b2419">${body}<p><a href="/" target="_top" style="color:#1d5a24">← Back to Aangan</a></p>`,
+  { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+function kind(bytes) {
+  return bytes[0] === 0x25 && bytes[1] === 0x50 ? "application/pdf" : bytes[0] === 0x89 ? "image/png" : bytes[0] === 0x52 ? "image/webp" : "image/jpeg";
+}
+
+async function paper(ref, clientId, skipId) {
+  const f = IX.files[ref];
+  if (!f) return null;
+  const client = await helper(clientId, skipId);
+  if (!client) return "sign-in";
+  const got = await ask(client, { type: "fetch-file", id: typeof f === "string" ? f : f.id }, 60000);
+  if (!got || got.needSignIn) return "sign-in";
+  if (!got.bytes) return null;
+  const bytes = new Uint8Array(await AL.unseal(KEY, got.bytes, got.name.replace(/\.aan$/, "")));
+  return new Response(bytes, { headers: { "Content-Type": kind(bytes), "Cache-Control": "no-store" } });
+}
+
+async function answer(req, url, clientId, skipId) {
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (!(await ready(clientId, skipId))) {
+    if (req.mode === "navigate") return Response.redirect("/remote/", 302);
+    return json({ errors: ["Aangan is locked on this device."] }, 401);
+  }
+  if (req.method !== "GET") return saveHere(req, url.pathname, clientId, skipId);
+  if (parts[0] === "api") {
+    const path = "/" + parts.join("/");
+    if (path === "/api/search") {
+      const q = url.searchParams.get("q") || "", cat = url.searchParams.get("cat");
+      const res = AS.search(IX, q, cat);
+      if (!cat || cat === "patient") {  // new patients saved here, until the clinic PC takes them in
+        const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        for (const n of Object.values(await pendingNotes())) {
+          const p = n.path === "/api/encounter" && !n.body.patient_key ? newPatientPage(n).patient : null;
+          if (p && words.length && words.every((w) => `${p.name || ""} ${p.phones || ""}`.toLowerCase().includes(w)))
+            res.unshift({ id: p.id, name: p.name, phones: p.phones, address: p.address, n_visits: 0, score: 99,
+              match_field: "New", match_html: "saved on this phone · waiting for the clinic PC" });
+        }
+      }
+      return json(res);
+    }
+    if (path === "/api/pending") {
+      const out = [];
+      for (const n of Object.values(await pendingNotes())) {
+        const key = keyOf(n), pid = pidOf(key);
+        const name = key && key.startsWith("pending:") ? (newPatientPage((await pendingNotes())[key.slice(8)] || n).patient.name) : pid && IX.patients[pid] ? IX.patients[pid].patient.name : "";
+        out.push(Object.assign(summary(n), { patient_id: pid, name }));
+      }
+      return json(out.sort((a, b) => a.made_at.localeCompare(b.made_at)));
+    }
+    if (parts[1] === "patient" && parts[2] && parts[2][0] === "n") {
+      const n = (await pendingNotes())[parts[2].slice(1)];
+      if (!n) return json({ error: "This new patient is on the clinic PC now: search for the name." }, 404);
+      const d = newPatientPage(n);
+      d.pending = await pendingFor(d.patient.key);
+      return json(d);
+    }
+    if (parts[1] === "patient" && IX.patients[parts[2]]) {
+      const d = Object.assign({}, IX.patients[parts[2]]);
+      d.pending = await pendingFor(d.patient.key);
+      return json(d);
+    }
+    if (path === "/api/status") {  // the PC's settings as at the last Sync (clinic name, Google account), with this copy's own counts
+      const pc = (IX.api && IX.api["/api/status"]) || {};
+      return json({ clinic_name: pc.clinic_name || "", clinic_prefix: pc.clinic_prefix || "", google_account: pc.google_account || "",
+        patients: Object.keys(IX.patients).length, synced_copy: IX.made_at });
+    }
+    if (IX.api && path in IX.api) return json(IX.api[path]);
+    if (path === "/api/drugs") return json([]);
+    return json({ error: "not on the phone" }, 404);
+  }
+  if (parts[0] === "page" && parts[1]) {
+    const r = await paper(`page:${parts[1]}`, clientId, skipId);
+    if (r === "sign-in") return req.destination === "image" ? new Response("", { status: 204 })
+      : html("<p>To open papers, sign in to Google first: go back and tap <b>Sign in to Google</b> at the top.</p>");
+    return r || html("<p>This paper was not in the last sync.</p>", 404);
+  }
+  return null;
+}
+
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;                     // Google: never touched here
+  const p = url.pathname;
+  const ours = p.startsWith("/api/") || /^\/page\//.test(p) || (e.request.mode === "navigate" && (p === "/" || p === "/index.html"));
+  if (ours) {
+    e.respondWith((async () => {
+      const r = await answer(e.request, url, e.clientId, e.resultingClientId);
+      if (r) return r;
+      return fetch(e.request).catch(() => caches.match("/"));    // the screens themselves
+    })());
+    return;
+  }
+  // the app's own files: the newest when online, the kept copy when not
+  e.respondWith(fetch(e.request).then((r) => {
+    if (r.ok && e.request.method === "GET") { const c = r.clone(); caches.open(SHELL).then((x) => x.put(e.request, c)); }
+    return r;
+  }).catch(() => caches.match(e.request)));
+});

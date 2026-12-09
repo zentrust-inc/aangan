@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aangan · आँगन</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-aangan.ico" sizes="any">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<meta name="theme-color" content="#0b3d10">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<script>
+// The same screens run on the clinic PC and, from the locked copy, on phones and notebooks (clinic.abhilekh.org).
+// There, a service worker answers every request these screens make (register/static/sw.js); things that only the
+// clinic PC can do are hidden (class "pc-only").
+window.REMOTE = location.hostname === "clinic.abhilekh.org" || !!window.AANGAN_FORCE_REMOTE;
+if (window.REMOTE) {
+  document.documentElement.classList.add("remote");
+  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/remote/"); }
+  else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
+}
+</script>
+<style>
+  /* the colours of the Aangan tree: forest green and gold on warm paper */
+  :root {
+    --bg: #f7f4ea; --fg: #1b2419; --muted: #677061; --line: #e3decf; --card: #fffdf8;
+    --accent: #1d5a24; --gold: #c8961a; --gold-soft: #f6e9bf; --tint: #eef3e6;
+    --mark: #f8e3a0; --spark: #8a9a7c; --saffron: #b7790a;
+    --shadow: 0 1px 2px rgba(27, 40, 20, .05), 0 6px 18px rgba(27, 40, 20, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1710; --fg: #ebe7da; --muted: #a3aa97; --line: #263428; --card: #142017;
+            --accent: #e3b23c; --gold: #e3b23c; --gold-soft: #3a3214; --tint: #18281b;
+            --mark: #5a4810; --spark: #9fb08f; --saffron: #f2b13d; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+  header { padding: 22vh 0 18px; text-align: center; transition: padding .2s; }
+  body.has-q header, body.patient header { padding: 18px 0 10px; text-align: left; }
+  h1.brand { font-weight: 500; letter-spacing: .5px; font-size: 28px; margin: 0 0 14px; color: var(--accent); }
+  body.has-q h1.brand, body.patient h1.brand { font-size: 18px; margin: 0 0 8px; cursor: pointer; }
+  #q { width: 100%; max-width: 680px; font-size: 18px; padding: 12px 18px; border-radius: 26px;
+       border: 1px solid var(--line); background: var(--card); color: var(--fg); outline: none; }
+  #q:focus { border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .hint:empty { display: none; }
+  .hint.notice { color: #a15c00; display: block !important; }
+  .result { display: flex; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); cursor: pointer;
+            text-decoration: none; color: inherit; }
+  .result:hover { background: var(--card); }
+  .thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--line); flex: none; }
+  .r-name { font-weight: 600; }
+  .r-meta, .muted { color: var(--muted); font-size: 13px; }
+  .r-match { font-size: 14px; margin-top: 2px; }
+  .r-match b { font-weight: 500; color: var(--muted); }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .empty { color: var(--muted); padding: 16px 6px; }
+  .p-head { display: flex; gap: 18px; align-items: flex-start; margin: 10px 0 18px; flex-wrap: wrap; }
+  .p-photo { width: 140px; height: 140px; border-radius: 10px; object-fit: cover; background: var(--line); }
+  .p-name { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  section h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  thead th { color: var(--muted); font-weight: 500; }
+  .unit { color: var(--muted); font-size: 12px; }
+  table.story { min-width: 820px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 10px; z-index: 50; padding: 16px; }
+  .lightbox-img { max-width: 100%; max-height: 82vh; object-fit: contain; border-radius: 6px; }
+  .lightbox-thumbs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .lightbox-thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+  .lightbox-x { position: absolute; top: 12px; right: 12px; }
+  table.story td, table.story th { vertical-align: top; text-align: left; white-space: normal; }
+  .story-src { font-size: 12px; max-width: 260px; }
+  .story-edit { display: grid; gap: 8px; max-width: 420px; padding: 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; margin: 8px 0; }
+  .story-f { display: grid; gap: 2px; }
+  a { color: var(--accent); }
+  .back { font-size: 14px; cursor: pointer; color: var(--accent); }
+  .sub { display: none; }  /* simple as a search page: name, search box, + */
+  .qrow { display: flex; gap: 10px; justify-content: center; align-items: center; }
+  body.has-q .qrow, body.patient .qrow { justify-content: flex-start; }
+  .plus { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+          color: var(--accent); font-size: 26px; line-height: 1; cursor: pointer; flex: none; }
+  .plus:hover, .btn:hover { border-color: var(--accent); }
+  .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
+  body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
+  body.patient .tabs, body:not(.has-q) .tabs, html.remote .tabs { display: none !important; }  /* tabs only after typing, never on a phone */
+  .tab { color: var(--muted); cursor: pointer; padding: 2px 0; border-bottom: 2px solid transparent; user-select: none; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .btn { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 8px;
+         padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn.small { padding: 2px 8px; font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  label.f .ne { font-size: 12px; }
+  input.i, select.i, textarea.i { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+         border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  textarea.i { min-height: 54px; resize: vertical; }
+  .num { display: flex; gap: 6px; align-items: center; } .num input { width: 100%; }
+  .date { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .date input.i, .date select.i { width: auto; min-width: 0; } .date input[type=date] { width: 10.5em; }
+  table.rows td, table.rows th { text-align: left; } table.rows input, table.rows select { width: 100%; }
+  .errors { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+  .sugg { position: absolute; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+          max-height: 260px; overflow: auto; min-width: 320px; font-size: 13px; }
+  .sugg div { padding: 5px 8px; cursor: pointer; } .sugg { max-height: 60vh; overflow-y: auto; }
+  .sugg .sugg-head { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #888); cursor: default; padding-top: 8px; } .sugg div:hover, .sugg div.on { background: var(--bg); }
+  .bs { color: var(--muted); font-size: 12px; }
+  .doc-panel { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .doc-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .doc-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .doc-thumb img, .doc-thumb .pdf { width: 96px; height: 120px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; }
+  .doc-panel.drop { outline: 2px dashed var(--accent); }
+  .doc-thumb.busy { opacity: .6; } .pg-tools { display: flex; gap: 2px; } .pg-tools .btn { padding: 1px 7px; min-height: 0; }
+  .linkish { background: none; border: 0; color: var(--accent); text-decoration: underline; font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+  .snap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0; background: var(--card); }
+  .snap-qr { width: 200px; height: 200px; background: #fff; } .snap-qr svg { width: 100%; height: 100%; } .snap ol { margin: 4px 0; padding-left: 20px; }
+  .doc-thumb .pdf { display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--muted, #888); }
+  .choice { display: flex; flex-wrap: wrap; gap: 4px; }
+  .choice .opt { font: inherit; font-size: 13px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; }
+  .choice .opt.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .med-choices { display: grid; gap: 8px; margin: 6px 0; }
+  .latest { margin: 4px 0 8px; } .allergy { margin: 4px 0; }
+  .med-now { margin: 6px 0 10px; } .med-list { border-left: 2px solid var(--line, #ddd); padding-left: 12px; margin-top: 6px; }
+  .med-date { font-weight: 600; margin-top: 10px; } .med-ev { margin: 2px 0; } .med-src { font-size: 12px; }
+  .order-wrap { display: grid; grid-template-columns: minmax(280px, 390px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .order-wrap { grid-template-columns: 1fr; } }
+  .order { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--card); }
+  .order h3 { margin: 0 0 8px; font-size: 15px; }
+  .of { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; align-items: center; margin: 5px 0; font-size: 13px; }
+  .of > span { color: var(--muted); text-align: right; }
+  .of .i { width: 100%; box-sizing: border-box; }
+  .of.stack { grid-template-columns: 1fr; } .of.stack > span { text-align: left; }
+  .of .date { gap: 4px; } .of .date input[type=date] { width: 9.5em; flex: none; } .of .date .i { width: auto; flex: 1 1 3.5em; min-width: 3.5em; }
+  .order-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; margin: 6px 0; background: var(--card); }
+  .pill { background: var(--accent); color: var(--bg); border-radius: 999px; padding: 3px 12px; font-size: 13px; }
+  section > details > summary { cursor: pointer; list-style: none; } section > details > summary::-webkit-details-marker { display: none; }
+  section > details > summary::before { content: "▸ "; color: var(--accent); } section > details[open] > summary::before { content: "▾ "; }
+  section > details[open] > summary { margin-bottom: 8px; }
+  .favs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
+  .med-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .med-card.stopped { opacity: .7; border-style: dashed; } .med-info { font-size: 13px; margin-top: 3px; }
+  .enc { border-top: 1px solid var(--line); padding: 10px 0; } .enc:first-of-type { border-top: 0; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  body[data-lang="en"] .ne { display: none !important; } body[data-lang="ne"] .en { display: none !important; }
+  header { position: relative; } .langsw { display: flex; justify-content: flex-end; gap: 2px; margin: 6px 0 -4px; } .langsw button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 2px 10px; border-radius: 999px; cursor: pointer; }
+  .langsw button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .formslink { position: absolute; top: 13px; right: 162px; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .formslink:hover { color: var(--accent); }
+  .synclink { position: absolute; top: 13px; right: 215px; font-size: 13px; color: var(--muted); text-decoration: none; }
+  .synclink:hover { color: var(--accent); } .synclink.old { color: #a15c00; font-weight: 600; }
+  .bar-out { height: 10px; background: #e4e8ec; border-radius: 5px; overflow: hidden; margin: 8px 0; }
+  .bar-in { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .adm h2 { margin: 6px 0 10px; font-size: 18px; }
+  .adm .item { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .adm .item:last-child { border-bottom: 0; }
+  .adm .item .grow { flex: 1; min-width: 0; cursor: pointer; }
+  .adm .item .grow .t { font-weight: 500; overflow-wrap: anywhere; }
+  .adm .item .grow .s { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .adm .ic { font: inherit; font-size: 15px; min-width: 36px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px;
+             background: var(--bg); color: var(--fg); cursor: pointer; }
+  .adm .ic:disabled { opacity: .35; cursor: default; }
+  .adm .tag { font-size: 12px; color: var(--saffron); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+  .adm .changed { color: var(--saffron); font-size: 13px; }
+  .adm .pin { font-size: 22px; letter-spacing: 6px; text-align: center; max-width: 240px; }
+  .adm .stack { display: flex; flex-direction: column; gap: 10px; }
+  .adm .retired .t { text-decoration: line-through; color: var(--muted); }
+  .adm details summary { cursor: pointer; color: var(--accent); }
+  .vforms { display: flex; gap: 8px; flex-wrap: wrap; }
+  html.remote .pc-only { display: none !important; }
+  /* the phone's few extras, in one menu in the corner */
+  .rmenu { position: fixed; top: 10px; right: 10px; z-index: 20; text-align: right; }
+  .rmenu-btn { font: inherit; font-size: 22px; line-height: 1; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
+               background: var(--card); color: var(--accent); cursor: pointer; }
+  .rmenu-list { display: none; margin-top: 6px; min-width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+                box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 6px; text-align: left; }
+  .rmenu.open .rmenu-list { display: block; }
+  .rmenu-list button, .rmenu-list a { display: block; width: 100%; font: inherit; font-size: 15px; text-align: left; padding: 10px 12px; border: 0;
+                background: none; color: var(--fg); border-radius: 8px; cursor: pointer; text-decoration: none; }
+  .rmenu-list button:hover, .rmenu-list a:hover { background: var(--bg); }
+  .rmenu-list .rm-info { color: var(--muted); font-size: 13px; padding: 6px 12px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .rmenu-list a:empty { display: none; }
+  .rnote { font-size: 13px; color: var(--muted); margin-top: 8px; } .rnote > * { display: block; } .rnote > :empty { display: none; } .rnote a { color: var(--accent); }
+  .waiting { border: 1px dashed var(--accent); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+  .waiting li { margin: 3px 0; } .held { border: 1px solid #b4532a; border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+  html:not(.remote) .remote-only { display: none !important; }
+  /* ---------- the look: calm, warm, one accent ---------- */
+  body { -webkit-font-smoothing: antialiased; }
+  h1.brand { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 30px; font-weight: 600; letter-spacing: .3px; margin: 0 0 22px; }
+  h1.brand .logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 8px 24px rgba(11, 61, 16, .25); }
+  h1.brand .word .ne { color: var(--gold); font-weight: 500; }
+  body.has-q h1.brand, body.patient h1.brand { flex-direction: row; gap: 8px; font-size: 18px; margin: 0 0 10px; }
+  body.has-q h1.brand .logo, body.patient h1.brand .logo { width: 30px; height: 30px; border-radius: 8px; box-shadow: none; }
+  header { padding-top: 16vh; }
+  body.has-q header, body.patient header { padding: 14px 0 10px; }
+  #q { height: 52px; border-radius: 28px; box-shadow: var(--shadow); border-color: var(--line); padding: 12px 22px; }
+  #q:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--gold-soft), var(--shadow); }
+  .plus { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: var(--bg); border-color: var(--accent);
+          box-shadow: var(--shadow); font-size: 28px; transition: transform .12s; }
+  .plus:hover { transform: translateY(-1px); }
+  .result { border-radius: 12px; border-bottom: 1px solid var(--line); padding: 12px 10px; transition: background .12s; }
+  .result:hover { background: var(--tint); }
+  .thumb { width: 52px; height: 52px; border-radius: 12px; }
+  .r-name { font-size: 16px; }
+  section { border-radius: 16px; border-color: var(--line); box-shadow: var(--shadow); padding: 16px 18px; }
+  section h2 { color: var(--accent); font-size: 16px; letter-spacing: .2px; }
+  .p-photo { width: 132px; height: 132px; border-radius: 18px; box-shadow: var(--shadow); }
+  .p-name { font-size: 26px; letter-spacing: .2px; }
+  .btn { border-radius: 10px; padding: 7px 14px; transition: border-color .12s, background .12s; }
+  .btn:hover { background: var(--tint); }
+  .btn.primary { box-shadow: var(--shadow); } .btn.primary:hover { background: var(--accent); filter: brightness(1.08); }
+  .btn.small { border-radius: 8px; }
+  a.btn { text-decoration: none; display: inline-block; }
+  .p-photo, .thumb { background: var(--tint); }
+  .tab.on { color: var(--accent); border-bottom-color: var(--gold); font-weight: 600; }
+  thead th { background: var(--tint); } th:first-child, td:first-child { background: var(--card); }
+  thead th:first-child { background: var(--tint); }
+  input.i, select.i, textarea.i { border-radius: 10px; background: var(--card); padding: 8px 10px; }
+  input.i:focus, select.i:focus, textarea.i:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--gold-soft); }
+  .synclink, .formslink { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
+  .synclink:hover, .formslink:hover { border-color: var(--line); background: var(--card); }
+  .rmenu-btn { border-radius: 12px; box-shadow: var(--shadow); }
+  .rmenu-list { border-radius: 14px; }
+  .waiting { border-color: var(--gold); background: var(--gold-soft); }
+  .hint.notice { background: var(--gold-soft); color: var(--fg); border-radius: 12px; padding: 8px 12px; max-width: 680px; margin: 12px auto 0; }
+  @media (max-width: 600px) {
+    header { padding-top: 12vh; }
+    h1.brand .logo { width: 76px; height: 76px; border-radius: 19px; }
+    section { padding: 14px 14px; border-radius: 14px; }
+    .p-photo { width: 104px; height: 104px; }
+    .p-name { font-size: 22px; }
+  }
+  /* always visible: back, the logo (home) and, on a phone, the ⋯ menu */
+  .topline { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .hback { display: none; font: inherit; font-size: 20px; line-height: 1; width: 40px; height: 40px; border-radius: 12px; flex: none;
+           border: 1px solid var(--line); background: var(--card); color: var(--accent); cursor: pointer; }
+  body.has-q .topline, body.patient .topline { justify-content: flex-start; }
+  body.has-q .hback, body.patient .hback { display: block; }
+  body.has-q h1.brand, body.patient h1.brand { margin: 0; }
+  body.has-q header, body.patient header { position: sticky; top: 0; z-index: 15; background: var(--bg);
+           box-shadow: 0 6px 12px -10px rgba(27, 40, 20, .25); }
+  body.has-q .topline, body.patient .topline { margin-bottom: 8px; }
+  html.remote body.has-q .topline, html.remote body.patient .topline { padding-right: 52px; }
+  .viewer { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; }
+  .viewer-bar { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid var(--line);
+                background: var(--card); box-shadow: var(--shadow); }
+  .viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+  .viewer-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+  body.viewing .rmenu { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
+    <h1 class="brand" id="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></h1></div>
+    <div class="sub" id="clinicname"></div>
+    <a class="synclink pc-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
+    <a class="formslink pc-only" href="#admin" title="Change the forms (superadmin)">Forms</a>
+    <div class="qrow">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
+             placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
+      <button class="plus" id="plus" title="New patient (first visit)" aria-label="New patient">+</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="hint" id="hint"></div>
+  </header>
+  <main id="main"></main>
+</div>
+<script src="/clean.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+};
+const api = async (url, body) => {
+  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+};
+
+// ---------------- Bikram Sambat ----------------
+let BS = null;
+const bsReady = window.AANGAN_LEAVING ? new Promise(() => {}) : fetch("/api/bs-calendar").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { BS = d; })
+  .catch(() => {  // page is newer than the running program: keep search working, and say how to fix it
+    const n = document.getElementById("hint");
+    n.className = "hint notice";
+    n.textContent = window.REMOTE
+      ? "This phone's copy was made by an older Aangan on the clinic PC. On the clinic PC: restart Aangan, then press Sync. Then choose Get the latest sync in the ⋯ menu."
+      : "The Aangan program in the black window is older than this page. Close that window and start Aangan again.";
+  });
+const DAY = 86400000;
+function toBS(iso) {
+  if (!BS || !iso) return null;
+  const [y, m, d] = iso.split("-").map(Number), [ry, rm, rd] = BS.ref_ad.split("-").map(Number);
+  let days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ry, rm - 1, rd)) / DAY);
+  if (days < 0) return null;
+  for (let yi = 0; yi < BS.months.length; yi++) for (let mi = 0; mi < 12; mi++) {
+    const n = BS.months[yi][mi];
+    if (days < n) return [BS.first_year + yi, mi + 1, days + 1];
+    days -= n;
+  }
+  return null;
+}
+function toAD(by, bm, bd) {
+  if (!BS) return null;
+  const yi = by - BS.first_year;
+  if (!BS.months[yi] || bd < 1 || bd > BS.months[yi][bm - 1]) return null;
+  let days = 0;
+  for (let i = 0; i < yi; i++) days += BS.months[i].reduce((a, b) => a + b, 0);
+  for (let i = 0; i < bm - 1; i++) days += BS.months[yi][i];
+  days += bd - 1;
+  const [ry, rm, rd] = BS.ref_ad.split("-").map(Number);
+  return new Date(Date.UTC(ry, rm - 1, rd) + days * DAY).toISOString().slice(0, 10);
+}
+const fmtBS = (iso) => { const b = BS && toBS(iso); return b ? `${b[0]} ${BS.names[b[1] - 1]} ${b[2]}` : ""; };
+const fmtDate = (d) => {
+  if (!d) return "";
+  const [y, m, day] = d.split("-").map(Number);
+  if (!m) return String(y);  // only the year is known (old medicine history)
+  if (!day) return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return new Date(y, m - 1, day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+const both = (d) => d ? [fmtDate(d), " ", el("span", { class: "bs" }, fmtBS(d))] : "";
+const fmtNum = (v) => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(2)) : (v ?? "");
+const today = () => { const t = new Date(); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+// ---------------- search ----------------
+const TABS = [["all", "All"], ["patient", "Patient"], ["diagnosis", "Diagnosis"], ["medication", "Medication"],
+              ["symptoms", "Symptoms"], ["lab", "Lab test"], ["notes", "Notes"]];
+let cat = "all", timer = null, lastQ = "";
+function drawTabs() {
+  $("#tabs").replaceChildren(...TABS.map(([k, label]) => el("span", { class: "tab" + (k === cat ? " on" : ""),
+    onclick: () => { cat = k; drawTabs(); go(); } }, label)));
+}
+function go() {
+  const q = $("#q").value.trim();
+  location.hash = q ? `s/${cat}/${encodeURIComponent(q)}` : "";
+}
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(go, 150); });
+$("#brand").addEventListener("click", () => { $("#q").value = ""; location.hash = ""; $("#q").focus(); });
+// back is always at the top (and the logo always goes home), on the PC and the phone alike
+$("#hback").addEventListener("click", () => {
+  if (document.querySelector(".viewer")) return closeViewer();
+  if (history.length > 1 && location.hash) history.back(); else { $("#q").value = ""; location.hash = ""; }
+});
+
+// papers open inside Aangan, under a bar with Back (and Share), so nothing ever leaves the app's own window with no
+// way back (an installed app has no browser buttons)
+const IN_VIEWER = /^(\/page\/|blob:)/;
+function closeViewer(fromHistory) {
+  const v = document.querySelector(".viewer");
+  if (!v) return;
+  v.remove(); document.body.classList.remove("viewing");
+  if (!fromHistory && history.state && history.state.viewer) history.back();
+}
+function openViewer(url, title) {
+  closeViewer(true);
+  const frame = el("iframe", { class: "viewer-frame", src: url, title: title || "Paper" });
+  const share = async () => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const name = (title || "Aangan paper").replace(/[^\w .-]+/g, "") + (blob.type === "application/pdf" ? ".pdf" : blob.type.startsWith("image/") ? ".jpg" : ".html");
+      const file = new File([blob], name, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] });
+      const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+    } catch (e) { /* closed by the person */ }
+  };
+  const bar = el("div", { class: "viewer-bar" },
+    el("button", { class: "btn", type: "button", onclick: () => closeViewer() }, "← Back"),
+    el("span", { class: "viewer-title" }, title || ""),
+    el("button", { class: "btn", type: "button", onclick: share }, window.REMOTE ? "Share" : "Save"));
+  document.body.append(el("div", { class: "viewer" }, bar, frame));
+  document.body.classList.add("viewing");
+  history.pushState({ viewer: true }, "");
+}
+window.addEventListener("popstate", () => { if (document.querySelector(".viewer")) closeViewer(true); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".viewer")) closeViewer(); });
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const href = a.getAttribute("href");
+  if (!IN_VIEWER.test(href)) return;
+  e.preventDefault();
+  openViewer(href, a.getAttribute("title") || a.textContent.trim().slice(0, 60));
+}, true);
+$("#plus").addEventListener("click", () => { location.hash = "new"; });
+window.addEventListener("hashchange", route);
+
+async function route() {
+  await bsReady;
+  const h = location.hash.slice(1);
+  if (document.body.dataset.lang !== "both") setLang("both");
+  document.body.classList.remove("has-q", "patient");
+  refreshSyncLink();
+  if (h.startsWith("p/")) return showPatient(h.slice(2));
+  if (h === "admin" || h.startsWith("admin/")) return showAdmin(h.split("/").slice(1));
+  if (h === "sync") return showSync();
+  if (h === "pending") return showPending();
+  if (h === "new") return pickNewForm();
+  if (h.startsWith("new/")) return showForm(h.slice(4), {});
+  if (h.startsWith("visit/")) { const [, pid, f] = h.split("/"); return showForm(f || "follow_up", { pid }); }
+  if (h.startsWith("edit/")) { const [, pid, eid] = h.split("/"); return showForm(null, { pid, eid }); }
+  if (h.startsWith("s/")) {
+    const [, c, ...rest] = h.split("/");
+    cat = TABS.some(([k]) => k === c) ? c : "all"; drawTabs();
+    const q = decodeURIComponent(rest.join("/"));
+    if ($("#q").value.trim() !== q) $("#q").value = q;
+    return runSearch(q);
+  }
+  drawTabs();
+  $("#main").replaceChildren();
+}
+
+async function runSearch(q) {
+  document.body.classList.add("has-q");
+  lastQ = q + "|" + cat;
+  const key = lastQ;
+  const res = (await api("/api/search?q=" + encodeURIComponent(q) + (cat !== "all" ? "&cat=" + cat : ""))).data;
+  if (key !== lastQ) return;
+  const main = $("#main");
+  if (!res.length) return main.replaceChildren(el("div", { class: "empty" },
+    cat === "all" ? "No patient matches every word." : "No patient matches every word with a match under this tab."));
+  main.replaceChildren(...res.map((r) => {
+    const img = el("div", { class: "thumb" });
+    const meta = [r.phones, r.address, r.last_visit ? "last visit " + fmtDate(r.last_visit) : "",
+      r.n_visits ? r.n_visits + " visit" + (r.n_visits > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+    const match = el("div", { class: "r-match" }, el("b", {}, r.match_field + ": "), el("span", { html: r.match_html }));
+    return el("a", { class: "result", href: "#p/" + r.id }, img,
+      el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "r-meta" }, meta), match));
+  }));
+}
+
+function sparkline(values) {
+  const nums = values.filter((v) => typeof v === "number");
+  if (nums.length < 2) return el("span");
+  const w = 90, hgt = 22, min = Math.min(...nums), max = Math.max(...nums), span = max - min || 1;
+  const pts = values.map((v, i) => typeof v === "number"
+    ? [(i / (values.length - 1)) * (w - 4) + 2, hgt - 2 - ((v - min) / span) * (hgt - 4)] : null).filter(Boolean);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", w); svg.setAttribute("height", hgt); svg.setAttribute("aria-hidden", "true");
+  const pl = document.createElementNS(ns, "polyline");
+  pl.setAttribute("points", pts.map((p) => p.join(",")).join(" "));
+  pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "var(--spark)"); pl.setAttribute("stroke-width", "1.5");
+  svg.append(pl);
+  return svg;
+}
+
+// ---------------- dictionary (names for showing entered visits) ----------------
+let FORMS = {};
+async function getForm(name) {
+  if (!FORMS[name]) FORMS[name] = (await api("/api/form/" + name)).data;
+  return FORMS[name];
+}
+const CONCEPTS = {};
+async function loadConcepts() {
+  Object.assign(CONCEPTS, (await api("/api/concepts")).data);  // every question ever asked, also ones taken off a form
+}
+let STATUS_P = null;  // this clinic's settings (name, number prefix, Google account) and register counts
+const getStatus = () => (STATUS_P ||= api("/api/status").then((r) => r.data || {}));
+getStatus().then((st) => { if (st.clinic_name) { $("#clinicname").textContent = st.clinic_name; document.title = `${st.clinic_name} · Aangan`; } });
+let FORMLIST = null;  // the forms in use: [{name, label_en, label_ne, kind}]
+async function getFormList() { if (!FORMLIST) FORMLIST = (await api("/api/forms")).data || []; return FORMLIST; }
+const formLabel = (name) => ((FORMLIST || []).find((f) => f.name === name) || {}).label_en || (name === "first_visit" ? "first visit" : name === "follow_up" ? "follow-up" : name.replace(/_/g, " "));
+const SECTION = {
+  identity: ["Who", "बिरामी"], address: ["Address", "ठेगाना"], vitals: ["Vitals", "उचाई, तौल, रक्तचाप"],
+  complaint: ["Main complaint", "मुख्य समस्या"], history: ["History", "इतिहास"], examination: ["Examination", "शारीरिक जाँच"],
+  assessment_plan: ["Assessment and plan", "मूल्याङ्कन र योजना"],
+  conditions: ["Other health problems", "अन्य स्वास्थ्य समस्याहरू"],
+  medicines: ["Medication history", "औषधीको इतिहास"], allergies: ["Allergies (as the patient tells)", "एलर्जी"],
+  doctor_note: ["Doctor's note", "डाक्टरको टिप्पणी"],
+};
+// the eight dimensions, in the order the clinic names them
+
+// ---------------- patient page ----------------
+let DOC_TYPES = null;
+function fileToB64(f) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(f); });
+}
+function b64ToBlob(b64, type) { return new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type }); }
+function addDocumentPanel(d, id, replaces, onDone) {
+  const panel = el("div", { class: "doc-panel" });
+  (async () => {
+    if (!DOC_TYPES) DOC_TYPES = (await api("/api/document-types")).data || [];
+    const old = replaces ? d.documents.find((x) => x.id === replaces) : null;
+    const type = el("select", { class: "i" }, el("option", { value: "" }, ""), ...DOC_TYPES.map((t) => el("option", { value: t, selected: old && old.type === t }, t)));
+    const date = dateInput(old ? old.date : "");
+    const note = el("input", { class: "i", value: old ? old.note || "" : "", placeholder: "e.g. Bir Hospital, HbA1c and lipid profile" });
+    const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", placeholder: "your name" });
+    const err = el("div");
+    // each page: the original as it came, and what is saved (cleaned up, turned)
+    const pages = [];
+    const list = el("div", { class: "doc-pages" });
+    const tool = (label, title, fn) => el("button", { class: "btn small", type: "button", title, onclick: fn }, label);
+    const draw = () => {
+      list.replaceChildren(...pages.map((pg, i) => el("div", { class: "doc-thumb" + (pg.busy ? " busy" : "") },
+        pg.pdf ? el("div", { class: "pdf" }, "PDF") : pg.busy ? el("div", { class: "pdf" }, "…")
+          : el("img", { src: pg.url, alt: "", title: "See it large", style: "cursor:zoom-in", onclick: () => openViewer(pg.url, `page ${i + 1}`) }),
+        el("div", { class: "muted" }, `page ${i + 1}`),
+        el("div", { class: "pg-tools" },
+          i > 0 ? tool("◀", "Move earlier", () => { pages.splice(i - 1, 0, pages.splice(i, 1)[0]); draw(); }) : null,
+          i < pages.length - 1 ? tool("▶", "Move later", () => { pages.splice(i + 1, 0, pages.splice(i, 1)[0]); draw(); }) : null,
+          pg.pdf || pg.busy ? null : tool("↻", "Turn a quarter", () => redo(pg, pg.cleaned, pg.turns + 1)),
+          tool("×", "Remove this page", () => { pages.splice(i, 1); draw(); })),
+        pg.pdf || pg.busy ? null : el("button", { class: "linkish", type: "button", onclick: () => redo(pg, !pg.cleaned, pg.turns) },
+          pg.cleaned ? "Undo clean-up" : "Clean up"))));
+      save.disabled = pages.some((pg) => pg.busy);
+    };
+    async function redo(pg, cleaned, turns) {
+      pg.busy = true; draw();
+      try {
+        let b = cleaned ? (await AC.clean(pg.orig)).blob : await AC.shrink(pg.orig);
+        if (turns % 4) b = await AC.rotate(b, turns);
+        pg.blob = b; pg.cleaned = cleaned; pg.turns = turns % 4;
+      } catch (e) { pg.blob = pg.orig; pg.cleaned = false; }
+      if (pg.url) URL.revokeObjectURL(pg.url);
+      pg.url = URL.createObjectURL(pg.blob); pg.busy = false; draw();
+    }
+    async function addFiles(files) {
+      for (const f of files) {
+        if (f.type === "application/pdf") { pages.push({ pdf: true, blob: f, name: f.name }); draw(); continue; }
+        if (!/^image\//.test(f.type)) { err.replaceChildren(el("div", { class: "errors" }, `${f.name || "This file"}: only photos and PDF files can be added.`)); continue; }
+        const pg = { orig: f, turns: 0, name: f.name || "photo.jpg" };
+        pages.push(pg);
+        await redo(pg, true, 0);
+      }
+    }
+    const pick = el("input", { type: "file", accept: "image/*,application/pdf", multiple: true, style: "display:none",
+      onchange: () => { const f = [...pick.files]; pick.value = ""; addFiles(f); } });
+    const cam = el("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none",
+      onchange: () => { const f = [...cam.files]; cam.value = ""; addFiles(f); } });
+    // Photo from phone (clinic PC): any phone on the clinic Wi-Fi scans the code and sends photos here
+    const snapBox = el("div");
+    let snapCode = null;
+    const stopSnap = () => { if (snapCode) api(`/api/snap/${snapCode}/close`, {}); snapCode = null; snapBox.replaceChildren(); };
+    async function startSnap() {
+      stopSnap();
+      const r = await api("/api/snap", { patient_key: d.patient.key });
+      if (!r.ok) return snapBox.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not start"]).map((x) => el("div", {}, x))));
+      const code = snapCode = r.data.code;
+      const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
+      const got = el("div", { class: "muted" }, "Waiting for photos…");
+      snapBox.replaceChildren(el("div", { class: "snap" }, qr, el("div", {},
+        el("b", {}, "Scan this with the phone's camera"),
+        el("ol", { class: "muted" }, el("li", {}, "The phone must be on the clinic Wi-Fi."), el("li", {}, "Take a photo of each page, then go to the next."),
+          el("li", {}, `The photos appear below by themselves. The code closes after ${r.data.minutes} minutes.`)),
+        got, tool("Stop", "Close the code", stopSnap))));
+      let n = 0;
+      const poll = async () => {
+        if (code !== snapCode) return;
+        if (!panel.isConnected) return stopSnap();
+        const s = await api(`/api/snap/${code}?from=${n}`);
+        if (code !== snapCode) return;
+        if (s.ok) {
+          for (const b64 of s.data.pages) { n++; addFiles([new File([b64ToBlob(b64, "image/jpeg")], `phone-${n}.jpg`, { type: "image/jpeg" })]); }
+          if (n) got.textContent = `${n} photo${n > 1 ? "s" : ""} received from the phone.`;
+          if (!s.data.open) { got.textContent += " The code has closed: press Photo from phone again for more."; snapCode = null; return; }
+        }
+        setTimeout(poll, 1500);
+      };
+      poll();
+    }
+    const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
+      if (pages.some((pg) => pg.busy)) return;
+      save.disabled = true; save.textContent = "Saving…";
+      const out = [];
+      for (const [i, pg] of pages.entries()) out.push({ name: pg.pdf ? pg.name : `page-${i + 1}.jpg`, data: await fileToB64(pg.blob) });
+      const r = await api("/api/document", { patient_key: d.patient.key, doc_type: type.value, date_written: date.get(), note: note.value,
+        entered_by: who.value.trim(), replaces: replaces || null, pages: out });
+      save.disabled = false; save.textContent = "Save paper";
+      if (!r.ok) return err.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+      localStorage.setItem("enteredBy", who.value.trim());
+      stopSnap(); document.removeEventListener("paste", onPaste);
+      onDone();
+    } }, "Save paper");
+    // drop files on the panel, or paste a picture (Snipping Tool, Ctrl+V)
+    panel.addEventListener("dragover", (e) => { e.preventDefault(); panel.classList.add("drop"); });
+    panel.addEventListener("dragleave", () => panel.classList.remove("drop"));
+    panel.addEventListener("drop", (e) => { e.preventDefault(); panel.classList.remove("drop"); addFiles([...e.dataTransfer.files]); });
+    function onPaste(e) {
+      if (!panel.isConnected) return document.removeEventListener("paste", onPaste);
+      const f = [...(e.clipboardData || {}).files || []].filter((x) => /^image\/|pdf$/.test(x.type));
+      if (f.length) { e.preventDefault(); addFiles(f); }
+    }
+    document.addEventListener("paste", onPaste);
+    panel.replaceChildren(
+      el("h3", {}, replaces ? "Replace with a new copy" : "Add a paper", " ", el("span", { class: "muted" }, "कागजात थप्नुहोस्")),
+      el("div", { class: "muted", style: "margin-bottom:6px" }, "Several pages of one paper go together. Photos are cut out, straightened and whitened; check each page. Nothing is ever deleted."),
+      err,
+      el("div", { class: "grid" },
+        el("label", { class: "f" }, el("span", {}, "What kind of paper"), el("span", { class: "ne" }, "कागजको किसिम"), type),
+        el("label", { class: "f" }, el("span", {}, "Date written on it"), el("span", { class: "ne" }, "कागजमा लेखिएको मिति"), date),
+        el("label", { class: "f" }, el("span", {}, "Note"), el("span", { class: "ne" }, "टिप्पणी"), note),
+        el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who)),
+      el("div", { class: "row", style: "margin:8px 0" },
+        el("button", { class: "btn pc-only", type: "button", onclick: startSnap }, "Photo from phone"),
+        el("button", { class: "btn remote-only", type: "button", onclick: () => cam.click() }, "Camera"),
+        el("button", { class: "btn", type: "button", onclick: () => pick.click() }, "Choose files"),
+        el("span", { class: "muted pc-only" }, "or drop files here, or paste (Ctrl+V)"), pick, cam),
+      snapBox, list,
+      el("div", { class: "row", style: "margin-top:8px" }, save, el("button", { class: "btn", type: "button", onclick: () => {
+        stopSnap(); document.removeEventListener("paste", onPaste); panel.remove(); } }, "Cancel")));
+    draw();
+  })();
+  return panel;
+}
+
+function documentsView(d, id) {
+  const reload = () => showPatient(id);
+  const current = d.documents.filter((x) => !x.replaced_by), replaced = d.documents.filter((x) => x.replaced_by);
+  const holder = el("div");
+  const addBtn = el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, null, reload)) }, "+ Add document");
+  const page = (pg) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb" },
+    pg.mime.startsWith("image/") ? el("img", { src: "/page/" + pg.id, alt: "", loading: "lazy" }) : el("div", { class: "pdf" }, "PDF"));
+  const docRow = (x, isOld) => el("div", { class: "enc" + (isOld ? " muted" : "") },
+    el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
+      el("span", { class: "muted" }, `${x.pages.length} page${x.pages.length > 1 ? "s" : ""} · added by ${x.entered_by}`),
+      isOld ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
+      isOld ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
+        const reason = prompt("Why remove this paper? (it is kept, only hidden)"); if (!reason) return;
+        const who = localStorage.getItem("enteredBy") || prompt("Your name");
+        const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
+        if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
+      } }, "Remove")),
+    x.note ? el("div", {}, x.note) : null,
+    el("div", { class: "doc-pages" }, ...x.pages.map(page)));
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), addBtn),
+    holder, ...current.map((x) => docRow(x, false)),
+    replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
+    !current.length ? el("div", { class: "muted" }, "No papers yet.") : null);
+}
+
+async function showPatient(id) {
+  document.body.classList.add("patient");
+  const r = await api("/api/patient/" + id);
+  if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
+  await loadConcepts(); await getFormList();
+  const d = r.data, p = d.patient;
+  const back = el("div", { class: "back", onclick: () => history.back() }, "← back");
+  const fields = [
+    ["Clinic number", d.clinic_id], ["Phone", p.phones], ["Date of birth", p.dob], ["Sex", p.sex], ["Address", p.address],
+    ["Profession", p.profession], ["Family history", p.family_history], ["Accompanied by", p.accompanied_by],
+    ["Referred by", p.referred_by], ["E-mail", p.email],
+    ["Visits", p.n_visits ? el("span", {}, `${p.n_visits} (`, ...both(p.first_visit), " – ", ...both(p.last_visit), ")") : ""],
+  ].filter(([, v]) => v);
+  const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const actions = el("div", { class: "row", style: "margin-top:10px" },
+    ...visitButtons(id), el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)"));
+  const head = el("div", { class: "p-head" }, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
+
+  const secs = [];
+  const sv = storyView(d.story, d, id, () => showPatient(id));
+  if (sv) secs.push(sv);
+  const mv = medicinesView(d.medicines, d);
+  if (mv) secs.push(mv);
+  if (d.encounters.length) secs.push(el("section", {}, el("h2", {}, "Visits"),
+    ...d.encounters.map((e) => encounterView(e, id))));
+  if (d.labs.length) {
+    const thead = el("tr", {}, el("th", {}, "Test"), ...d.dates.map((x) => el("th", {}, fmtDate(x), el("br"), el("span", { class: "bs" }, fmtBS(x)))), el("th", {}, ""));
+    const rows = d.labs.map((row) => {
+      const vals = d.dates.map((x) => row.values[x]);
+      return el("tr", {}, el("td", {}, row.name, " ", el("span", { class: "unit" }, row.unit)),
+        ...d.dates.map((x, i) => el("td", {}, fmtNum(vals[i]))),
+        el("td", {}, sparkline(vals)));
+    });
+    secs.push(el("section", {}, el("h2", {}, "Values by visit"),
+      el("div", { class: "scroll" }, el("table", {}, el("thead", {}, thead), el("tbody", {}, ...rows)))));
+  }
+  secs.push(documentsView(d, id));
+  if (d.changes.length) secs.push(el("section", {}, el("details", {}, el("summary", {}, `Corrections (${d.changes.length})`),
+    el("ul", {}, ...d.changes.map((c) => el("li", { class: "muted" },
+      `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));
+  if (d.review.length) secs.push(el("section", {}, el("h2", {}, "Review"),
+    el("ul", {}, ...d.review.map((x) => el("li", { class: "muted" }, x.kind + " — " + x.detail)))));
+  $("#main").replaceChildren(back, head, ...waitingViews(d, id), ...secs);
+  window.scrollTo(0, 0);
+}
+
+// ---------------- changes from a phone ----------------
+function pendingWords(x) {
+  const date = x.date ? ` · ${fmtDate(x.date)}` : "";
+  if (x.path === "/api/document") return `Paper: ${x.doc_type}, ${x.pages} page${x.pages === 1 ? "" : "s"}${date}`;
+  if (/\/document\/\d+\/void$/.test(x.path)) return "Removal of a paper" + (x.reason ? ` (${x.reason})` : "");
+  if (/\/encounter\/\d+\/void$/.test(x.path)) return "Removal of a visit" + (x.reason ? ` (${x.reason})` : "");
+  if (/\/encounter\/\d+$/.test(x.path)) return "Correction of the visit" + (x.visit_date ? ` of ${fmtDate(x.visit_date)}` : "");
+  if (x.form === "story") return "Story: a condition" + date;
+  if (x.new_patient) return "New patient (first visit)" + date;
+  return `New ${formLabel(x.form || "visit")}${date}`;
+}
+function waitingViews(d, id) {
+  const out = [];
+  if (d.pending && d.pending.length) out.push(el("div", { class: "waiting" },
+    el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this phone; goes into the register at the next Sync"),
+    el("ul", {}, ...d.pending.map((x) => el("li", {}, pendingWords(x), el("span", { class: "muted" },
+      ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · not sent yet: sign in to Google"}`))))));
+  if (d.phone_held && d.phone_held.length) out.push(el("div", { class: "held" },
+    el("b", {}, "Changes from the phone not applied"), el("span", { class: "muted" }, " · the clinic PC's record was kept"),
+    ...d.phone_held.map((x) => el("div", { style: "margin-top:6px" },
+      el("div", {}, pendingWords({ ...x, path: x.path }), el("span", { class: "muted" }, ` · ${x.entered_by || ""} on ${x.device || "a phone"}, ${(x.made_at || "").replace("T", " ").slice(0, 16)}`)),
+      el("div", { class: "muted" }, "Why: " + x.reason),
+      el("div", { class: "row pc-only", style: "margin-top:4px" },
+        el("button", { class: "btn small", type: "button", onclick: async () => {
+          const r = await api(`/api/outbox/${x.id}/apply`, {}); if (r.ok) showPatient(id); else alert((r.data.errors || ["Could not apply"]).join("\n")); } }, "Apply the phone's change"),
+        el("button", { class: "btn small", type: "button", onclick: async () => {
+          await api(`/api/outbox/${x.id}/dismiss`, {}); showPatient(id); } }, "Set it aside"))))));
+  return out;
+}
+async function showPending() {
+  document.body.classList.add("patient");
+  const r = await api("/api/pending");
+  const list = r.ok ? r.data : [];
+  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Waiting for the clinic PC"),
+    el("div", { class: "muted", style: "margin-bottom:8px" }, "Saved on this phone. They go into the register when Sync is pressed on the clinic PC, or when Aangan starts there."),
+    list.length ? el("ul", {}, ...list.map((x) => el("li", { style: "margin:6px 0" },
+      x.patient_id ? el("a", { href: "#p/" + x.patient_id }, el("b", {}, x.name || "patient")) : el("b", {}, x.name || ""), " · ", pendingWords(x),
+      el("span", { class: "muted" }, ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · not sent yet"}`))))
+      : el("div", { class: "empty" }, "Nothing waiting."));
+}
+
+function encounterView(e, pid) {
+  const name = (k) => (CONCEPTS[k] || {}).name_en || k;
+  const vals = [], nums = [];
+  for (const [k, v] of Object.entries(e.values)) {
+    const c = CONCEPTS[k] || {};
+    if (["Vital", "Lab"].includes(c.class)) nums.push(`${name(k)} ${String(v).replace(/\.0+$/, "")}${c.units ? " " + c.units : ""}`);
+    else vals.push([name(k), v]);
+  }
+  const meds = (e.rows.medicines || []).map((m) => {
+    const old = ["dose_morning", "dose_noon", "dose_evening", "dose_night", "dose_bedtime"].map((k) => m[k] ? `${name(k).split(" ")[0].toLowerCase()} ${m[k]}` : "").filter(Boolean).join(" · ");
+    const dose = [m.dose_pattern ? `${m.dose_pattern} ${m.dose_unit || ""}`.trim() : old, m.frequency && m.frequency !== "Every day" ? m.frequency : "",
+      m.food_timing, m.dose_note, m.medicine_for ? "for " + m.medicine_for : "",
+      m.medicine_stop ? `stopped ${fmtDate(m.medicine_stop)}${m.medicine_stop_reason ? " (" + m.medicine_stop_reason + ")" : ""}` : ""].filter(Boolean).join(" · ");
+    return el("li", { class: m.medicine_stop ? "muted" : "" }, el("b", {}, m.medicine), " ",
+      el("span", { class: "muted" }, [m.medicine_generic, m.medicine_strength].filter(Boolean).join(" ")), dose ? el("div", {}, dose) : null);
+  });
+  const conds = (e.rows.conditions || []).map((c) => el("li", {}, c.condition, c.condition_since ? ` · since ${c.condition_since}` : "",
+    c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
+  const voidBtn = el("button", { class: "btn small", onclick: async () => {
+    const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
+    if (!reason) return;
+    const who = localStorage.getItem("enteredBy") || prompt("Your name");
+    const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
+    if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
+  } }, "Remove");
+  return el("div", { class: "enc" },
+    el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
+      `${formLabel(e.form)} · entered by ${e.entered_by}`),
+      el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
+    nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
+    meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
+    conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
+    vals.length ? el("dl", {}, ...vals.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null);
+}
+
+// ---------------- forms ----------------
+const LONG_TEXT = new Set(["household", "children", "other_info", "doctor_note", "address_text", "hpi", "family_history", "exam_general", "exam_systemic", "assessment", "plan"]);
+const OPEN_ON_FOLLOW_UP = new Set(["doctor_note", "vitals", "complaint", "medicines", "allergies", "assessment_plan"]);
+const HIDDEN = new Set(["clinic_id", "first_name", "middle_name", "last_name", "prefix"]);
+const SI = { glucose: "mmol/L", glucose_pp: "mmol/L", tg: "mmol/L", hdl: "mmol/L", ldl: "mmol/L", total_cholesterol: "mmol/L",
+             creatinine: "µmol/L", uric_acid: "µmol/L", hba1c: "mmol/mol" };
+
+function dateInput(value, onchange) {
+  const ad = el("input", { class: "i", type: "date", value: value || "" });
+  const bsY = el("input", { class: "i", inputmode: "numeric", placeholder: "BS year", style: "width:6.5em" });
+  const bsM = el("select", { class: "i" }, el("option", { value: "" }, "month"), ...(BS ? BS.names : []).map((n, i) => el("option", { value: i + 1 }, n)));
+  const bsD = el("input", { class: "i", inputmode: "numeric", placeholder: "day", style: "width:4em" });
+  const fromAD = () => { const b = toBS(ad.value); if (b) { bsY.value = b[0]; bsM.value = b[1]; bsD.value = b[2]; } onchange && onchange(ad.value); };
+  const fromBS = () => { const a = bsY.value && bsM.value && bsD.value ? toAD(+bsY.value, +bsM.value, +bsD.value) : null;
+    if (a) { ad.value = a; onchange && onchange(a); } };
+  ad.addEventListener("change", fromAD); [bsY, bsM, bsD].forEach((x) => x.addEventListener("change", fromBS));
+  if (value) fromAD();
+  const wrap = el("div", { class: "date" }, ad, el("span", { class: "muted" }, "BS"), bsY, bsM, bsD);
+  wrap.get = () => ad.value;
+  return wrap;
+}
+
+// a full date, or only the year when that is all the patient remembers
+function whenInput(value) {
+  const full = /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+  const d = dateInput(full ? value : "");
+  const y = el("input", { class: "i", inputmode: "numeric", placeholder: "or year only (AD or BS)", style: "width:12em", value: full ? "" : (value || "") });
+  const wrap = el("div", { class: "date" }, d, y);
+  // a year later than this year can only be BS: stored as the AD year it mostly falls in (BS - 57)
+  wrap.get = () => d.get() || (/^\d{4}$/.test(y.value.trim()) ? String(+y.value.trim() > new Date().getFullYear() ? +y.value.trim() - 57 : +y.value.trim()) : "");
+  return wrap;
+}
+
+function medicineBox(input, onPick) {
+  let box = null, items = [], sel = -1, t = null;
+  const close = () => { box && box.remove(); box = null; };
+  input.addEventListener("input", () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      items = (await api("/api/drugs?q=" + encodeURIComponent(input.value))).data || [];
+      close(); sel = -1;
+      if (!items.length) return;
+      const HEAD = { "common list": "Common", generic: "Generic", allopathic: "Brands", ayurvedic: "Brands" };
+      const cap = (x) => x ? x.charAt(0).toUpperCase() + x.slice(1) : "";
+      const rows = [];
+      let last = null;
+      items.forEach((d, i) => {
+        if (HEAD[d.system] !== last) { last = HEAD[d.system]; rows.push(el("div", { class: "sugg-head" }, last)); }
+        const what = `${d.strength ? " " + d.strength : ""}${d.form ? " (" + cap(d.form) + ")" : ""}`;
+        const line = d.system === "generic" ? [el("b", {}, d.brand), what]
+          : d.system === "common list" ? [el("b", {}, d.brand), d.generic && d.generic.toLowerCase() !== d.brand.toLowerCase() ? ` => ${d.generic}` : ""]
+          : [el("b", {}, d.brand), ` => ${d.generic.replace(/\b\w/g, (c) => c.toUpperCase())}${what}`];
+        rows.push(el("div", { "data-i": i, onmousedown: (ev) => { ev.preventDefault(); pick(i); } }, ...line, " ",
+          el("span", { class: "muted" }, [d.intent, d.system === "ayurvedic" ? "Ayurvedic" : "", d.maker, d.strength_note ? "corrected: " + d.strength_note : ""].filter(Boolean).join(" · "))));
+      });
+      box = el("div", { class: "sugg" }, ...rows);
+      const r = input.getBoundingClientRect();
+      box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
+      document.body.append(box);
+    }, 120);
+  });
+  const pick = (i) => { const d = items[i]; input.value = d.brand + (d.strength ? " " + d.strength : ""); close(); onPick && onPick(d); };
+  input.addEventListener("keydown", (ev) => {
+    if (!box) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); sel = (sel + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      [...box.children].forEach((c) => c.classList.toggle("on", c.dataset.i === String(sel))); }
+    if (ev.key === "Enter" && sel >= 0) { ev.preventDefault(); pick(sel); }
+    if (ev.key === "Escape") close();
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  return input;
+}
+
+// tap buttons for a short list (Bahmni style): one tap picks, tapping the picked one clears it. Acts like a <select>.
+function choice(answers, value) {
+  const box = el("div", { class: "choice" });
+  let cur = value || "";
+  const btns = answers.map((a) => el("button", { type: "button", class: "opt", onclick: () => { box.value = cur === a ? "" : a; box.dispatchEvent(new Event("change")); } }, a));
+  const draw = () => btns.forEach((b, i) => b.classList.toggle("on", answers[i] === cur));
+  Object.defineProperty(box, "value", { get: () => cur, set: (v) => { cur = v || ""; draw(); } });
+  box.append(...btns); draw();
+  return box;
+}
+// "3 months" / "ongoing" as a number plus unit buttons
+function durationInput(value) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(day|week|month|year)s?\s*$/i.exec(value || "");
+  const n = el("input", { class: "i", inputmode: "numeric", style: "width:5em", value: m ? m[1] : "" });
+  const u = choice(["days", "weeks", "months", "years", "ongoing"], m ? m[2].toLowerCase() + "s" : (/ongoing/i.test(value || "") ? "ongoing" : ""));
+  const other = m || /^\s*ongoing\s*$/i.test(value || "") || !value ? "" : value;  // keep anything typed before
+  const wrap = el("div", { class: "date" }, n, u);
+  wrap.get = () => u.value === "ongoing" ? "ongoing" : n.value.trim() && u.value ? `${n.value.trim()} ${n.value.trim() === "1" ? u.value.slice(0, -1) : u.value}` : (n.value.trim() || other);
+  return wrap;
+}
+
+function field(c, value) {
+  // returns [element, getter]
+  const label = (inner) => el("label", { class: "f" }, el("span", { class: c.name_ne ? "en" : "" }, c.name_en, c.units ? ` (${c.units})` : ""),
+    c.name_ne ? el("span", { class: "ne" }, c.name_ne) : null,
+    inner);
+  if (c.datatype === "Numeric") {
+    const inp = el("input", { class: "i", inputmode: "decimal", value: value == null ? "" : String(value).replace(/\.0+$/, "") });
+    let unit = null;
+    const parts = [inp];
+    if (SI[c.id]) { unit = el("select", { class: "i" }, el("option", { value: "" }, c.units), el("option", { value: SI[c.id] }, SI[c.id])); parts.push(unit); }
+    return [label(el("div", { class: "num" }, ...parts)), () => inp.value.trim() ? (unit && unit.value ? { value: inp.value, unit: unit.value } : inp.value) : null];
+  }
+  if (c.datatype === "Date") { const d = dateInput(value); return [label(d), () => d.get() || null]; }
+  if (c.datatype === "Coded" && c.answers.length && c.id !== "condition") {
+    const s = c.answers.length <= 8 ? choice(c.answers, value)
+      : el("select", { class: "i" }, el("option", { value: "" }, ""), ...c.answers.map((a) => el("option", { value: a, selected: a === value }, a)));
+    return [label(s), () => s.value || null];
+  }
+  const inp = LONG_TEXT.has(c.id) || c.long ? el("textarea", { class: "i" }, value || "") : el("input", { class: "i", value: value || "" });
+  return [label(inp), () => inp.value.trim() || null];
+}
+
+function rowsTable(section, existing, blankRows = 2) {
+  const cs = section.concepts.filter((c) => !HIDDEN.has(c.id));
+  const tbody = el("tbody");
+  const rows = [];
+  const add = (vals = {}) => {
+    const getters = {};
+    const tr = el("tr", {}, ...cs.map((c) => {
+      let inp;
+      if (c.id === "medicine") inp = medicineBox(el("input", { class: "i", value: vals[c.id] || "", placeholder: "brand or generic" }));
+      else if (c.id === "condition") {
+        const id = "dl-" + Math.random().toString(36).slice(2);
+        inp = el("input", { class: "i", value: vals[c.id] || "", list: id });
+        setTimeout(() => document.body.append(el("datalist", { id }, ...c.answers.map((a) => el("option", { value: a })))), 0);
+      } else if (c.datatype === "Coded" && c.answers.length) inp = el("select", { class: "i" }, el("option", { value: "" }, ""),
+        ...c.answers.map((a) => el("option", { value: a, selected: a === vals[c.id] }, a)));
+      else if (c.datatype === "Date") inp = el("input", { class: "i", type: "date", value: vals[c.id] || "" });
+      else inp = el("input", { class: "i", value: vals[c.id] || "" });
+      getters[c.id] = () => inp.value.trim() || null;
+      return el("td", {}, inp);
+    }), el("td", {}, el("button", { class: "btn small", type: "button", onclick: () => { tr.remove(); rows.splice(rows.indexOf(getters), 1); } }, "×")));
+    rows.push(getters);
+    tbody.append(tr);
+  };
+  (existing && existing.length ? existing : Array.from({ length: blankRows }, () => ({}))).forEach(add);
+  const table = el("table", { class: "rows" }, el("thead", {}, el("tr", {}, ...cs.map((c) => el("th", {}, c.name_en, el("br"), el("span", { class: "unit" }, c.name_ne))), el("th"))), tbody);
+  const wrap = el("div", {}, el("div", { class: "scroll" }, table),
+    el("button", { class: "btn small", type: "button", onclick: () => add() }, "+ add row"));
+  wrap.get = () => rows.map((g) => Object.fromEntries(Object.entries(g).map(([k, f]) => [k, f()]).filter(([, v]) => v))).filter((r) => Object.keys(r).length);
+  return wrap;
+}
+
+let PLACES = null, TOLES = null;
+async function addressBlock(cs, values, getters) {
+  if (!PLACES) [PLACES, TOLES] = await Promise.all([api("/api/places").then((r) => r.data || []), api("/api/toles").then((r) => r.data || [])]);
+  const lab = (id) => CONCEPTS[id] || cs.find((c) => c.id === id) || { name_en: id, name_ne: "" };
+  const wrap = (id, inner) => el("label", { class: "f" }, el("span", {}, lab(id).name_en), el("span", { class: "ne" }, lab(id).name_ne), inner);
+  const opt = (v, text, sel) => el("option", { value: v, selected: !!sel }, text);
+  const prov = el("select", { class: "i" }), dist = el("select", { class: "i" }), muni = el("select", { class: "i" }), ward = el("select", { class: "i" });
+  const findP = (n) => PLACES.find((p) => p.p === n);
+  const allD = () => PLACES.flatMap((p) => p.d.map((d) => ({ ...d, p: p.p })));
+  const findD = (n) => allD().find((d) => d.d === n);
+  const fillP = (v) => prov.replaceChildren(opt("", ""), ...PLACES.map((p) => opt(p.p, `${p.p} · ${p.pn}`, p.p === v)));
+  const fillD = (v) => { const ds = prov.value ? findP(prov.value).d : allD(); dist.replaceChildren(opt("", ""), ...ds.map((d) => opt(d.d, `${d.d} · ${d.dn}`, d.d === v))); };
+  const fillM = (v) => { const d = findD(dist.value); muni.replaceChildren(opt("", ""), ...(d ? d.m : []).map((m) => opt(m[0], `${m[0]} · ${m[1]}`, m[0] === v))); };
+  const fillW = (v) => { const d = findD(dist.value), m = d && d.m.find((x) => x[0] === muni.value), n = m ? m[2] : 0;
+    ward.replaceChildren(opt("", ""), ...Array.from({ length: n || 40 }, (_, i) => opt(i + 1, String(i + 1), String(i + 1) === String(v || "").replace(/\.0+$/, "")))); };
+  const v = (k) => values[k] || "";
+  fillP(v("province") || (findD(v("district")) || {}).p); fillD(v("district")); fillM(v("municipality")); fillW(v("ward"));
+  prov.addEventListener("change", () => { fillD(""); fillM(""); fillW(""); });
+  dist.addEventListener("change", () => { const d = findD(dist.value); if (d && !prov.value) { fillP(d.p); fillD(d.d); } fillM(""); fillW(""); });
+  muni.addEventListener("change", () => fillW(""));
+  // quick find: a few letters of any municipality or district, anywhere in Nepal
+  const quick = el("input", { class: "i", placeholder: "type a few letters of the municipality or district" });
+  let box = null;
+  const close = () => { box && box.remove(); box = null; };
+  const choose = (p, d, m) => { fillP(p); fillD(d); fillM(m || ""); fillW(""); quick.value = ""; close(); (m ? ward : muni).focus(); };
+  quick.addEventListener("input", () => {
+    close();
+    const q = quick.value.trim().toLowerCase();
+    if (q.length < 2) return;
+    const hits = [];
+    for (const p of PLACES) for (const d of p.d) {
+      if (d.d.toLowerCase().startsWith(q) || d.dn.startsWith(q)) hits.push([p.p, d.d, "", `${d.d} district · ${p.p}`]);
+      for (const m of d.m) if (m[0].toLowerCase().startsWith(q) || m[1].startsWith(q) || m[0].toLowerCase().includes(" " + q))
+        hits.push([p.p, d.d, m[0], `${m[0]} · ${m[1]} · ${d.d}`]);
+    }
+    if (!hits.length) return;
+    box = el("div", { class: "sugg" }, ...hits.slice(0, 12).map((h) => el("div", { onmousedown: (ev) => { ev.preventDefault(); choose(h[0], h[1], h[2]); } }, h[3])));
+    const r = quick.getBoundingClientRect();
+    box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
+    document.body.append(box);
+  });
+  quick.addEventListener("blur", () => setTimeout(close, 150));
+  const tole = el("input", { class: "i", value: v("tole"), list: "tole-list" });
+  const toleList = el("datalist", { id: "tole-list" }, ...TOLES.map((t) => el("option", { value: t })));
+  const text = el("textarea", { class: "i" }, v("address_text"));
+  getters.province = () => prov.value || null; getters.district = () => dist.value || null;
+  getters.municipality = () => muni.value || null; getters.ward = () => ward.value || null;
+  getters.tole = () => tole.value.trim() || null; getters.address_text = () => text.value.trim() || null;
+  return el("div", {},
+    el("label", { class: "f", style: "max-width:520px" }, el("span", {}, "Find place"), el("span", { class: "ne" }, "ठाउँ खोज्नुहोस्"), quick),
+    el("div", { class: "grid" }, wrap("province", prov), wrap("district", dist), wrap("municipality", muni), wrap("ward", ward),
+      wrap("tole", el("div", {}, tole, toleList)), wrap("address_text", text)));
+}
+
+let FAVS = null;
+// Bahmni-style medicines: a short order form on the left, the list on the right.
+// The list is the record so far (oldest first) and what is added at this visit; the last entry of a medicine = taking now.
+function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
+  const C = Object.fromEntries(section.concepts.map((c) => [c.id, c]));
+  const sel = (cid) => el("select", { class: "i" }, el("option", { value: "" }, C[cid] && cid === "medicine_stop_reason" ? "" : "choose"),
+    ...(C[cid] ? C[cid].answers : []).map((a) => el("option", { value: a }, a)));
+  const row = (cid, inner, label) => el("label", { class: "of" + (["medicine_start", "medicine_stop"].includes(cid) ? " stack" : "") }, el("span", {}, label || (C[cid] ? C[cid].name_en : cid)), inner);
+  const items = (existing || []).map((r) => ({ ...r }));
+  let editing = -1;
+  // ---- order form ----
+  const st = { generic: "", strength: "", form: "" };
+  const info = el("div", { class: "muted med-info" });
+  const med = medicineBox(el("input", { class: "i", placeholder: "brand or generic name" }), (d) => {
+    st.generic = d.generic || ""; st.strength = d.strength || ""; st.form = d.form || "";
+    if (d.route && !route.value) route.value = d.route;
+    if (!unit.value && /tablet/.test(d.form || "")) unit.value = "tablet";
+    if (!unit.value && /capsule/.test(d.form || "")) unit.value = "capsule";
+    info.replaceChildren([st.generic, st.strength, st.form, d.class, d.intent].filter(Boolean).join(" · ")); pattern.focus();
+  });
+  med.addEventListener("input", () => { st.generic = st.strength = st.form = ""; info.replaceChildren(); });
+  const pattern = el("input", { class: "i", placeholder: "1-0-1-0-0", inputmode: "decimal" });
+  const unit = sel("dose_unit"), freq = sel("frequency"), route = sel("route"), food = sel("food_timing");
+  unit.addEventListener("change", () => { if (["tablet", "capsule", "sachet", "teaspoon"].includes(unit.value) && !route.value) route.value = "By mouth"; });
+  const startBox = el("div"), stopBox = el("div");
+  let start = whenInput(""), stop = whenInput("");
+  const duration = el("input", { class: "i", placeholder: "e.g. 3 months" });
+  const reason = sel("medicine_stop_reason"), source = sel("medicine_source");
+  const forWhat = el("input", { class: "i" }), note = el("input", { class: "i", placeholder: "e.g. 30 min before breakfast" });
+  const msg = el("div", { class: "errors", style: "display:none" });
+  const fill = (v = {}) => {
+    med.value = v.medicine || ""; st.generic = v.medicine_generic || v.generic || ""; st.strength = v.medicine_strength || ""; st.form = v.medicine_form || "";
+    info.replaceChildren([st.generic, st.strength, st.form, v.class, v.intent].filter(Boolean).join(" · "));
+    pattern.value = v.dose_pattern || ""; unit.value = v.dose_unit || ""; freq.value = v.frequency || ""; route.value = v.route || "";
+    food.value = v.food_timing || ""; duration.value = v.duration || ""; reason.value = v.medicine_stop_reason || ""; source.value = v.medicine_source || "";
+    forWhat.value = v.medicine_for || ""; note.value = v.dose_note || "";
+    start = whenInput(v.medicine_start != null ? v.medicine_start : firstVisit || v.medicine_stop ? "" : visitDate()); startBox.replaceChildren(start);
+    stop = whenInput(v.medicine_stop || ""); stopBox.replaceChildren(stop);
+    msg.style.display = "none";
+  };
+  const read = () => Object.fromEntries(Object.entries({
+    medicine: med.value.trim(), medicine_generic: st.generic, medicine_strength: st.strength, medicine_form: st.form,
+    dose_pattern: pattern.value.trim(), dose_unit: unit.value, frequency: freq.value, route: route.value, food_timing: food.value,
+    medicine_start: start.get(), duration: duration.value.trim(), medicine_stop: stop.get(), medicine_stop_reason: reason.value,
+    medicine_source: source.value, medicine_for: forWhat.value.trim(), dose_note: note.value.trim(),
+  }).filter(([, x]) => x));
+  const addBtn = el("button", { class: "btn", type: "button", onclick: () => {
+    const v = read();
+    if (!v.medicine) { msg.textContent = "Write the medicine name."; msg.style.display = ""; med.focus(); return; }
+    if (editing >= 0) items[editing] = v; else items.push(v);
+    editing = -1; addBtn.textContent = "Add"; fill(); draw(); med.focus();
+  } }, "Add");
+  const clearBtn = el("button", { class: "btn small", type: "button", onclick: () => { editing = -1; addBtn.textContent = "Add"; fill(); } }, "Clear");
+  fill();
+  const form = el("div", { class: "order" }, el("h3", {}, "Order drug ", el("span", { class: "muted" }, "औषधी थप्नुहोस्")), msg,
+    row("medicine", el("div", {}, med, info), "Drug name"),
+    row("dose_pattern", pattern, "Dose"), row("dose_unit", unit, "Units"), row("frequency", freq, "Frequency"), row("route", route, "Route"),
+    row("food_timing", food, "With food"),
+    row("medicine_start", startBox, "Start date"), row("duration", duration, "Duration"),
+    row("medicine_stop", stopBox, "Stopped"), row("medicine_stop_reason", reason, "Reason stopped"),
+    row("medicine_source", source, "How we know"), row("medicine_for", forWhat, "For"), row("dose_note", note, "Instructions"),
+    el("div", { class: "row", style: "justify-content:flex-end;margin-top:8px" }, clearBtn, addBtn));
+  // ---- list ----
+  const summary = (v) => [v.dose_pattern && (v.dose_pattern + (v.dose_unit ? " " + v.dose_unit : "")), v.frequency, v.food_timing, v.duration].filter(Boolean).join(" | ");
+  const list = el("div", { class: "order-list" });
+  const draw = () => {
+    const sofar = patientMeds && patientMeds.history.length ? medList(patientMeds, (r) => el("span", {},
+      " ", el("button", { class: "btn small", type: "button", title: "new dose from this visit", onclick: () => {
+        const h = (patientMeds.history || []).find((x) => x.name === r.name) || {};
+        editing = -1; fill({ medicine: r.name, medicine_generic: h.generic, class: h.class, intent: h.intent, medicine_start: visitDate() }); med.focus(); } }, "Edit"),
+      " ", el("button", { class: "btn small", type: "button", onclick: () => {
+        const h = (patientMeds.history || []).find((x) => x.name === r.name) || {};
+        editing = -1; fill({ medicine: r.name, medicine_generic: h.generic, class: h.class, intent: h.intent, medicine_start: "", medicine_stop: visitDate() }); reason.focus(); } }, "Stop"))) : null;
+    const now = items.map((v, i) => el("div", { class: "order-row" + (v.medicine_stop ? " muted" : "") },
+      el("div", { style: "flex:1;min-width:180px" }, el("b", {}, v.medicine), v.medicine_generic ? el("span", { class: "muted" }, ` · ${[v.medicine_generic, v.medicine_strength].filter(Boolean).join(" ")}`) : "",
+        el("div", { class: "muted" }, [v.route, v.medicine_for, v.dose_note, v.medicine_source].filter(Boolean).join(" · "))),
+      summary(v) ? el("span", { class: "pill" }, summary(v)) : null,
+      el("div", { class: "muted", style: "min-width:120px" }, [v.medicine_start && "started " + fmtDate(v.medicine_start), v.medicine_stop && "stopped " + fmtDate(v.medicine_stop) + (v.medicine_stop_reason ? ` (${v.medicine_stop_reason})` : "")].filter(Boolean).join(" · ")),
+      el("button", { class: "btn small", type: "button", onclick: () => { editing = i; addBtn.textContent = "Update"; fill(v); med.focus(); } }, "Edit"),
+      el("button", { class: "btn small", type: "button", title: "remove (nothing saved for it yet)", onclick: () => { items.splice(i, 1); if (editing === i) { editing = -1; fill(); } draw(); } }, "×")));
+    list.replaceChildren(...[
+      sofar ? el("div", {}, el("div", { class: "muted", style: "margin-bottom:4px" }, "So far"), sofar) : null,
+      el("div", { class: "muted", style: "margin:10px 0 4px" }, firstVisit ? "Medicines taken (only the year is fine, AD or BS; leave Stopped empty if still taking)" : "At this visit"),
+      now.length ? el("div", {}, ...now) : el("div", { class: "muted" }, "Nothing added yet.")].filter(Boolean));
+  };
+  draw();
+  const wrap = el("div", { class: "order-wrap" }, form, list);
+  wrap.get = () => items.filter((r) => r.medicine);
+  return wrap;
+}
+
+function allergyLine(m) {
+  const a = (m && m.allergies) || [];
+  return a.length ? el("div", { class: "allergy" }, el("b", {}, "Allergies: "), a.map((x) => x.allergen + (x.reaction ? ` (${x.reaction})` : "")).join(" · "),
+    el("span", { class: "muted" }, " · told by the patient")) : null;
+}
+
+function storyView(st, d, id, reload) {
+  if (!st) return null;
+  const yr = (x) => !x ? "" : x.year ? (x.about ? "about " : "") + x.year : (x.text || "");
+  const holder = el("div");
+  const ans = (CONCEPTS.condition || {}).answers || [];
+  const conditions = (Array.isArray(ans) ? ans : String(ans).split("|")).filter(Boolean);
+  const editor = (r) => {
+    const sel = r ? null : el("select", { class: "i" }, el("option", { value: "" }, "Choose…"), ...conditions.map((c) => el("option", { value: c }, c)));
+    const since = el("input", { class: "i", placeholder: "e.g. 2005 or 10 yr", value: r && r.since ? (r.since.basis === "typed" ? r.since.text : String(r.since.year || "")) : "" });
+    const med = el("input", { class: "i", placeholder: "e.g. Glycomet", value: r && r.first_med ? r.first_med.name : "" });
+    const start = el("input", { class: "i", placeholder: "e.g. 2006 or 9 yr", value: r && r.first_med && r.first_med.year ? String(r.first_med.year) : "" });
+    const who = el("input", { class: "i", placeholder: "your name", value: localStorage.getItem("enteredBy") || "" });
+    const msg = el("div");
+    const names = { diabetes: "Type 2 diabetes", bp: "High blood pressure", lipid: "High cholesterol / triglycerides", thyroid: "Hypothyroidism" };
+    const save = el("button", { class: "btn primary small", type: "button", onclick: async () => {
+      const condition = r ? (names[r.key] || r.label) : sel.value;
+      if (!condition) return msg.replaceChildren(el("div", { class: "errors" }, "Choose the condition."));
+      // only what was changed is saved, so a year worked out from "10 yr" stays marked "about" unless retyped
+      const changed = (i) => i.value.trim() !== i.defaultValue.trim() ? i.value.trim() : "";
+      const row = { condition, condition_since: changed(since), condition_first_med: changed(med), condition_first_med_start: changed(start) };
+      if (!r) Object.assign(row, { condition_since: since.value.trim(), condition_first_med: med.value.trim(), condition_first_med_start: start.value.trim() });
+      if (r && !row.condition_since && !row.condition_first_med && !row.condition_first_med_start) return msg.replaceChildren(el("div", { class: "muted" }, "Nothing changed."));
+      const r2 = await api("/api/encounter", { form: "story", patient_key: d.patient.key, date: today(), entered_by: who.value.trim(),
+        rows: { conditions: [row] } });
+      if (!r2.ok) return msg.replaceChildren(el("div", { class: "errors" }, ...(r2.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+      localStorage.setItem("enteredBy", who.value.trim());
+      reload();
+    } }, "Save");
+    const lab = (t, i) => el("label", { class: "story-f" }, el("span", { class: "muted" }, t), i);
+    holder.replaceChildren(el("div", { class: "story-edit" },
+      el("b", {}, r ? `Correct: ${r.label}` : "Add a condition"), sel ? lab("Condition", sel) : null,
+      lab("Known since", since), lab("First medicine", med), lab("First medicine started", start), lab("Entered by", who), msg,
+      el("div", { class: "row" }, save, el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren() }, "Cancel"))));
+  };
+  const change = (c) => el("div", { class: c.kind === "stopped" ? "muted" : "" },
+    `${fmtDate(c.date)} · ${c.kind} ${c.medicine}${c.dose ? " " + c.dose : ""}`);
+  const rows = st.rows.map((r) => {
+    const fm = r.first_med;
+    const changes = r.changes.length > 5
+      ? [...r.changes.slice(0, 4).map(change), el("details", {}, el("summary", { class: "muted" }, `${r.changes.length - 4} more`), ...r.changes.slice(4).map(change))]
+      : r.changes.map(change);
+    return el("tr", {},
+      el("td", {}, el("b", {}, r.label)),
+      el("td", {}, yr(r.since) || el("span", { class: "muted" }, "not written")),
+      el("td", {}, fm ? el("span", {}, fm.name, " · ", fm.year ? yr(fm) : el("span", { class: "muted" }, "year not written")) : el("span", { class: "muted" }, "not written")),
+      el("td", {}, ...changes),
+      el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
+        r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
+      el("td", {}, r.key === "antiplatelet" ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+        r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
+  });
+  const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
+    el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
+    el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
+    el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition")),
+    holder, table);
+}
+
+// every start, change and stop, oldest first: the last entries show what is taken now.
+// act(name) gives buttons (Change / Stop) for medicines still going on, used in the visit form.
+function medList(m, act) {
+  const rows = [];
+  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, info: [h.generic, h.class].filter(Boolean).join(" · ") });
+  const key = (r) => r.date || "9999";
+  rows.sort((x, y) => key(x).localeCompare(key(y)));
+  const going = new Set((m.now || []).map((x) => x.medicine.toLowerCase()));
+  const lastOf = {};
+  rows.forEach((r, i) => { lastOf[r.name.toLowerCase()] = i; });
+  let lastDate = null;
+  const list = rows.map((r, i) => {
+    const d = r.date ? fmtDate(r.date) : "Date not written";
+    const head = d !== lastDate ? el("div", { class: "med-date" }, d) : null;
+    lastDate = d;
+    const buttons = act && r.kind !== "stopped" && going.has(r.name.toLowerCase()) && lastOf[r.name.toLowerCase()] === i ? act(r) : null;
+    return el("div", { class: "med-ev" }, head,
+      el("div", { class: r.kind === "stopped" ? "muted" : "" }, `${r.kind} `, el("b", {}, r.name), r.dose ? ` ${r.dose}` : "", r.info ? el("span", { class: "muted" }, ` · ${r.info}`) : "",
+        r.note ? el("span", { class: "muted" }, ` · ${r.note}`) : "", buttons));
+  });
+  return list.length ? el("div", { class: "med-list" }, ...list) : el("div", { class: "muted" }, "No medicine written yet.");
+}
+
+function medicinesView(m) {
+  if (!m || (!m.now.length && !m.history.length && !(m.allergies || []).length)) return null;
+  return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
+}
+
+async function showForm(formName, { pid, eid }) {
+  document.body.classList.add("patient");
+  let patient = null, enc = null;
+  if (pid) {
+    const r = await api("/api/patient/" + pid);
+    if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
+    patient = r.data;
+    if (eid) { enc = patient.encounters.find((e) => String(e.id) === String(eid)); if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found.")); formName = enc.form; }
+  }
+  const form = await getForm(formName);
+  if (!form || !form.sections) return $("#main").replaceChildren(el("div", { class: "empty" }, "Form not found."));
+  const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
+  await getFormList();
+  const fl = form.label_en && !["first_visit", "follow_up"].includes(formName) ? ` (${form.label_en})` : "";
+  const isLab = formName === "lab_report";
+  const title = isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
+    : (enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit") + fl;
+  const date = dateInput(enc ? enc.date : today());
+  const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", list: "who-list", placeholder: "your name" });
+  const whoList = el("datalist", { id: "who-list" }, ...JSON.parse(localStorage.getItem("enteredByAll") || "[]").map((n) => el("option", { value: n })));
+  const errors = el("div");
+  const secs = [];
+  for (const sec of form.sections) {
+    const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null));  // merged items show only on old visits that have them
+    if (!cs.length) continue;
+    if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
+    const [en, ne] = sec.en ? [sec.en, sec.ne] : sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);
+    let body;
+    if (sec.set === "medicines") {
+      body = medicineCards(sec, enc && enc.rows.medicines, patient && !enc ? patient.medicines : null, () => date.get() || today(),
+        formName === "first_visit");
+      rowGetters.medicines = body.get;
+      if (patient) { const al = allergyLine(patient.medicines); if (al) body.prepend(al); }
+    } else if (sec.repeating) {
+      body = rowsTable(sec, enc && enc.rows[sec.set], sec.set === "allergies" ? 1 : 2); rowGetters[sec.set] = body.get;
+      if (sec.set === "allergies" && patient && !enc && ((patient.medicines || {}).allergies || []).length)
+        body.prepend(el("div", { class: "muted", style: "margin-bottom:6px" }, "Already recorded: " +
+          patient.medicines.allergies.map((x) => x.allergen + (x.reaction ? ` (${x.reaction})` : "")).join(" · ") + ". Add only new ones."));
+    }
+    else if (sec.set === "address") body = await addressBlock(cs, values, getters);
+    else body = el("div", { class: "grid" }, ...cs.map((c) => { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }));
+    const prev = secs[secs.length - 1];
+    if (!en && !sec.repeating && prev && prev.loose && body.classList.contains("grid")) { prev.grid.append(...body.childNodes); continue; }  // gather short untitled sets into one card
+    // Bahmni-style: a follow-up opens only what most visits need; everything else is one tap away
+    const filled = enc && sec.concepts.some((c) => values[c.id] != null) || (enc && (enc.rows[sec.set] || []).length);
+    const open = (formName === "first_visit" && !enc) || !["first_visit", "follow_up"].includes(formName) ? true : enc ? !!filled || OPEN_ON_FOLLOW_UP.has(sec.set) : OPEN_ON_FOLLOW_UP.has(sec.set);
+    const title = en || "More about them";
+    const card = el("section", {}, el("details", { open },
+      el("summary", {}, el("h2", { style: "display:inline" }, el("span", { class: "en" }, title), " ", el("span", { class: "muted ne" }, en ? ne : "अन्य विवरण"))), body));
+    if (!en && body.classList && body.classList.contains("grid")) { card.loose = true; card.grid = body; }
+    secs.push(card);
+  }
+  // an old visit keeps answers to questions taken off the form since: shown here so they can be read and changed
+  const shown = [];
+  if (enc) {
+    await loadConcepts();
+    const onForm = new Set(form.sections.flatMap((s) => s.concepts.map((c) => c.id)));
+    const extra = Object.keys(values).filter((k) => !onForm.has(k) && CONCEPTS[k] && !HIDDEN.has(k));
+    if (extra.length) {
+      const grid = el("div", { class: "grid" }, ...extra.map((k) => { const [e, g] = field(CONCEPTS[k], values[k]); getters[k] = g; shown.push(k); return e; }));
+      secs.push(el("section", {}, el("details", { open: true }, el("summary", {}, el("h2", { style: "display:inline" },
+        el("span", { class: "en" }, "Answered on this visit, no longer on the form"), " ", el("span", { class: "muted ne" }, "यो भेटमा दिइएका, अब फारममा नभएका"))), grid)));
+    }
+  }
+  const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
+    const payload = { form: formName, date: date.get(), entered_by: who.value.trim(), values: {}, rows: {}, shown };
+    for (const [k, g] of Object.entries(getters)) { const v = g(); if (v != null) payload.values[k] = v; }
+    for (const [k, g] of Object.entries(rowGetters)) payload.rows[k] = g();
+    if (patient && !enc) payload.patient_key = patient.patient.key;
+    save.disabled = true;
+    const r = await api(enc ? `/api/encounter/${enc.id}` : "/api/encounter", payload);
+    save.disabled = false;
+    if (!r.ok) { errors.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x)))); window.scrollTo(0, 0); return; }
+    FAVS = null;  // favourites learn from this save
+    localStorage.setItem("enteredBy", payload.entered_by);
+    const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
+    localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    location.hash = "p/" + r.data.patient_id;
+  } }, "Save");
+  $("#main").replaceChildren(
+    el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
+    langChoice(),
+    el("h2", { class: "p-name", style: "margin-top:10px" }, title),
+    errors,
+    el("section", {}, el("div", { class: "grid" },
+      el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
+      el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
+    ...secs,
+    el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
+  window.scrollTo(0, 0);
+}
+
+// ---------------- Sync: the locked copy in Google Drive ----------------
+const agoText = (iso) => {
+  if (!iso) return "never";
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
+};
+async function refreshSyncLink() {
+  if (window.REMOTE) return;
+  const r = await api("/api/mirror");
+  if (!r.ok) return;
+  const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
+  const link = $("#synclink");
+  link.textContent = r.data.state === "running" ? "Syncing…" : at ? `Sync · ${agoText(at)}` : "Sync";
+  link.classList.toggle("old", old && r.data.connected);
+}
+
+let syncTimer = null;
+async function showSync() {
+  document.body.classList.add("patient");
+  clearTimeout(syncTimer);
+  const r = await api("/api/mirror");
+  if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Sync is not available."));
+  const d = r.data, secs = [];
+  const acct = (await getStatus()).google_account || "";
+  const step = (n, title, body, done) => el("section", {}, el("h2", {}, (done ? "✓ " : `${n}. `) + title), ...body);
+  secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
+    : [el("div", {}, "Save the file you downloaded from Google Cloud (the Desktop app client) as ", el("b", {}, "google-client.json"), " in ", el("b", {}, d.data_dir), ", then open this page again."),
+       el("div", { class: "muted" }, "Only on this PC: never in Google Drive, e-mail or any AI.")], d.has_client));
+  if (d.has_client) secs.push(step(2, "Connect Google Drive", d.connected
+    ? [el("div", { class: "muted" }, "Connected. Aangan can see only its own folder, “Aangan mirror”, in the clinic's Google Drive" + (acct ? ` (${acct}).` : "."))]
+    : [el("div", {}, "Sign in with ", acct ? el("b", {}, acct) : "the clinic's own Google account", " and allow Aangan to use its own folder in Drive."),
+       el("button", { class: "btn primary", type: "button", onclick: async () => {
+         const c = await api("/api/mirror/connect"); if (c.ok) { window.open(c.data.url, "_blank"); setTimeout(showSync, 4000); } } }, "Connect Google Drive"),
+       el("div", { class: "muted" }, "A Google tab opens; when it says “connected”, come back here.")], d.connected));
+  if (d.connected) secs.push(step(3, "Recovery key", [
+    el("div", {}, "Print the recovery key once and keep the paper at home. If this PC is ever lost, it is the only way to open the copies in Google Drive."),
+    el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
+  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Phones and notebooks"),
+    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
+    el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the code to add a phone"),
+    el("div", { class: "muted", style: "margin-top:6px" }, `A lost phone: in the clinic's Google Account${acct ? " (" + acct + ")" : ""} → Security → Your devices, sign that phone out. It cannot open Aangan without your PIN.`)));
+  if (d.connected) {
+    const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
+    const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
+    const running = d.state === "running";
+    secs.push(el("section", {}, el("h2", {}, "Sync now ", el("span", { class: "muted" }, "सिङ्क")),
+      el("div", { class: "muted" }, `Last synced: ${d.synced_at ? fmtDate(d.synced_at.slice(0, 10)) + " " + d.synced_at.slice(11, 16) : "never"}. ` +
+        "Sends a locked copy of the register and today's new papers. The first time it sends every paper once and takes long: leave the PC on."),
+      running || d.state === "done" || d.state === "error" ? el("div", {}, el("div", {}, d.message + (running && d.total ? ` · ${d.done} of ${d.total}` : "")), bar) : null,
+      d.error ? el("div", { class: "errors" }, d.error) : null,
+      el("div", { id: "phonewait", class: "muted" }),
+      el("button", { class: "btn primary", type: "button", disabled: running, onclick: async () => {
+        await api("/api/mirror/sync", {}); showSync(); } }, running ? "Syncing…" : "Sync now")));
+    const held = (await api("/api/outbox/held")).data || [];
+    if (held.length) secs.push(el("section", {}, el("h2", {}, "Changes from the phone waiting in Review"),
+      el("div", { class: "muted" }, "The clinic PC's record was kept. Open the patient to apply the phone's change or set it aside."),
+      el("ul", {}, ...held.map((x) => el("li", {}, x.patient_id ? el("a", { href: "#p/" + x.patient_id }, x.name) : el("b", {}, "new patient"),
+        " · ", pendingWords(x), el("span", { class: "muted" }, " · " + x.reason))))));
+    if (!running) api("/api/mirror/waiting").then((w) => { const e = $("#phonewait");
+      if (e && w.ok && w.data.n) e.textContent = `${w.data.n} change${w.data.n > 1 ? "s" : ""} from the phone waiting: Sync takes ${w.data.n > 1 ? "them" : "it"} in.`; });
+    if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
+  }
+  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
+    el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),
+    ...secs.filter(Boolean));
+  refreshSyncLink();
+}
+
+// ---------------- choosing a form ----------------
+function visitButtons(pid) {
+  const forms = (FORMLIST || []).filter((f) => f.kind === "visit");
+  if (forms.length <= 1) return [el("a", { class: "btn primary", href: `#visit/${pid}` }, "+ New visit")];
+  return [el("span", { class: "vforms" }, ...forms.map((f, i) =>
+    el("a", { class: "btn" + (i === 0 ? " primary" : ""), href: `#visit/${pid}/${f.name}` }, "+ " + f.label_en)))];
+}
+async function pickNewForm() {
+  document.body.classList.add("patient");
+  const forms = (await getFormList()).filter((f) => f.kind === "first");
+  if (forms.length <= 1) return showForm(forms.length ? forms[0].name : "first_visit", {});
+  $("#main").replaceChildren(el("div", { class: "back", onclick: () => history.back() }, "← back"),
+    el("h2", { class: "p-name", style: "margin-top:10px" }, "New patient"),
+    el("section", {}, el("div", { class: "muted" }, "Which form?"), el("div", { class: "row", style: "margin-top:8px" },
+      ...forms.map((f) => el("a", { class: "btn", href: `#new/${f.name}` }, f.label_en, f.label_ne ? el("span", { class: "muted" }, " · " + f.label_ne) : null)))));
+}
+
+// ---------------- Forms screen (superadmin) ----------------
+// Every save is a new version on this computer; forms.csv and concepts.csv are never written.
+let ADMIN = null;
+try { ADMIN = sessionStorage.getItem("adminToken"); } catch (e) {}
+const setAdmin = (t) => { ADMIN = t; try { t ? sessionStorage.setItem("adminToken", t) : sessionStorage.removeItem("adminToken"); } catch (e) {} };
+async function adminApi(url, body) {
+  const r = await fetch(url, { method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { setAdmin(null); showAdmin([]); throw new Error("signin"); }
+  return { ok: r.ok, data };
+}
+const adminWho = () => { try { return localStorage.getItem("enteredBy") || ""; } catch (e) { return ""; } };
+const errBox = () => el("div");
+const showErr = (box, r) => box.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+const forgetForms = () => { FORMS = {}; FORMLIST = null; for (const k of Object.keys(CONCEPTS)) delete CONCEPTS[k]; };
+const KIND_TEXT = { first: "starts a new patient", visit: "a later visit" };
+const TYPE_TEXT = { Text: "Text", Numeric: "Number", Coded: "Choice", Date: "Date", Boolean: "Tick" };
+function whoField() {
+  const inp = el("input", { class: "i", value: adminWho(), placeholder: "your name" });
+  return [el("label", { class: "f" }, el("span", {}, "Saved by"), el("span", { class: "ne" }, "सेभ गर्ने"), inp), () => inp.value.trim()];
+}
+function adminPage(...kids) {
+  document.body.classList.add("patient");
+  const out = el("button", { class: "btn small", onclick: async () => { await fetch("/api/admin/logout", { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: "{}" }); setAdmin(null); location.hash = ""; } }, "Sign out");
+  $("#main").replaceChildren(el("div", { class: "adm" }, el("div", { class: "row", style: "justify-content:space-between" },
+    el("div", { class: "back", onclick: () => history.back() }, "← back"), ADMIN ? out : null), ...kids));
+  window.scrollTo(0, 0);
+}
+
+async function showAdmin(path) {
+  const st = (await (await fetch("/api/admin/status", { headers: { "X-Admin-Token": ADMIN || "" } })).json());
+  if (!st.signed_in) { setAdmin(null); return adminSignIn(st.has_pin, path); }
+  try {
+    if (path[0] === "f" && path[1]) return await adminForm(path[1]);
+    if (path[0] === "s" && path[1]) return await adminSection(path[1], path[2]);
+    if (path[0] === "pin") return adminChangePin();
+    return await adminForms();
+  } catch (e) { if (e.message !== "signin") throw e; }
+}
+
+function adminSignIn(hasPin, path) {
+  const pin = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 12 });
+  const pin2 = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 12 });
+  const err = errBox();
+  const go = async () => {
+    if (!hasPin && pin.value !== pin2.value) return showErr(err, { data: { errors: ["the two PINs are not the same"] } });
+    const r = await api(hasPin ? "/api/admin/login" : "/api/admin/setup", { pin: pin.value });
+    if (!r.ok) { pin.value = ""; return showErr(err, r); }
+    setAdmin(r.data.token); showAdmin(path);
+  };
+  pin.addEventListener("keydown", (e) => { if (e.key === "Enter" && hasPin) go(); });
+  adminPage(el("h2", {}, "Forms", el("span", { class: "muted" }, " · फारमहरू")),
+    el("section", { class: "stack" },
+      el("div", {}, hasPin ? "Superadmin PIN" : "Set a superadmin PIN (6 to 12 digits). Only the superadmin can change the forms."),
+      err, pin, hasPin ? null : el("div", { class: "muted" }, "Type it again"), hasPin ? null : pin2,
+      el("div", {}, el("button", { class: "btn primary", onclick: go }, hasPin ? "Open" : "Set PIN")),
+      hasPin ? el("div", { class: "muted", style: "font-size:13px" }, "Forgot it? In the Aangan folder run: python -m register reset-pin") : null));
+  pin.focus();
+}
+
+function adminChangePin() {
+  const a = el("input", { class: "i pin", type: "password", inputmode: "numeric" }), b = el("input", { class: "i pin", type: "password", inputmode: "numeric" });
+  const err = errBox();
+  adminPage(el("h2", {}, "Change the superadmin PIN"), el("section", { class: "stack" }, err,
+    el("label", { class: "f" }, "Current PIN", a), el("label", { class: "f" }, "New PIN (6 to 12 digits)", b),
+    el("div", {}, el("button", { class: "btn primary", onclick: async () => {
+      const r = await adminApi("/api/admin/pin", { old: a.value, new: b.value });
+      if (!r.ok) return showErr(err, r);
+      err.replaceChildren(el("div", { class: "muted" }, "PIN changed."));
+    } }, "Change PIN"))));
+}
+
+// The first time the owner opens Forms: keep the usual forms, or start blank and build their own.
+function startChoice(then) {
+  const [whoEl, who] = whoField();
+  const err = errBox();
+  const pick = async (choice) => {
+    if (choice === "blank" && !confirm("Start blank? Only a New patient form with the Who section stays in use. The usual forms can be put back later.")) return;
+    const r = await adminApi("/api/admin/start", { choice, saved_by: who() });
+    if (!r.ok) return showErr(err, r);
+    forgetForms(); then();
+  };
+  return el("section", { class: "stack" },
+    el("b", {}, "How do you want to start?", el("span", { class: "muted" }, " · कसरी सुरु गर्ने?")), err,
+    el("div", { class: "item" }, el("div", { class: "grow" }, el("div", { class: "t" }, "Start with the usual forms"),
+      el("div", { class: "s" }, "New patient, Follow-up visit and Vitals only, ready to use. Change, retire or replace any of them later.")),
+      el("button", { class: "btn primary", onclick: () => pick("usual") }, "Use these")),
+    el("div", { class: "item" }, el("div", { class: "grow" }, el("div", { class: "t" }, "Start blank"),
+      el("div", { class: "s" }, "Only a New patient form with name and phone. You build every other form yourself.")),
+      el("button", { class: "btn", onclick: () => pick("blank") }, "Start blank")),
+    whoEl);
+}
+
+async function adminForms() {
+  const [forms, start] = await Promise.all([adminApi("/api/admin/forms").then((r) => r.data), adminApi("/api/admin/start").then((r) => r.data)]);
+  const name = el("input", { class: "i", placeholder: "e.g. Knee clinic" }), nameNe = el("input", { class: "i" });
+  const kind = choice(["a later visit", "starts a new patient"], "a later visit");
+  const copy = el("select", { class: "i" }, el("option", { value: "" }, "Start almost empty"),
+    ...forms.map((f) => el("option", { value: f.name }, "Copy of " + f.label_en)));
+  const [whoEl, who] = whoField();
+  const err = errBox();
+  adminPage(el("h2", {}, "Forms", el("span", { class: "muted" }, " · फारमहरू")),
+    start && start.needed ? startChoice(adminForms) : null,
+    el("section", {}, ...forms.map((f) => el("div", { class: "item" + (f.retired ? " retired" : "") },
+      el("div", { class: "grow", onclick: () => { location.hash = "admin/f/" + f.name; } },
+        el("div", { class: "t" }, f.label_en, f.label_ne ? el("span", { class: "muted" }, " · " + f.label_ne) : null),
+        el("div", { class: "s" }, `${KIND_TEXT[f.kind] || f.kind} · ${f.sections} sections · ` + (f.version ? `version ${f.version}` : "as installed") + (f.retired ? " · not in use" : ""))),
+      el("a", { class: "btn small", href: "#admin/f/" + f.name }, "Edit")))),
+    el("section", {}, el("details", {}, el("summary", {}, "+ New form"), el("div", { class: "stack", style: "margin-top:10px" }, err,
+      el("div", { class: "grid" }, el("label", { class: "f" }, "Name (English)", name), el("label", { class: "f" }, "नाम (नेपाली)", nameNe),
+        el("label", { class: "f" }, "This form", kind), el("label", { class: "f" }, "Begin from", copy), whoEl),
+      el("div", {}, el("button", { class: "btn primary", onclick: async () => {
+        const r = await adminApi("/api/admin/forms", { label_en: name.value, label_ne: nameNe.value, copy_from: copy.value,
+          kind: kind.value === "starts a new patient" ? "first" : "visit", saved_by: who() });
+        if (!r.ok) return showErr(err, r);
+        forgetForms(); location.hash = "admin/f/" + r.data.name;
+      } }, "Make the form"))))),
+    el("div", { class: "muted", style: "font-size:13px" }, "Every save is kept as a version and can be put back. Visits already saved keep all their answers. ",
+      el("a", { href: "#admin/pin" }, "Change PIN")));
+}
+
+async function adminForm(name) {
+  const [f, lib] = await Promise.all([adminApi("/api/admin/form/" + name).then((r) => r.data), adminApi("/api/admin/library").then((r) => r.data)]);
+  if (!f || !f.sections) return adminPage(el("div", { class: "empty" }, "Form not found."));
+  let items = f.sections.map((s) => s.key), dirty = false;
+  const byKey = Object.fromEntries(lib.map((s) => [s.key, s]));
+  for (const s of f.sections) byKey[s.key] = byKey[s.key] || { key: s.key, label_en: s.label_en, label_ne: s.label_ne, questions: s.questions.length, single: s.single };
+  const secInfo = Object.fromEntries(f.sections.map((s) => [s.key, s]));
+  const title = (s) => s.label_en || (s.single ? (s.first || (secInfo[s.key] && secInfo[s.key].questions[0] || {}).name_en || s.key) : "Untitled: " + (s.first || s.key));
+  const name_ = el("input", { class: "i", value: f.label_en }), nameNe = el("input", { class: "i", value: f.label_ne });
+  const inUse = el("input", { type: "checkbox", checked: !f.retired });
+  const kind = choice(["a later visit", "starts a new patient"], f.kind === "first" ? "starts a new patient" : "a later visit");
+  const list = el("div"), changed = el("span", { class: "changed" }), err = errBox();
+  const mark = () => { dirty = true; changed.textContent = "Not saved yet"; };
+  [name_, nameNe].forEach((x) => x.addEventListener("input", mark)); inUse.addEventListener("change", mark); kind.addEventListener("change", mark);
+  const draw = () => list.replaceChildren(...items.map((k, i) => {
+    const s = byKey[k] || { key: k }, si = secInfo[k];
+    const n = si ? si.questions.filter((q) => !q.retired).length : s.questions;
+    const move = (d) => { [items[i], items[i + d]] = [items[i + d], items[i]]; mark(); draw(); };
+    return el("div", { class: "item" },
+      el("div", { class: "grow", onclick: () => { if (dirty && !confirm("Leave without saving the form?")) return; location.hash = `admin/s/${k}/${name}`; } },
+        el("div", { class: "t" }, title(s), s.label_ne ? el("span", { class: "muted" }, " · " + s.label_ne) : null),
+        el("div", { class: "s" }, (s.single ? "1 question" : `${n} question${n === 1 ? "" : "s"}`))),
+      el("button", { class: "ic", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
+      el("button", { class: "ic", title: "Move down", disabled: i === items.length - 1, onclick: () => move(1) }, "↓"),
+      el("button", { class: "ic", title: "Take off this form", onclick: () => { items.splice(i, 1); mark(); draw(); } }, "✕"));
+  }));
+  draw();
+  const add = el("select", { class: "i" }, el("option", { value: "" }, "Add a section…"));
+  const fillAdd = () => add.replaceChildren(el("option", { value: "" }, "Add a section…"),
+    ...lib.filter((s) => !items.includes(s.key)).map((s) => el("option", { value: s.key }, `${title(s)} (${s.single ? "1 question" : s.questions + " questions"})`)));
+  fillAdd();
+  add.addEventListener("change", () => { if (add.value) { items.push(add.value); mark(); draw(); fillAdd(); } });
+  const newSec = el("input", { class: "i", placeholder: "Title in English" }), newSecNe = el("input", { class: "i", placeholder: "नेपालीमा शीर्षक" });
+  const [whoEl, who] = whoField();
+  const note = el("input", { class: "i", placeholder: "optional: what changed and why" });
+  const save = async () => {
+    const r = await adminApi("/api/admin/form/" + name, { label_en: name_.value, label_ne: nameNe.value, items, note: note.value,
+      kind: kind.value === "starts a new patient" ? "first" : "visit", retired: !inUse.checked, saved_by: who() });
+    if (!r.ok) return showErr(err, r);
+    forgetForms(); dirty = false; adminForm(name);
+  };
+  const hist = f.history.map((h) => el("div", { class: "item" }, el("div", { class: "grow" },
+      el("div", { class: "t" }, `Version ${h.version}` + (h.version === f.version ? " (in use)" : "")),
+      el("div", { class: "s" }, `${h.saved_at.replace("T", " ")} · ${h.saved_by}${h.note ? " · " + h.note : ""} · ${h.data.items.length} sections`)),
+    h.version === f.version ? null : el("button", { class: "btn small", onclick: () => restoreVersion("form", name, h.version, () => adminForm(name)) }, "Put back")));
+  if (f.base && f.version) hist.push(el("div", { class: "item" }, el("div", { class: "grow" }, el("div", { class: "t" }, "As installed"),
+    el("div", { class: "s" }, "the form that came with Aangan")), el("button", { class: "btn small", onclick: () => restoreVersion("form", name, 0, () => adminForm(name)) }, "Put back")));
+  adminPage(el("h2", {}, f.label_en, el("span", { class: "muted" }, f.version ? ` · version ${f.version}` : " · as installed")), err,
+    el("section", {}, el("div", { class: "grid" }, el("label", { class: "f" }, "Name (English)", name_), el("label", { class: "f" }, "नाम (नेपाली)", nameNe),
+      f.base ? null : el("label", { class: "f" }, "This form", kind),
+      el("label", { class: "f" }, "In use", el("span", {}, inUse, " show it on the New patient / New visit buttons")))),
+    el("section", {}, el("div", { class: "row", style: "justify-content:space-between" }, el("b", {}, "Sections, in order"), changed), list,
+      el("div", { class: "row", style: "margin-top:10px" }, add),
+      el("details", { style: "margin-top:10px" }, el("summary", {}, "+ New section"), el("div", { class: "row", style: "margin-top:8px" }, newSec, newSecNe,
+        el("button", { class: "btn", onclick: async () => {
+          const r = await adminApi("/api/admin/section", { label_en: newSec.value, label_ne: newSecNe.value, saved_by: who() });
+          if (!r.ok) return showErr(err, r);
+          lib.push({ key: r.data.key, label_en: newSec.value, label_ne: newSecNe.value, questions: 0 }); byKey[r.data.key] = lib[lib.length - 1];
+          items.push(r.data.key); newSec.value = newSecNe.value = ""; mark(); draw(); fillAdd();
+        } }, "Make it")),
+        el("div", { class: "muted", style: "font-size:13px" }, "Save the form, then tap the new section to add its questions."))),
+    el("section", {}, el("div", { class: "grid" }, whoEl, el("label", { class: "f" }, "Note", note)),
+      el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "btn primary", onclick: save }, "Save the form"),
+        el("span", { class: "muted", style: "font-size:13px" }, "Visits already saved keep all their answers."))),
+    hist.length ? el("section", {}, el("details", {}, el("summary", {}, "Earlier versions"), ...hist)) : null);
+  window.onbeforeunload = null;
+}
+
+async function restoreVersion(kind, key, version, then) {
+  const who = adminWho() || prompt("Your name");
+  if (!who || !confirm(`Put back version ${version || "as installed"}? The current one stays in the list of versions.`)) return;
+  const r = await adminApi("/api/admin/restore", { kind, key, version, saved_by: who });
+  if (!r.ok) return alert((r.data.errors || ["Could not put it back"]).join("\n"));
+  forgetForms(); then();
+}
+
+async function adminSection(key, formName) {
+  const f = (await adminApi("/api/admin/form/" + (formName || "follow_up"))).data;
+  let s = f && f.sections && f.sections.find((x) => x.key === key);
+  if (!s) return adminPage(el("div", { class: "empty" }, "Section not found. Save the form first, then open the section."));
+  const err = errBox(), [whoEl, who] = whoField();
+  const t = el("input", { class: "i", value: s.label_en }), tn = el("input", { class: "i", value: s.label_ne });
+  let order = s.questions.map((q) => q.id);
+  const byId = Object.fromEntries(s.questions.map((q) => [q.id, q]));
+  const list = el("div"), editor = el("div");
+  const saveSection = async (msg) => {
+    const r = await adminApi("/api/admin/section/" + key, { label_en: t.value, label_ne: tn.value, order, saved_by: who() });
+    if (!r.ok) return showErr(err, r);
+    forgetForms(); err.replaceChildren(el("div", { class: "muted" }, msg || "Saved."));
+  };
+  const draw = () => list.replaceChildren(...order.map((id, i) => {
+    const q = byId[id];
+    const sub = [TYPE_TEXT[q.datatype] || q.datatype, q.units, q.datatype === "Coded" && q.answers ? q.answers.join(" / ") : "", q.retired ? "retired" : ""].filter(Boolean).join(" · ");
+    const move = async (d) => { [order[i], order[i + d]] = [order[i + d], order[i]]; draw(); await saveSection("Order saved."); };
+    return el("div", { class: "item" + (q.retired ? " retired" : "") },
+      el("div", { class: "grow", onclick: () => questionEditor(editor, q, key, formName, err) },
+        el("div", { class: "t" }, q.name_en), el("div", { class: "s" }, (q.name_ne ? q.name_ne + " · " : "") + sub)),
+      s.single ? null : el("button", { class: "ic", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
+      s.single ? null : el("button", { class: "ic", title: "Move down", disabled: i === order.length - 1, onclick: () => move(1) }, "↓"),
+      el("button", { class: "btn small", onclick: () => questionEditor(editor, q, key, formName, err) }, "Edit"));
+  }));
+  draw();
+  const lockNote = s.fixed && !s.single ? el("div", { class: "muted", style: "font-size:13px" }, "This section has its own screen, so the wording can change but new questions cannot be added.") : null;
+  adminPage(el("div", { class: "muted" }, el("a", { href: `#admin/f/${formName}` }, "← " + (f.label_en || "form"))),
+    el("h2", {}, s.label_en || (s.single ? s.questions[0].name_en : "Untitled section")), err,
+    s.single ? null : el("section", {}, el("div", { class: "grid" }, el("label", { class: "f" }, "Title (English)", t), el("label", { class: "f" }, "शीर्षक (नेपाली)", tn), whoEl),
+      el("div", { style: "margin-top:10px" }, el("button", { class: "btn", onclick: () => saveSection() }, "Save title"))),
+    el("section", {}, el("b", {}, "Questions"), lockNote, list,
+      s.fixed ? null : el("div", { style: "margin-top:10px" }, el("button", { class: "btn", onclick: () => questionEditor(editor, null, key, formName, err) }, "+ Add a question")),
+      editor),
+    s.single ? el("section", {}, whoEl) : null);
+}
+
+function questionEditor(box, q, key, formName, err) {
+  const isNew = !q;
+  q = q || { name_en: "", name_ne: "", datatype: "Text", answers: [], units: "", note: "" };
+  const [whoEl, who] = whoField();
+  const en = el("input", { class: "i", value: q.name_en }), ne = el("input", { class: "i", value: q.name_ne || "" });
+  const type = isNew ? choice(["Text", "Long text", "Number", "Choice", "Date"], "Text") : null;
+  const units = el("input", { class: "i", value: q.units || "", placeholder: "e.g. kg, cm, times a week" });
+  const lo = el("input", { class: "i", inputmode: "decimal", value: q.absolute_low ?? "" }), hi = el("input", { class: "i", inputmode: "decimal", value: q.absolute_high ?? "" });
+  const answers = el("textarea", { class: "i", rows: 4, placeholder: "one choice on each line" }, (q.answers || []).join("\n"));
+  const note = el("input", { class: "i", value: q.note || "" });
+  const retired = el("input", { type: "checkbox", checked: !!q.retired });
+  const e2 = errBox();
+  const dt = () => isNew ? ({ Text: "Text", "Long text": "Text", Number: "Numeric", Choice: "Coded", Date: "Date" })[type.value] : q.datatype;
+  const numBox = el("div", { class: "grid" }, el("label", { class: "f" }, "Unit", units), el("label", { class: "f" }, "Lowest possible number", lo), el("label", { class: "f" }, "Highest possible number", hi));
+  const choiceBox = el("label", { class: "f" }, "Choices, one on each line", answers,
+    !isNew && q.datatype === "Coded" ? el("span", { style: "font-size:12px" }, "A choice you take off still shows on the visits that used it.") : null);
+  const sync = () => { numBox.style.display = dt() === "Numeric" ? "" : "none"; choiceBox.style.display = dt() === "Coded" && !["condition", "medicine"].includes(q.id) ? "" : "none"; };
+  if (type) type.addEventListener("change", sync);
+  sync();
+  box.replaceChildren(el("section", { class: "stack", style: "border-color:var(--accent)" },
+    el("b", {}, isNew ? "New question" : "Edit question"), e2,
+    el("div", { class: "grid" }, el("label", { class: "f" }, "Question (English)", en), el("label", { class: "f" }, "प्रश्न (नेपाली)", ne)),
+    type ? el("label", { class: "f" }, "Kind of answer (cannot change later)", type) : el("div", { class: "muted", style: "font-size:13px" }, "Kind of answer: " + (TYPE_TEXT[q.datatype] || q.datatype)),
+    numBox, choiceBox, el("label", { class: "f" }, "Note for whoever fills it (optional)", note),
+    isNew ? null : el("label", {}, retired, " Retired: no longer asked on new visits (old visits still show it)"),
+    whoEl,
+    el("div", { class: "row" }, el("button", { class: "btn primary", onclick: async () => {
+      const body = { name_en: en.value, name_ne: ne.value, units: units.value, absolute_low: lo.value, absolute_high: hi.value,
+        answers: answers.value.split("\n").map((x) => x.trim()).filter(Boolean), note: note.value, retired: retired.checked, saved_by: who() };
+      const r = isNew ? await adminApi("/api/admin/concept", { ...body, set: key, type: type.value }) : await adminApi("/api/admin/concept/" + q.id, body);
+      if (!r.ok) return showErr(e2, r);
+      forgetForms(); await adminSection(key, formName);
+    } }, isNew ? "Add the question" : "Save the question"), el("button", { class: "btn", onclick: () => box.replaceChildren() }, "Cancel"))));
+  en.focus();
+}
+
+// on the clinic PC: tell Aangan this window is open (and when it closes), so the Aangan icon can stop Aangan
+// when its last window is closed. A minimised window still says so, about once a minute.
+if (!window.REMOTE && !window.AANGAN_LEAVING) {
+  const WID = Math.random().toString(36).slice(2, 12);
+  const here = () => fetch("/api/alive?w=" + WID, { cache: "no-store" }).catch(() => {});
+  here(); setInterval(here, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) here(); });
+  window.addEventListener("pagehide", () => { navigator.sendBeacon && navigator.sendBeacon("/api/bye?w=" + WID, ""); });
+}
+
+if (!window.AANGAN_LEAVING) {
+  fetch("/api/status").then((r) => r.json()).then((s) => {  // shown in the phone's menu, not on the home page
+    window.AANGAN_STATUS = s;
+    window.dispatchEvent(new Event("aangan-status"));
+  });
+  drawTabs();
+  route();
+}
+
+// forms show English and नेपाली together. A form has a small choice at its top, for the moment the screen is handed to a
+// patient; it goes back to both on the next screen.
+function setLang(l) {
+  document.body.dataset.lang = l;
+  document.querySelectorAll(".langsw button").forEach((b) => b.classList.toggle("on", b.dataset.l === l));
+}
+function langChoice() {
+  return el("div", { class: "langsw", title: "Language of this form" },
+    ...[["en", "English"], ["ne", "नेपाली"], ["both", "Both"]].map(([l, t]) =>
+      el("button", { type: "button", "data-l": l, class: document.body.dataset.lang === l ? "on" : "", onclick: () => setLang(l) }, t)));
+}
+try { localStorage.removeItem("lang"); } catch (e) {}
+setLang("both");
+</script>
+</body>
+</html>

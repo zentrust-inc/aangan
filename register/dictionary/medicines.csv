@@ -1,0 +1,52 @@
+as written,generic,class,intent,atc
+acarbose,acarbose,alpha-glucosidase inhibitor,relieve / control,A10BF01
+amlodipine,amlodipine,calcium channel blocker,relieve / control,C08CA01
+aspirin,aspirin,antiplatelet,protect,B01AC06
+atenolol,atenolol,beta-blocker,relieve / control,
+atorvastatin,atorvastatin,statin,relieve / control,C10AA05
+calcium,calcium,supplement,restore,
+cholecalciferol,cholecalciferol,vitamin D,restore,A11CC05
+clopidogrel,clopidogrel,antiplatelet,protect,B01AC04
+domperidone,domperidone,GI,relieve / control,
+empagliflozin,empagliflozin,SGLT2,relieve / control,A10BK03
+febuxostat,febuxostat,gout (urate lowering),relieve / control,M04AA03
+fenofibrate,fenofibrate,fibrate,relieve / control,
+finasteride,finasteride,prostate,relieve / control,
+formoterol + budesonide,formoterol + budesonide,inhaler,relieve / control,R03AK07
+furosemide,furosemide,diuretic,relieve / control,C03CA01
+gliclazide,gliclazide,sulfonylurea,relieve / control,A10BB09
+glimepiride,glimepiride,sulfonylurea,relieve / control,A10BB12
+glimepiride + metformin,glimepiride + metformin,sulfonylurea + biguanide,relieve / control,A10BB12|A10BA02
+glyceryl trinitrate,glyceryl trinitrate,nitrate,relieve / control,C01DA02
+human insulin,human insulin,rapid insulin,replace,A10AB01
+human insulin 30/70,human insulin 30/70,premixed insulin,replace,A10AD01
+hydrochlorothiazide,hydrochlorothiazide,diuretic,relieve / control,
+insulin aspart,insulin aspart,rapid insulin,replace,A10AB05
+insulin aspart + insulin aspart protamine,insulin aspart + insulin aspart protamine,premixed insulin,replace,A10AD05
+insulin degludec,insulin degludec,basal insulin,replace,A10AE06
+insulin degludec + insulin aspart,insulin degludec + insulin aspart,basal insulin,replace,A10AE06
+insulin glargine,insulin glargine,basal insulin,replace,A10AE04
+insulin lispro,insulin lispro,rapid insulin,replace,A10AB04
+irbesartan,irbesartan,ARB,relieve / control,C09CA04
+linagliptin,linagliptin,DPP-4,relieve / control,A10BH05
+linagliptin + metformin,linagliptin + metformin,DPP-4 + biguanide,relieve / control,A10BH05|A10BA02
+losartan,losartan,ARB,relieve / control,C09CA01
+mecobalamin,mecobalamin,vitamin B12,restore,B03BA05
+metformin,metformin,biguanide,relieve / control,A10BA02
+metformin + glimepiride,metformin + glimepiride,biguanide + sulfonylurea,relieve / control,A10BA02|A10BB12
+metformin + sitagliptin,metformin + sitagliptin,biguanide + DPP-4,relieve / control,A10BA02|A10BH01
+metformin sr,metformin sr,biguanide,relieve / control,
+methylcobalamin,methylcobalamin,vitamin B12,restore,B03BA05
+metoprolol,metoprolol,beta-blocker,relieve / control,C07AB02
+pantoprazole,pantoprazole,PPI,relieve / control,A02BC02
+pregabalin,pregabalin,nerve pain,relieve / control,
+repaglinide,repaglinide,meglitinide,relieve / control,A10BX02
+rosuvastatin,rosuvastatin,statin,relieve / control,C10AA07
+s-amlodipine,s-amlodipine,calcium channel blocker,relieve / control,C08CA01
+sitagliptin,sitagliptin,DPP-4,relieve / control,A10BH01
+sitagliptin + metformin,sitagliptin + metformin,DPP-4 + biguanide,relieve / control,A10BH01|A10BA02
+spironolactone,spironolactone,diuretic,relieve / control,
+tamsulosin,tamsulosin,prostate,relieve / control,G04CA02
+telmisartan,telmisartan,ARB,relieve / control,C09CA07
+thyroxine,thyroxine,thyroid,replace,H03AA01
+voglibose,voglibose,alpha-glucosidase inhibitor,relieve / control,A10BF03

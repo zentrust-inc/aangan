@@ -1,0 +1,134 @@
+# Aangan (आँगन)
+
+The clinic's side of a pair of apps. **Abhilekh (अभिलेख)** is the patient's record on their phone;
+**Aangan** is the courtyard where the clinic sits with the patient and looks at their whole story together.
+
+Aangan is a patient register for a clinic or a solo doctor, with one search box and one page per patient.
+It runs on the clinic PC and works fully offline. Anyone may download it from this repository and run it.
+
+Aangan is the same for every clinic. A clinic's own way of working is made of settings and data, made in Aangan's
+own screens: its name, its clinic-number prefix, its forms, its Google account. It is never a change to the code.
+
+**No patient data ever goes into this repository.**
+The repository holds code and made-up test patients only; a test fails if any spreadsheet, PDF, image or
+database file is committed, or if one clinic's name or account appears in the code.
+
+## Start (Windows)
+
+1. Download or clone this folder onto the clinic PC.
+2. Double-click **Start Aangan.bat**. The first start sets up the Python packages, copies
+   `config.example.ini` to `config.ini`, and opens Aangan in your browser at `http://127.0.0.1:8765/`
+   (only this PC can open it).
+3. Open `config.ini` and set:
+   - `clinic_name`: shown in the title of Aangan's window.
+   - `clinic_prefix`: put before every clinic number, e.g. `C-` gives C-00001. Choose it before the first
+     patient; numbers already given never change.
+   - `data_dir`: where the register (one file), the papers and the daily backups are kept.
+     The default is `C:\Aangan\Register`.
+   - Optional: `drug_index` (the DDA Nepal registered-drug list, a `.zip`, for medicine names while typing),
+     `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
+     (for Sync, below).
+4. Close Aangan and start it again, so it reads the new settings.
+
+**The Aangan icon** (once: double-click **Make desktop shortcut.bat**): puts the tree icon on the desktop and in the
+Start menu, with the keys Ctrl + Alt + A. It opens Aangan in its own window, starting it if needed, with no black
+window; closing that window stops Aangan a few seconds later (a Sync still running is finished first). Nothing starts
+with Windows. Messages go to `aangan.log` in the register folder.
+
+While Aangan is open it copies `register.db` once a day into `backups` inside the register folder (the last 30 are
+kept), with the papers, and also into `backup_dir` if you set one.
+
+## Entering patients and visits
+
+- **+** (next to the search box) opens the New patient form. Short lists are tap buttons; dates can be typed in AD
+  or BS.
+- **Address**: Province → District → Municipality → Ward dropdowns (all 753 local levels, English and Nepali, from
+  [local-states-nepal](https://github.com/sagautam5/local-states-nepal), MIT), or type a few letters in
+  *Find place*. Tole suggestions come from the clinic's own records.
+- **Medicines** (Bahmni-style drug orders): the medicine (a short common list of generic names, then generic +
+  strength + form, then brands from the DDA register if `drug_index` is set), dose pattern like `1-0-1-0-0`, unit,
+  how often, with food, route, what for, start, how long, stop + reason. One-tap favourites are learnt from the
+  clinic's own use. A follow-up carries over *Medicines now*; change what changed, press **Stop** for what stopped.
+  Allergies are recorded as the patient tells them.
+- **Lab reports**: **+ Lab report (type in)** on a patient's page, with the lab's name as printed.
+- **Papers**: *+ Add document* on a patient's page takes photos or PDFs (several pages = one paper), from this PC
+  or from a phone on the clinic Wi-Fi (*Photo from phone*). Photos are cut out, straightened and whitened; check
+  each page. *Replace* keeps the old copy; *Remove* hides with a reason. Files are kept in `documents` inside the
+  register folder and copied with the backups.
+- **+ New visit** opens the follow-up form (vitals, main complaint, allergies, medicines and assessment open; the
+  rest one tap away). **Edit** keeps the old value under *Corrections*; nothing is ever deleted.
+- Every patient gets a permanent clinic number (the clinic's prefix and five digits), shown and searchable.
+
+## The patient page and search
+
+- **Search**: name, any part of a phone number, clinic number, address, referred by, accompanied by, profession,
+  family history, medicines (also by generic name and class), allergies, diagnoses, main complaint, visit notes,
+  papers and lab tests. Every word must match; spelling variants (Shrestha/Shresta) and Nepali letters
+  (कालीमाटी → Kalimati) match too. The tabs (All, Patient, Diagnosis, Medication, Symptoms, Lab test, Notes)
+  narrow the results.
+- **Patient page**: details, **Story so far** (one row per long-term condition: known since, first medicine and
+  when it started, what changed, taking now; made from what was typed, and *Correct* saves only what changed),
+  medication history, visits, values by visit (blank stays blank; no colours or labels), papers and corrections.
+
+## Changing the forms (superadmin)
+
+Aangan comes with the usual clinic forms, borrowed in shape from Bahmni/OpenMRS:
+**New patient** (who, address, social details, vitals, main complaint, history, illnesses, allergies, medicines,
+examination, assessment and plan), **Follow-up visit**, **Vitals only** and **Lab report**.
+
+Tap **Forms** at the top of the page. The first time, set a superadmin PIN (6 to 12 digits); after that the PIN
+opens the Forms screen for 30 minutes. The first time the Forms screen opens it asks how to start: **the usual
+forms**, or **blank** (only a New patient form with the Who section; build the rest yourself). Either way, every
+form can be changed, taken out of use, or put back as installed. At least one form that registers a new patient
+(with the Who section) always stays in use. There you can make new forms, add, remove and reorder sections, add
+questions (text, long text, number, choice, date), and change the English and Nepali wording and the answer choices.
+
+- Every save is a new version in `register.db`; earlier versions can be put back.
+  `forms.csv` and `concepts.csv` are never written, so updating Aangan keeps your changes.
+- Nothing is deleted: a question you take off is retired, so old visits still show it, and a choice you take off
+  still counts on the visits that used it.
+- Forgot the PIN? In this folder run `python -m register reset-pin`, then set a new one.
+
+## Sync: the locked copy in the clinic's Google Drive (phone app and off-site backup)
+
+The register stays on this PC. **Sync** (top of the page) sends a locked copy to a folder "Aangan mirror" in the
+clinic's own Google Drive: every patient's page (the index the phone app reads), the whole register (the off-site
+backup; Google keeps earlier versions for 30 days) and each page of each paper once. Every file is locked with
+AES-256-GCM before it leaves the PC; file names are random. Aangan asks Google only for `drive.file`, so it sees its
+own files and nothing else in the Drive.
+
+Set up once:
+1. In Google Cloud, make a project for the clinic with the Drive API on and a *Desktop app* OAuth client (scope
+   `drive.file`). Save its JSON as `google-client.json` in the register folder. Never in Drive, e-mail or any AI.
+2. Set `google_account` in `config.ini` to the clinic's Google account (optional: it only fills in the sign-in page).
+3. Sync → **Connect Google Drive**, and sign in with that account.
+4. Sync → **Show and print the recovery key**; keep the paper at home. The clinic key itself is `clinic-key.json`
+   in the register folder and never leaves the PC except to the phones you add.
+
+Then click **Sync now** before shutting down. The first sync sends every paper once and takes long; later ones send
+only the day's new papers.
+
+**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org` on the phone, install it, and scan the code
+from Sync → **Show the code to add a phone**. The phone reads the locked copy with its own PIN, and what is saved on
+it reaches the PC at the next Sync. The phone signs in to Google through that site's own Google client; it can open
+only the copy in the Google account it signs in with.
+
+## Development
+
+```
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q tests
+```
+The tests type a small made-up clinic in through Aangan's own saving code. The browser tests need Chromium and
+Playwright; they are skipped when Chromium is not installed.
+
+## Licence
+
+Copyright © 2026 Zen Healthcare.
+
+Aangan is free software under the GNU Affero General Public License, version 3 (see `LICENSE`).
+Anyone may run, study, change and share it; anyone who offers a changed version to others over a network
+must offer them its source code too.
+
+Aangan records and shows what the clinic enters. It gives no medical advice and makes no diagnosis.
+It comes with no warranty (sections 15 and 16 of the licence); each clinic is responsible for its own records.

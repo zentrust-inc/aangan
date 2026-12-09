@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zentrust-inc/zentrust-codes/exchange/zentrust.exchange.v1.schema.json",
+  "title": "zentrust.exchange.v1",
+  "description": "What Abhilekh and the Register pass to each other. Built on abhilekh.export.v1. The receiver keeps the message exactly as it came, then maps it. Nothing is overwritten.",
+  "type": "object",
+  "required": ["format", "made_at", "from", "link_id", "kind"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "zentrust.exchange.v1"},
+    "codes_version": {"type": "string", "description": "Version tag of zentrust-codes the sender used, e.g. v0.1.0"},
+    "made_at": {"type": "string", "format": "date-time"},
+    "from": {"enum": ["abhilekh", "register"]},
+    "link_id": {"type": "string", "minLength": 8, "description": "Opaque id of the patient-clinic link. Never a phone number or a name."},
+    "kind": {"enum": ["told", "papers", "medicines", "from_clinic"]},
+    "told": {"$ref": "#/$defs/told"},
+    "papers": {"type": "array", "items": {"$ref": "#/$defs/paper"}},
+    "medicines": {"type": "array", "items": {"$ref": "#/$defs/medicine"}},
+    "from_clinic": {"$ref": "#/$defs/from_clinic"}
+  },
+  "allOf": [
+    {"if": {"properties": {"kind": {"const": "told"}}}, "then": {"required": ["told"]}},
+    {"if": {"properties": {"kind": {"const": "papers"}}}, "then": {"required": ["papers"]}},
+    {"if": {"properties": {"kind": {"const": "medicines"}}}, "then": {"required": ["medicines"]}},
+    {"if": {"properties": {"kind": {"const": "from_clinic"}}}, "then": {"required": ["from_clinic"]}}
+  ],
+  "$defs": {
+    "date_loose": {"type": "string", "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$", "description": "YYYY, YYYY-MM or YYYY-MM-DD"},
+    "photo": {
+      "type": "object", "required": ["sha256", "mime"], "additionalProperties": false,
+      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "mime": {"type": "string"}}
+    },
+    "told": {
+      "type": "object", "required": ["source", "entered_by", "date", "answers"], "additionalProperties": false,
+      "properties": {
+        "source": {"const": "Told by the patient · not from a paper"},
+        "entered_by": {"enum": ["patient", "family helper"]},
+        "date": {"type": "string", "format": "date"},
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["code", "answer"], "additionalProperties": false,
+            "properties": {
+              "code": {"type": "string", "description": "A concept id from concepts.csv"},
+              "answer": {"type": ["string", "number", "boolean"]},
+              "note": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "paper": {
+      "type": "object", "required": ["date_as_written", "photo"], "additionalProperties": false,
+      "description": "A paper exactly as the patient confirmed it in Abhilekh. Values stay as printed.",
+      "properties": {
+        "title": {"type": ["string", "null"]},
+        "facility": {"type": ["string", "null"]},
+        "clinician": {"type": ["string", "null"]},
+        "date_as_written": {"type": ["string", "null"]},
+        "confirmed_at": {"type": ["string", "null"], "format": "date-time"},
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["test", "value"], "additionalProperties": false,
+            "properties": {
+              "test": {"type": "string", "description": "As printed"},
+              "value": {"type": "string", "description": "As printed, never converted"},
+              "unit": {"type": ["string", "null"]},
+              "range": {"type": ["string", "null"]},
+              "flag": {"type": ["string", "null"], "description": "Only a flag the lab printed"},
+              "code": {"type": ["string", "null"], "description": "labs.csv code, only when a person confirmed the match"}
+            }
+          }
+        },
+        "medicines": {"type": "array", "items": {"$ref": "#/$defs/medicine"}},
+        "photo": {"$ref": "#/$defs/photo"}
+      }
+    },
+    "medicine": {
+      "type": "object", "required": ["as_written"], "additionalProperties": false,
+      "properties": {
+        "as_written": {"type": "string"},
+        "strength": {"type": ["string", "null"]},
+        "dose": {"type": ["string", "null"]},
+        "duration": {"type": ["string", "null"]},
+        "start": {"$ref": "#/$defs/date_loose"},
+        "stop": {"$ref": "#/$defs/date_loose"},
+        "calendar": {"enum": ["AD", "BS"]},
+        "source": {"enum": ["paper", "Told by the patient · not from a paper"]},
+        "photo": {"$ref": "#/$defs/photo"}
+      }
+    },
+    "from_clinic": {
+      "type": "object", "required": ["clinic", "visit_date", "paper"], "additionalProperties": false,
+      "description": "The visit paper. It becomes one of the patient's papers in Abhilekh, labelled From clinic.",
+      "properties": {
+        "clinic": {"type": "string"},
+        "visit_date": {"type": "string", "format": "date"},
+        "doctor": {"type": "string"},
+        "paper": {"$ref": "#/$defs/photo", "description": "The PDF of the visit paper"},
+        "medicine_changes": {"type": "array", "items": {"type": "object", "required": ["action", "medicine"], "properties": {"action": {"enum": ["started", "changed", "stopped"]}, "medicine": {"$ref": "#/$defs/medicine"}, "reason": {"type": "string"}}}},
+        "note": {"type": "string"},
+        "next_check": {"$ref": "#/$defs/date_loose"}
+      }
+    }
+  }
+}
