@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aangan · आँगन</title>
+<link rel="stylesheet" href="/form-editor.css">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-aangan.ico" sizes="any">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
@@ -1198,7 +1199,7 @@ function medicinesView(m) {
   return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
 }
 
-async function showForm(formName, { pid, eid, preview, onClosePreview }) {
+async function showForm(formName, { pid, eid, preview, previewHost }) {
   document.body.classList.add("patient");
   let patient = null, enc = null;
   if (pid) {
@@ -1309,10 +1310,9 @@ async function showForm(formName, { pid, eid, preview, onClosePreview }) {
       formBody.addEventListener(event, () => refreshManagedForm(managed, getters));
     refreshManagedForm(managed, getters);
   }
-  $("#main").replaceChildren(
-    preview ? el("div", { class: "row" }, builderBtn("Back to editor", onClosePreview),
-      builderBtn("Phone width", () => formBody.classList.add("form-preview-phone")),
-      builderBtn("PC width", () => formBody.classList.remove("form-preview-phone"))) :
+  if (previewHost && !previewHost.isConnected) return;
+  (previewHost || $("#main")).replaceChildren(
+    previewHost ? null :
       el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
     langChoice(),
     el("h2", { class: "p-name", style: "margin-top:10px" }, title),
@@ -1322,7 +1322,7 @@ async function showForm(formName, { pid, eid, preview, onClosePreview }) {
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
     formBody,
     preview ? null : el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
-  window.scrollTo(0, 0);
+  if (!previewHost) window.scrollTo(0, 0);
 }
 
 // ---------------- Sync: the locked copy in Google Drive ----------------
