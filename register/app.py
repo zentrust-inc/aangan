@@ -26,7 +26,7 @@ NEVER_OPENED = 120      # seconds to wait for the first window
 
 def running(port: int) -> bool:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=2) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/alive", timeout=2) as r:
             return r.status == 200
     except OSError:
         return False
