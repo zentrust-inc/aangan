@@ -13,9 +13,9 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-clinic-forms-1";
+const SHELL = "aangan-shell-clinic-forms-2";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
-  "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/form-builder.js", "/clinic-accounts.js",
+  "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js",
   "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
