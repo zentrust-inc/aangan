@@ -10,13 +10,14 @@ import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import CookieError, SimpleCookie
 
 import datetime as dt
 import glob
 import secrets
 import shutil
 
-from . import bs
+from . import accounts, bs, builder
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -206,7 +207,7 @@ def busy() -> bool:
 
 
 def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | None = None,
-                 db_path: str | None = None):
+                 db_path: str | None = None, require_accounts: bool = False):
     data_dir = os.path.dirname(os.path.abspath(db_path)) if db_path else None
     pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
     formdefs.load(con)  # what the superadmin changed in the Forms screen
@@ -214,17 +215,63 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
         def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
             pass
 
-        def _send(self, code: int, body: bytes, ctype: str):
+        def _send(self, code: int, body: bytes, ctype: str, cookie=None):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if cookie is not None:
+                self.send_header("Set-Cookie", f"{accounts.COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Strict" +
+                                 ("; Max-Age=0" if not cookie else ""))
             self.end_headers()
             self.wfile.write(body)
 
-        def _json(self, obj, code: int = 200):
-            self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode(), "application/json; charset=utf-8")
+        def _json(self, obj, code: int = 200, cookie=None):
+            self._send(code, json.dumps(obj, ensure_ascii=False, default=str).encode(), "application/json; charset=utf-8", cookie)
+
+        def _session_token(self):
+            try:
+                entry = SimpleCookie(self.headers.get("Cookie", "")).get(accounts.COOKIE)
+            except CookieError:
+                return None
+            return entry.value if entry else None
+
+        def _session(self):
+            configured = accounts.configured(con)
+            return {"required": require_accounts or configured, "configured": configured,
+                    "user": accounts.session(con, self._session_token(), touch=False),
+                    "legacy_pin": not configured and formdefs.has_pin(con)}
+
+        def _session_write(self, action, body):
+            if action == "logout":
+                accounts.logout(con, self._session_token())
+                return self._json({"ok": True}, cookie="")
+            try:
+                if action == "setup":
+                    actor, token = accounts.bootstrap(con, body)
+                elif action == "login":
+                    actor, token = accounts.login(con, body)
+                else:
+                    return self._json({"errors": ["Session action not found."]}, 404)
+            except ValueError as exc:
+                return self._json({"errors": [str(exc)]}, 400)
+            return self._json({"user": actor}, cookie=token)
+
+        def _authorize(self, parts):
+            """Return the clinic actor, or send the error and signal the caller to stop."""
+            if not (require_accounts or accounts.configured(con)):
+                return None, True
+            actor = accounts.session(con, self._session_token())
+            if not actor:
+                self._json({"errors": ["Sign in to Aangan."]}, 401)
+                return None, False
+            owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"])
+            owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
+            if owner_only and actor["role"] != "owner":
+                self._json({"errors": ["Only the clinic owner can open this."]}, 403)
+                return actor, False
+            return actor, True
 
         def _file(self, path: str | None):
             if not path or not os.path.isfile(path):
@@ -244,6 +291,21 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             with lock:
                 if not parts:
                     return self._file(os.path.join(STATIC, "index.html"))
+                if parts == ["api", "session"]:
+                    return self._json(self._session())
+                actor = None
+                if (parts[0] in {"api", "page", "enrol", "recovery-key", "oauth2callback"}
+                        and parts not in (["api", "alive"], ["api", "bs-calendar"])):
+                    actor, allowed = self._authorize(parts)
+                    if not allowed:
+                        return
+                if actor and parts == ["api", "accounts"]:
+                    return self._json(accounts.users(con))
+                if actor and parts == ["api", "accounts", "audit"]:
+                    cursor = (qs.get("before") or [""])[0]
+                    return self._json([dict(row) for row in con.execute(
+                        "SELECT * FROM clinic_audit WHERE id<? ORDER BY id DESC LIMIT 100",
+                        (int(cursor) if cursor.isdigit() else 9223372036854775807,))])
                 if len(parts) == 2 and parts[0] == "api" and parts[1] in READ_API:
                     return self._json(READ_API[parts[1]](con))
                 if parts == ["api", "search"]:
@@ -315,10 +377,16 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     f = dic.form(parts[2])
                     return self._json(f) if f else self._json({"error": "not found"}, 404)
                 if parts == ["api", "admin", "status"]:
-                    return self._json({"has_pin": formdefs.has_pin(con), "signed_in": formdefs.check(self.headers.get("X-Admin-Token"))})
+                    return self._json({"has_pin": formdefs.has_pin(con), "signed_in": bool(actor) or formdefs.check(self.headers.get("X-Admin-Token"))})
                 if parts[:2] == ["api", "admin"]:
-                    if not formdefs.check(self.headers.get("X-Admin-Token")):
+                    if not actor and not formdefs.check(self.headers.get("X-Admin-Token")):
                         return self._json({"errors": ["superadmin PIN needed"]}, 401)
+                    if parts[2:3] == ["builder"]:
+                        try:
+                            result = builder.api_get(con, parts[3:], qs)
+                            return self._json(result, 404 if result.get("errors") else 200)
+                        except (ValueError, TypeError, KeyError) as exc:
+                            return self._json({"errors": [str(exc)]}, 400)
                     if parts == ["api", "admin", "forms"]:
                         return self._json(formdefs.forms_list())
                     if parts == ["api", "admin", "library"]:
@@ -343,7 +411,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             host = (self.headers.get("Host") or "").split(":")[0]
             origin = self.headers.get("Origin") or ""
             # only this page may write: same host, and an Origin header from the loopback address
-            if host not in ("127.0.0.1", "localhost") or not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+            if host not in ("127.0.0.1", "localhost") or origin != "http://" + (self.headers.get("Host") or ""):
                 return self._send(403, b"forbidden", "text/plain")
             if self.path.startswith("/api/bye?w="):  # a window closing (sent as it closes, so not JSON)
                 with WINDOWS_LOCK:
@@ -359,14 +427,42 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self._json({"errors": ["bad request"]}, 400)
+            if not isinstance(body, dict):
+                return self._json({"errors": ["Expected a JSON object."]}, 400)
             parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
             with lock:
+                if len(parts) == 3 and parts[:2] == ["api", "session"]:
+                    return self._session_write(parts[2], body)
+                actor, allowed = self._authorize(parts)
+                if not allowed:
+                    return
+                if actor and parts[:2] == ["api", "accounts"]:
+                    try:
+                        if len(parts) == 2:
+                            return self._json(accounts.create(con, actor, body))
+                        if len(parts) == 3 and parts[2].isdigit():
+                            return self._json(accounts.update(con, actor, int(parts[2]), body))
+                    except ValueError as exc:
+                        return self._json({"errors": [str(exc)]}, 400)
+                    return self._json({"errors": ["Account action not found."]}, 404)
                 if parts[:2] == ["api", "admin"]:
-                    res = self._admin(parts[2:], body)
+                    res = self._admin(parts[2:], body, actor)
                     return self._json(res, 401 if res.get("signin") else 400 if res.get("errors") else 200)
-                res = saving.apply(con, "/" + "/".join(parts), body, docs_dir) if saving.PHONE_PATHS.match("/" + "/".join(parts)) else None
+                path = "/" + "/".join(parts)
+                if saving.PHONE_PATHS.fullmatch(path) and actor and not accounts.can_save(con, actor, path, body):
+                    return self._json({"errors": ["Your role cannot make this change."]}, 403)
+                res = saving.apply(con, path, body, docs_dir, actor=actor) if saving.PHONE_PATHS.fullmatch(path) else None
                 if res is not None:
                     pass
+                elif len(parts) == 4 and parts[:2] == ["api", "encounter"] and parts[2].isdigit() and parts[3] == "sign":
+                    if not actor or actor["role"] not in {"owner", "doctor"}:
+                        return self._json({"errors": ["Only a doctor or owner can sign notes."]}, 403)
+                    res = entries.sign(con, int(parts[2]), actor)
+                elif parts == ["api", "backup"] and db_path and data_dir:
+                    made = backup(db_path, [os.path.join(data_dir, "backups")])
+                    with con:
+                        accounts.audit(con, actor, "backup.created", "clinic")
+                    res = {"ok": bool(made), "copies": len(made)}
                 elif parts == ["api", "mirror", "sync"] and data_dir and db_path:
                     if mirror.STATUS.as_dict()["state"] == "running":
                         res = {"ok": True, "already": True}
@@ -382,19 +478,27 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                         "take_in_fn": take_in_fn(con, lock, data_dir, docs_dir)}).start()
                             res = {"ok": True}
                 elif parts == ["api", "snap"]:
+                    if actor and actor["role"] not in {"owner", "doctor"}:
+                        return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     key = body.get("patient_key") or ""
                     res = snap.open_code(key, self.server.server_address[1] + 1) if con.execute(
                         "SELECT 1 FROM patients WHERE key=?", (key,)).fetchone() else {"errors": ["patient not found"]}
                 elif len(parts) == 4 and parts[:2] == ["api", "snap"] and parts[3] == "close":
+                    if actor and actor["role"] not in {"owner", "doctor"}:
+                        return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     res = snap.close(parts[2])
                 elif len(parts) == 4 and parts[:2] == ["api", "outbox"] and parts[3] in ("apply", "dismiss"):
-                    res = outbox.resolve(con, parts[2], parts[3], docs_dir)
+                    if actor and actor["role"] not in {"owner", "doctor"}:
+                        return self._json({"errors": ["Only a clinician can review device changes."]}, 403)
+                    res = outbox.resolve(con, parts[2], parts[3], docs_dir, actor=actor)
                 else:
                     return self._send(404, b"not found", "text/plain")
             return self._json(res, 400 if res.get("errors") else 200)
 
-        def _admin(self, parts: list[str], body: dict) -> dict:
+        def _admin(self, parts: list[str], body: dict, actor=None) -> dict:
             """The Forms screen. Everything except setting up and signing in needs the superadmin's token."""
+            if actor and parts != ["start"] and parts[:1] != ["builder"]:
+                return {"errors": ["Use the production form editor or named clinic account controls."]}
             if parts == ["setup"]:
                 return formdefs.setup_pin(con, str(body.get("pin") or ""))
             if parts == ["login"]:
@@ -403,8 +507,15 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if parts == ["logout"]:
                 formdefs.logout(token)
                 return {"ok": True}
-            if not formdefs.check(token):
+            if not actor and not formdefs.check(token):
                 return {"errors": ["superadmin PIN needed"], "signin": True}
+            if actor:
+                body = {**body, "saved_by": accounts.name(actor)}
+            if parts[:1] == ["builder"]:
+                try:
+                    return builder.api_post(con, parts[1:], body, actor or formdefs._who(body))
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+                    return {"errors": [str(exc)]}
             if parts == ["pin"]:
                 return formdefs.change_pin(con, str(body.get("old") or ""), str(body.get("new") or ""))
             if parts == ["forms"]:
@@ -420,7 +531,11 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if len(parts) == 2 and parts[0] == "concept":
                 return formdefs.save_concept(con, parts[1], body)
             if parts == ["start"]:
-                return formdefs.choose_start(con, body)
+                result = formdefs.choose_start(con, body)
+                if result.get("ok"):
+                    with con:
+                        accounts.audit(con, actor, "form.start_selected", "clinic", result["choice"])
+                return result
             if parts == ["restore"]:
                 return formdefs.restore(con, body)
             return {"errors": ["not found"]}
@@ -467,7 +582,7 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
         daily()
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
     lock = threading.Lock()
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path))
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True))
     data_dir = os.path.dirname(os.path.abspath(db_path))
     threading.Thread(target=take_in_at_start, args=(con, lock, data_dir, docs_dir), daemon=True).start()
     return httpd
@@ -505,7 +620,7 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 .qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
 #hide{font-size:15px;padding:6px 14px}</style></head><body>
 <h1>Add a phone or notebook</h1>
-<ol><li>On the phone, open the Aangan app (clinic.abhilekh.org) and tap <b>Scan the code on the clinic PC</b>.</li>
+<ol><li>On the phone, open clinic.abhilekh.org/remote/connect/ and tap <b>Scan the code on the clinic PC</b>.</li>
 <li>Point the phone at this code. Then choose a PIN on the phone.</li>
 <li>Close this page when done.</li></ol>
 <div class="qr" id="qr">{QR}</div>
