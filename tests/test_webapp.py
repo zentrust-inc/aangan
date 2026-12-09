@@ -17,7 +17,7 @@ from register import outbox as outbox_mod  # noqa: E402
 from test_mirror import FakeDrive  # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "register", "static")
-CHROME = shutil.which("google-chrome") or shutil.which("chromium")
+CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 playwright = pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.skipif(not CHROME, reason="no browser here")
 
@@ -108,6 +108,39 @@ def synced(tmp_path):
 def menu(pg, item):
     pg.click(".rmenu-btn")
     pg.click(f".rmenu >> text={item}")
+
+
+def test_public_demo_isolated_from_the_clinic(synced):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        page = browser.new_page()
+        writes = []
+        page.on("request", lambda request: writes.append(request.url) if request.method == "POST" else None)
+        demo = synced["url"] + "?demo=1"
+        page.goto(demo)
+        page.get_by_role("heading", name="Sample patients").wait_for()
+        page.get_by_role("link", name="Sita Maharjan", exact=False).click()
+        page.get_by_role("heading", name="Sita Maharjan").wait_for()
+        page.get_by_role("link", name="+ Lab report (type in)", exact=True).click()
+        page.get_by_role("heading", name="Lab report · Sita Maharjan").wait_for()
+        result = page.evaluate("""async () => {
+          const prior = await AanganDemo.request('/api/patient/1').then(r => r.json());
+          const response = await AanganDemo.request('/api/encounter', { method: 'POST', body: JSON.stringify({
+            form: 'lab_report', patient_key: prior.patient.key, date: '2024-01-02', values: { hba1c: 7 }
+          }) });
+          const updated = await AanganDemo.request('/api/patient/1').then(r => r.json());
+          return [response.ok, updated.encounters.length - prior.encounters.length, updated.labs.find(r => r.code === 'hba1c').values['2024-01-02']];
+        }""")
+        assert result == [True, 1, 7]
+        page.goto(demo)
+        page.get_by_role("heading", name="Sample patients").wait_for()
+        assert page.evaluate("""async () => {
+          const record = await AanganDemo.request('/api/patient/1').then(r => r.json());
+          return record.encounters.some(e => e.date === '2024-01-02');
+        }""") is False
+        assert not writes
+        assert page.get_by_role("link", name="Open your clinic").get_attribute("href") == "/remote/"
+        browser.close()
 
 
 def enrol(pg, url, key):

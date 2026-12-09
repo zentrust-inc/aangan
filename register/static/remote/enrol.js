@@ -31,7 +31,7 @@
     const w = await worker();
     const r = await tell(w, { type: "unlock", key });
     if (!r.ok) throw new Error(r.error === "no records on this device yet" ? "No records on this device yet." : "The records could not be opened: " + r.error);
-    location.replace("/");
+    location.replace("/?clinic=1");
   }
 
   async function download(key, btn) {

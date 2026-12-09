@@ -13,6 +13,16 @@ own screens: its name, its clinic-number prefix, its forms, its Google account. 
 The repository holds code and made-up test patients only; a test fails if any spreadsheet, PDF, image or
 database file is committed, or if one clinic's name or account appears in the code.
 
+## Browser demo
+
+[Try Aangan](https://clinic.abhilekh.org/) with fictional patients. You can search, open records, and try
+registering a patient or recording a visit. Changes stay in the current tab and reset on reload.
+Clinics can open their locked copy from [Open your clinic](https://clinic.abhilekh.org/remote/).
+
+To preview the demo during development, run `python -m http.server 8767 --bind 127.0.0.1 --directory register/static`
+and open `http://127.0.0.1:8767/?demo=1`. When the synthetic fixture or bundled forms change, run
+`python tools/build_demo.py` and include the refreshed snapshot with the change.
+
 ## Start (Windows)
 
 1. Download or clone this folder onto the clinic PC.

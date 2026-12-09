@@ -13,8 +13,9 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-6";
-const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
+const SHELL = "aangan-shell-7";
+const CLINIC = "/?clinic=1";
+const SHELL_FILES = ["/", CLINIC, "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
@@ -256,12 +257,13 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;                     // Google: never touched here
   const p = url.pathname;
-  const ours = p.startsWith("/api/") || /^\/page\//.test(p) || (e.request.mode === "navigate" && (p === "/" || p === "/index.html"));
+  const clinicPage = e.request.mode === "navigate" && (p === "/" || p === "/index.html") && url.searchParams.has("clinic");
+  const ours = p.startsWith("/api/") || /^\/page\//.test(p) || clinicPage;
   if (ours) {
     e.respondWith((async () => {
       const r = await answer(e.request, url, e.clientId, e.resultingClientId);
       if (r) return r;
-      return fetch(e.request).catch(() => caches.match("/"));    // the screens themselves
+      return fetch(e.request).catch(() => caches.match(CLINIC));    // the screens themselves
     })());
     return;
   }

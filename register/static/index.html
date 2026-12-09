@@ -13,10 +13,20 @@
 // The same screens run on the clinic PC and, from the locked copy, on phones and notebooks (clinic.abhilekh.org).
 // There, a service worker answers every request these screens make (register/static/sw.js); things that only the
 // clinic PC can do are hidden (class "pc-only").
-window.REMOTE = location.hostname === "clinic.abhilekh.org" || !!window.AANGAN_FORCE_REMOTE;
-if (window.REMOTE) {
+const hosted = location.hostname === "clinic.abhilekh.org";
+const query = new URLSearchParams(location.search);
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.DEMO = !window.AANGAN_FORCE_REMOTE && (query.get("demo") === "1" || (hosted && !query.has("clinic") && !installed));
+window.REMOTE = !window.DEMO && (hosted || !!window.AANGAN_FORCE_REMOTE);
+if (window.DEMO) {
+  document.documentElement.classList.add("demo");
+  document.querySelector('link[rel="manifest"]').remove();
+  document.write('<script src="/remote/search.js"><\/script><script src="/demo.js"><\/script>');
+} else if (window.REMOTE) {
   document.documentElement.classList.add("remote");
-  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/remote/"); }
+  if ((hosted && !query.has("clinic")) || !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
+    window.AANGAN_LEAVING = true; location.replace("/remote/");
+  }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
 }
 </script>
@@ -176,7 +186,10 @@ if (window.REMOTE) {
   .adm .retired .t { text-decoration: line-through; color: var(--muted); }
   .adm details summary { cursor: pointer; color: var(--accent); }
   .vforms { display: flex; gap: 8px; flex-wrap: wrap; }
-  html.remote .pc-only { display: none !important; }
+  html.remote .pc-only, html.demo .pc-only, html.demo .demo-off, html:not(.demo) .demo-only { display: none !important; }
+  .demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px;
+    margin: 0 0 14px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+  .demo-banner a { white-space: nowrap; }
   /* the phone's few extras, in one menu in the corner */
   .rmenu { position: fixed; top: 10px; right: 10px; z-index: 20; text-align: right; }
   .rmenu-btn { font: inherit; font-size: 22px; line-height: 1; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
@@ -260,6 +273,10 @@ if (window.REMOTE) {
 </head>
 <body>
 <div class="wrap">
+  <aside class="demo-banner demo-only" aria-label="Public demo">
+    <span><strong>Public demo</strong> · Fictional records only. Changes reset when you reload.</span>
+    <a href="/remote/">Open your clinic</a>
+  </aside>
   <header>
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
     <h1 class="brand" id="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></h1></div>
@@ -289,18 +306,19 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;
 };
+const appFetch = window.DEMO ? window.AanganDemo.request : (...args) => fetch(...args);
 const api = async (url, body) => {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const r = await appFetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 };
 
 // ---------------- Bikram Sambat ----------------
 let BS = null;
-const bsReady = window.AANGAN_LEAVING ? new Promise(() => {}) : fetch("/api/bs-calendar").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { BS = d; })
+const bsReady = window.AANGAN_LEAVING ? new Promise(() => {}) : appFetch("/api/bs-calendar").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { BS = d; })
   .catch(() => {  // page is newer than the running program: keep search working, and say how to fix it
     const n = document.getElementById("hint");
     n.className = "hint notice";
-    n.textContent = window.REMOTE
+    n.textContent = window.DEMO ? "The demo could not load. Refresh the page to try again." : window.REMOTE
       ? "This phone's copy was made by an older Aangan on the clinic PC. On the clinic PC: restart Aangan, then press Sync. Then choose Get the latest sync in the ⋯ menu."
       : "The Aangan program in the black window is older than this page. Close that window and start Aangan again.";
   });
@@ -405,6 +423,7 @@ window.addEventListener("hashchange", route);
 async function route() {
   await bsReady;
   const h = location.hash.slice(1);
+  if (window.DEMO && /^(admin|edit|sync|pending)(\/|$)/.test(h)) { location.hash = ""; return; }
   if (document.body.dataset.lang !== "both") setLang("both");
   document.body.classList.remove("has-q", "patient");
   refreshSyncLink();
@@ -424,6 +443,17 @@ async function route() {
     return runSearch(q);
   }
   drawTabs();
+  if (window.DEMO) {
+    try {
+      const patients = await window.AanganDemo.patients();
+      if (location.hash) return;
+      return $("#main").replaceChildren(el("section", {},
+        el("h2", {}, "Sample patients"),
+        el("p", { class: "muted" }, "Open a sample record, search the register, or try adding a fictional patient."),
+        el("div", { class: "row" }, ...patients.map(({ id, name, clinicId }) =>
+          el("a", { class: "btn", href: "#p/" + id }, name, " · ", clinicId)))));
+    } catch { return; }
+  }
   $("#main").replaceChildren();
 }
 
@@ -682,7 +712,7 @@ async function showPatient(id) {
     secs.push(el("section", {}, el("h2", {}, "Values by visit"),
       el("div", { class: "scroll" }, el("table", {}, el("thead", {}, thead), el("tbody", {}, ...rows)))));
   }
-  secs.push(documentsView(d, id));
+  if (!window.DEMO) secs.push(documentsView(d, id));
   if (d.changes.length) secs.push(el("section", {}, el("details", {}, el("summary", {}, `Corrections (${d.changes.length})`),
     el("ul", {}, ...d.changes.map((c) => el("li", { class: "muted" },
       `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));
@@ -751,7 +781,7 @@ function encounterView(e, pid) {
   });
   const conds = (e.rows.conditions || []).map((c) => el("li", {}, c.condition, c.condition_since ? ` · since ${c.condition_since}` : "",
     c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
-  const voidBtn = el("button", { class: "btn small", onclick: async () => {
+  const voidBtn = el("button", { class: "btn small demo-off", onclick: async () => {
     const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
     if (!reason) return;
     const who = localStorage.getItem("enteredBy") || prompt("Your name");
@@ -761,7 +791,7 @@ function encounterView(e, pid) {
   return el("div", { class: "enc" },
     el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
       `${formLabel(e.form)} · entered by ${e.entered_by}`),
-      el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
+      el("a", { class: "btn small demo-off", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
@@ -1114,14 +1144,14 @@ function storyView(st, d, id, reload) {
       el("td", {}, ...changes),
       el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
         r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
-      el("td", {}, r.key === "antiplatelet" ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+      el("td", {}, r.key === "antiplatelet" ? null : el("button", { class: "btn small demo-off", type: "button", onclick: () => editor(r) }, "Correct"),
         r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
   });
   const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
     el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
-    el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition")),
+    el("button", { class: "btn small demo-off", type: "button", onclick: () => editor(null) }, "+ Add condition")),
     holder, table);
 }
 
@@ -1171,8 +1201,9 @@ async function showForm(formName, { pid, eid }) {
   const title = isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
     : (enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit") + fl;
   const date = dateInput(enc ? enc.date : today());
-  const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", list: "who-list", placeholder: "your name" });
-  const whoList = el("datalist", { id: "who-list" }, ...JSON.parse(localStorage.getItem("enteredByAll") || "[]").map((n) => el("option", { value: n })));
+  const who = el("input", { class: "i", value: window.DEMO ? "Demo visitor" : localStorage.getItem("enteredBy") || "",
+    readonly: window.DEMO, list: "who-list", placeholder: "your name" });
+  const whoList = el("datalist", { id: "who-list" }, ...(window.DEMO ? [] : JSON.parse(localStorage.getItem("enteredByAll") || "[]")).map((n) => el("option", { value: n })));
   const errors = el("div");
   const secs = [];
   for (const sec of form.sections) {
@@ -1227,9 +1258,11 @@ async function showForm(formName, { pid, eid }) {
     save.disabled = false;
     if (!r.ok) { errors.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x)))); window.scrollTo(0, 0); return; }
     FAVS = null;  // favourites learn from this save
-    localStorage.setItem("enteredBy", payload.entered_by);
-    const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
-    localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    if (!window.DEMO) {
+      localStorage.setItem("enteredBy", payload.entered_by);
+      const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
+      localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    }
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
   $("#main").replaceChildren(
@@ -1252,7 +1285,7 @@ const agoText = (iso) => {
   return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
 };
 async function refreshSyncLink() {
-  if (window.REMOTE) return;
+  if (window.REMOTE || window.DEMO) return;
   const r = await api("/api/mirror");
   if (!r.ok) return;
   const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
@@ -1604,7 +1637,7 @@ function questionEditor(box, q, key, formName, err) {
 
 // on the clinic PC: tell Aangan this window is open (and when it closes), so the Aangan icon can stop Aangan
 // when its last window is closed. A minimised window still says so, about once a minute.
-if (!window.REMOTE && !window.AANGAN_LEAVING) {
+if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   const WID = Math.random().toString(36).slice(2, 12);
   const here = () => fetch("/api/alive?w=" + WID, { cache: "no-store" }).catch(() => {});
   here(); setInterval(here, 5000);
@@ -1613,7 +1646,7 @@ if (!window.REMOTE && !window.AANGAN_LEAVING) {
 }
 
 if (!window.AANGAN_LEAVING) {
-  fetch("/api/status").then((r) => r.json()).then((s) => {  // shown in the phone's menu, not on the home page
+  appFetch("/api/status").then((r) => r.json()).then((s) => {  // shown in the phone's menu, not on the home page
     window.AANGAN_STATUS = s;
     window.dispatchEvent(new Event("aangan-status"));
   });
@@ -1632,7 +1665,7 @@ function langChoice() {
     ...[["en", "English"], ["ne", "नेपाली"], ["both", "Both"]].map(([l, t]) =>
       el("button", { type: "button", "data-l": l, class: document.body.dataset.lang === l ? "on" : "", onclick: () => setLang(l) }, t)));
 }
-try { localStorage.removeItem("lang"); } catch (e) {}
+if (!window.DEMO) { try { localStorage.removeItem("lang"); } catch (e) {} }
 setLang("both");
 </script>
 </body>
