@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import functools
+import math
 import os
 import re
 
@@ -108,6 +109,8 @@ def form_info(name: str) -> dict | None:
     if o:
         info.update({k: o[k] for k in ("label_en", "label_ne", "kind", "retired", "items") if k in o})
         info["version"] = o.get("_version", 0)
+        if "schema" in o:
+            info["schema"] = o["schema"]
     return info
 
 
@@ -143,7 +146,8 @@ def form(name: str) -> dict | None:
     info = form_info(name)
     if not info:
         return None
-    out = build_form(name, info["items"])
+    sections = info.get("schema")
+    out = build_form(name, info["items"]) if sections is None else {"name": name, "sections": sections, "managed": True}
     out.update({k: info[k] for k in ("label_en", "label_ne", "kind", "version", "retired")})
     return out
 
@@ -162,9 +166,9 @@ def to_stored_unit(concept_id: str, value: float, unit: str | None) -> float:
     return value
 
 
-def validate(concept_id: str, raw, unit: str | None = None) -> tuple[object, str | None]:
+def validate(concept_id: str, raw, unit: str | None = None, *, concept=None) -> tuple[object, str | None]:
     """-> (clean value, error message or None). Blank means 'not entered'."""
-    c = concepts().get(concept_id)
+    c = concept if concept is not None else concepts().get(concept_id)
     if c is None:
         return None, f"unknown item {concept_id}"
     if raw is None or (isinstance(raw, str) and not raw.strip()):
@@ -175,10 +179,14 @@ def validate(concept_id: str, raw, unit: str | None = None) -> tuple[object, str
             v = float(str(raw).replace(",", "."))
         except ValueError:
             return None, f"{c['name_en']}: not a number"
+        if not math.isfinite(v):
+            return None, f"{c['name_en']}: not a finite number"
         v = round(to_stored_unit(concept_id, v, unit), 3)
         lo, hi = c["absolute_low"], c["absolute_high"]
         if (lo is not None and v < lo) or (hi is not None and v > hi):
-            return None, f"{c['name_en']}: {v:g} looks like a typing mistake (expected {lo:g}–{hi:g} {c['units']})"
+            if lo is not None and hi is not None:
+                return None, f"{c['name_en']}: {v:g} looks like a typing mistake (expected {lo:g}–{hi:g} {c['units']})"
+            return None, f"{c['name_en']}: {v:g} is outside the allowed range."
         return v, None
     if dt == "Coded" and c["answers"] and c["set"] != "conditions" and c["id"] != "medicine":
         if str(raw) not in c["answers"] and str(raw) not in (c.get("answers_old") or []):

@@ -7,10 +7,11 @@ them into the patient row, lab-table values and search lines the screens read.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import sqlite3
 
-from . import clinic
+from . import accounts, builder, clinic
 from . import dictionary as dic
 from .textnorm import roman_text, skeleton_text
 
@@ -54,22 +55,48 @@ def _flatten(payload: dict) -> list[tuple[str, int, object]]:
     return out
 
 
-def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None) -> dict:
-    form_name = payload.get("form") or ""
-    if not dic.form(form_name):
+def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None, actor=None) -> dict:
+    enc = con.execute("SELECT * FROM encounters WHERE id=? AND voided=0", (encounter_id,)).fetchone() if encounter_id else None
+    if encounter_id and not enc:
+        return {"errors": ["visit not found"]}
+    form_name = enc["form"] if enc else payload.get("form") or ""
+    definition = dic.form(form_name)
+    if not definition:
         return {"errors": [f"unknown form {form_name}"]}
+    if enc and enc["form_schema"]:
+        definition = json.loads(enc["form_schema"])
+    elif enc and definition.get("managed"):
+        # Records from the earlier editor predate immutable snapshots.
+        version = enc["form_version"] or 0
+        row = con.execute("SELECT data FROM dict_versions WHERE kind='form' AND key=? AND version=?", (form_name, version)).fetchone()
+        items = json.loads(row["data"])["items"] if row else dic._base_form_items(form_name)
+        definition = dic.build_form(form_name, items)
+    elif definition.get("managed"):
+        if definition.get("retired"):
+            return {"errors": ["This form is no longer in use."]}
+        seen_version = payload.get("form_version")
+        if seen_version != definition["version"]:
+            return {"errors": ["The form has changed. Reopen the visit form and try again."]}
     date = payload.get("date") or dt.date.today().isoformat()
     try:
         dt.date.fromisoformat(date)
     except ValueError:
         return {"errors": ["visit date must be YYYY-MM-DD"]}
-    who = (payload.get("entered_by") or "").strip()[:60]
+    who = accounts.name(actor) if actor else (payload.get("entered_by") or "").strip()[:60]
     if not who:
         return {"errors": ["please choose who is entering this"]}
 
-    clean, errors = [], []
+    clean, errors, hidden, fields = [], [], set(), {}
+    if definition.get("managed"):
+        permitted = accounts.staff_fields(definition, form_name) if actor and actor["role"] == "staff" else None
+        values, rows, hidden, errors = builder.visit_values(definition["sections"], payload.get("values") or {},
+                                                            payload.get("rows") or {}, permitted)
+        if errors:
+            return {"errors": errors}
+        payload = {**payload, "values": values, "rows": rows}
+        fields = {q["id"]: q for section in definition["sections"] for q in section["concepts"]}
     for cid, row, raw, unit in _flatten(payload):
-        v, err = dic.validate(cid, raw, unit)
+        v, err = builder.validate_answer(fields[cid], raw, unit) if cid in fields else dic.validate(cid, raw, unit)
         if err:
             errors.append(err)
         elif v is not None:
@@ -78,10 +105,7 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
         return {"errors": errors}
 
     key = payload.get("patient_key")
-    if encounter_id:
-        enc = con.execute("SELECT * FROM encounters WHERE id=? AND voided=0", (encounter_id,)).fetchone()
-        if not enc:
-            return {"errors": ["visit not found"]}
+    if enc:
         key = enc["patient_key"]
     elif not key:
         if not any(c == "name" for c, _r, _v in clean):
@@ -98,7 +122,7 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
 
     ts = _now()
     if encounter_id:
-        con.execute("UPDATE encounters SET date=?, entered_by=? WHERE id=?", (date, who, encounter_id))
+        con.execute("UPDATE encounters SET date=?, entered_by=?, signed_at=NULL, signed_by=NULL WHERE id=?", (date, who, encounter_id))
         old = {(r["concept"], r["row"]): r for r in con.execute(
             "SELECT * FROM entries WHERE encounter_id=? AND voided=0", (encounter_id,))}
         seen = set()
@@ -113,19 +137,21 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
                             (ts, who, new_id, o["id"]))
         # only items this form still asks are cleared when left empty; an old visit keeps answers to items the form
         # no longer has (e.g. a section taken off in the Forms screen)
-        asked = {c["id"] for sec in dic.form(form_name)["sections"] for c in sec["concepts"]}
+        asked = {c["id"] for sec in definition["sections"] for c in sec["concepts"] if not c.get("retired")}
         # questions taken off the form since this visit are shown under "Answered on this visit" and can be cleared too
         asked |= {str(x) for x in payload.get("shown") or [] if str(x) in dic.concepts()}
         for k, o in old.items():
-            if k not in seen and k[0] in asked:
+            if k not in seen and k[0] in asked and k[0] not in hidden:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=? WHERE id=?", (ts, who, o["id"]))
     else:
         encounter_id = con.execute(
-            "INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version) VALUES (?,?,?,?,?,?)",
-            (key, form_name, date, who, ts, dic.form(form_name).get("version", 0))).lastrowid
+            "INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version, form_schema) VALUES (?,?,?,?,?,?,?)",
+            (key, form_name, date, who, ts, definition.get("version", 0),
+             json.dumps(definition, ensure_ascii=False) if definition.get("managed") else None)).lastrowid
         for cid, row, v in clean:
             _insert(con, encounter_id, cid, row, v, who, ts)
     pid = materialize(con, key)
+    accounts.audit(con, actor, "visit.edited" if enc else "visit.created", encounter_id, form_name)
     con.commit()
     return {"patient_key": key, "patient_id": pid, "encounter_id": encounter_id}
 
@@ -136,14 +162,28 @@ def _insert(con, eid, cid, row, v, who, ts) -> int:
         (eid, cid, row, str(v), v if isinstance(v, (int, float)) else None, who, ts)).lastrowid
 
 
-def void_encounter(con: sqlite3.Connection, encounter_id: int, who: str, reason: str) -> dict:
+def void_encounter(con: sqlite3.Connection, encounter_id: int, who: str, reason: str, actor=None) -> dict:
     enc = con.execute("SELECT patient_key FROM encounters WHERE id=? AND voided=0", (encounter_id,)).fetchone()
     if not enc:
         return {"errors": ["visit not found"]}
     con.execute("UPDATE encounters SET voided=1, void_reason=? WHERE id=?", (f"{who}: {reason}"[:300], encounter_id))
     pid = materialize(con, enc["patient_key"])
+    accounts.audit(con, actor, "visit.withdrawn", encounter_id, reason)
     con.commit()
     return {"patient_id": pid}
+
+
+def sign(con, encounter_id, actor):
+    if not actor or actor["role"] not in {"owner", "doctor"}:
+        return {"errors": ["A doctor or owner must sign this note."]}
+    stamp = accounts.now()
+    with con:
+        result = con.execute("UPDATE encounters SET signed_by=?,signed_at=? WHERE id=? AND voided=0 AND signed_at IS NULL",
+                             (accounts.name(actor), stamp, encounter_id))
+        if not result.rowcount:
+            return {"errors": ["The visit was already signed or is no longer in use."]}
+        accounts.audit(con, actor, "visit.signed", encounter_id)
+    return {"ok": True, "signed_by": accounts.name(actor), "signed_at": stamp}
 
 
 # ---------------------------------------------------------------- reading back
@@ -152,15 +192,20 @@ def encounters_for(con: sqlite3.Connection, key: str) -> list[dict]:
     out = []
     for e in con.execute("SELECT * FROM encounters WHERE patient_key=? AND voided=0 ORDER BY date DESC, id DESC", (key,)):
         vals, rows = {}, {}
+        schema = json.loads(e["form_schema"]) if e["form_schema"] else None
+        fields = {q["id"]: (s["set"], q) for s in schema["sections"] for q in s["concepts"]} if schema else {}
         for r in con.execute("SELECT concept, row, value FROM entries WHERE encounter_id=? AND voided=0 ORDER BY row, id",
                              (e["id"],)):
-            c = cs.get(r["concept"])
+            section, c = fields.get(r["concept"], (None, cs.get(r["concept"])))
+            value = json.loads(r["value"]) if c and c["datatype"] == "Multi" and schema else r["value"]
             if r["row"]:
-                rows.setdefault(c["set"] if c else "other", {}).setdefault(r["row"], {})[r["concept"]] = r["value"]
+                rows.setdefault(section or (c["set"] if c else "other"), {}).setdefault(r["row"], {})[r["concept"]] = value
             else:
-                vals[r["concept"]] = r["value"]
+                vals[r["concept"]] = value
         out.append({"id": e["id"], "form": e["form"], "form_version": e["form_version"], "date": e["date"], "entered_by": e["entered_by"],
-                    "values": vals, "rows": {s: [rows[s][i] for i in sorted(rows[s])] for s in rows}})
+                    "values": vals, "rows": {s: [rows[s][i] for i in sorted(rows[s])] for s in rows},
+                    "signed_by": e["signed_by"], "signed_at": e["signed_at"],
+                    **({"form_schema": schema} if schema else {})})
     return out
 
 

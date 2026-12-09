@@ -75,13 +75,20 @@ def test_never_opened_window_does_not_keep_it_running(monkeypatch):
 
 def test_status_counts_the_register(running):
     import json
+    import http.cookiejar
     import urllib.request
     url, _ = running
-    st = json.loads(urllib.request.urlopen(url + "api/status").read())
+    client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    setup = urllib.request.Request(url + "api/session/setup",
+        json.dumps({"username": "owner", "display_name": "Test Owner", "pin": "483027"}).encode(),
+        {"Content-Type": "application/json", "Origin": url.rstrip("/")})
+    with client.open(setup):
+        pass
+    st = json.loads(client.open(url + "api/status").read())
     assert st["patients"] == 4 and st["clinic_prefix"] == "C-"
     for gone in ("api/reimport", "api/labpdf", "sheet/1", "photo/1", "doc/1"):  # Zen Healthcare's old parts are not in the core
         try:
-            urllib.request.urlopen(url + gone)
+            client.open(url + gone)
             raise AssertionError(gone)
         except urllib.error.HTTPError as e:
             assert e.code == 404

@@ -175,6 +175,23 @@ if (window.REMOTE) {
   .adm .stack { display: flex; flex-direction: column; gap: 10px; }
   .adm .retired .t { text-decoration: line-through; color: var(--muted); }
   .adm details summary { cursor: pointer; color: var(--accent); }
+  .builder-page .builder-tick, .builder-tick { display: flex; align-items: baseline; gap: 8px; }
+  .builder-page .builder-section-header { justify-content: flex-start; margin-bottom: 12px; }
+  .builder-page h3 { margin: 0 0 8px; font-size: 16px; }
+  .builder-question, .builder-rules, .builder-add { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .form-checklist { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }
+  .form-repeat-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+  .required-mark, .input-warning { color: #8a4519; }
+  @media print { .input-warning { display: none !important; } }
+  .form-preview-phone { max-width: 390px; margin-inline: auto; }
+  .form-preview-phone .grid { grid-template-columns: 1fr; }
+  .clinic-sign-in { max-width: 430px; margin: 16px auto; }
+  .clinic-account-link { position: absolute; right: 0; top: 44px; color: var(--accent); font-size: 13px; }
+  .clinic-locked :is(.qrow,.tabs,.synclink,.formslink,.clinic-account-link,.hback),
+  .clinic-non-owner .owner-only, .clinic-read-only #plus { display: none !important; }
+  html:not(.clinic-has-account) .clinic-account-link { display: none; }
+  .account-row, .audit-line { padding-block: 9px; border-bottom: 1px solid var(--line); }
+  [hidden] { display: none !important; }
   .vforms { display: flex; gap: 8px; flex-wrap: wrap; }
   html.remote .pc-only { display: none !important; }
   /* the phone's few extras, in one menu in the corner */
@@ -264,8 +281,9 @@ if (window.REMOTE) {
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
     <h1 class="brand" id="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></h1></div>
     <div class="sub" id="clinicname"></div>
-    <a class="synclink pc-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
-    <a class="formslink pc-only" href="#admin" title="Change the forms (superadmin)">Forms</a>
+    <a class="synclink pc-only owner-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
+    <a class="formslink pc-only owner-only" href="#admin/builder" title="Change clinic forms">Forms</a>
+    <a class="clinic-account-link pc-only" id="clinic-account-link" href="#account">Account</a>
     <div class="qrow">
       <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
              placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
@@ -277,6 +295,9 @@ if (window.REMOTE) {
   <main id="main"></main>
 </div>
 <script src="/clean.js"></script>
+<script src="/visit-form.js"></script>
+<script src="/form-builder.js"></script>
+<script src="/clinic-accounts.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -291,6 +312,7 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const api = async (url, body) => {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (r.status === 401 && clinicUser()) await clinicExpired();
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 };
 
@@ -403,19 +425,21 @@ $("#plus").addEventListener("click", () => { location.hash = "new"; });
 window.addEventListener("hashchange", route);
 
 async function route() {
+  if (!window.REMOTE && clinicSession?.required && !clinicUser()) return clinicSignIn();
   await bsReady;
   const h = location.hash.slice(1);
   if (document.body.dataset.lang !== "both") setLang("both");
   document.body.classList.remove("has-q", "patient");
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
-  if (h === "admin" || h.startsWith("admin/")) return showAdmin(h.split("/").slice(1));
-  if (h === "sync") return showSync();
+  if (h === "account" && !window.REMOTE) return clinicAccounts();
+  if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
+  if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
   if (h === "pending") return showPending();
-  if (h === "new") return pickNewForm();
-  if (h.startsWith("new/")) return showForm(h.slice(4), {});
-  if (h.startsWith("visit/")) { const [, pid, f] = h.split("/"); return showForm(f || "follow_up", { pid }); }
-  if (h.startsWith("edit/")) { const [, pid, eid] = h.split("/"); return showForm(null, { pid, eid }); }
+  if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
+  if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");
+  if (h.startsWith("visit/")) { const [, pid, f] = h.split("/"); return canRegister() ? showForm(f || "follow_up", { pid }) : location.replace("#"); }
+  if (h.startsWith("edit/")) { const [, pid, eid] = h.split("/"); return canRegister() ? showForm(null, { pid, eid }) : location.replace("#"); }
   if (h.startsWith("s/")) {
     const [, c, ...rest] = h.split("/");
     cat = TABS.some(([k]) => k === c) ? c : "all"; drawTabs();
@@ -502,7 +526,7 @@ function addDocumentPanel(d, id, replaces, onDone) {
     const type = el("select", { class: "i" }, el("option", { value: "" }, ""), ...DOC_TYPES.map((t) => el("option", { value: t, selected: old && old.type === t }, t)));
     const date = dateInput(old ? old.date : "");
     const note = el("input", { class: "i", value: old ? old.note || "" : "", placeholder: "e.g. Bir Hospital, HbA1c and lipid profile" });
-    const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", placeholder: "your name" });
+    const who = el("input", { class: "i", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "", readonly: Boolean(clinicUser()), placeholder: "your name" });
     const err = el("div");
     // each page: the original as it came, and what is saved (cleaned up, turned)
     const pages = [];
@@ -631,16 +655,16 @@ function documentsView(d, id) {
   const docRow = (x, isOld) => el("div", { class: "enc" + (isOld ? " muted" : "") },
     el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
       el("span", { class: "muted" }, `${x.pages.length} page${x.pages.length > 1 ? "s" : ""} · added by ${x.entered_by}`),
-      isOld ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
-      isOld ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
+      isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
+      isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
         const reason = prompt("Why remove this paper? (it is kept, only hidden)"); if (!reason) return;
-        const who = localStorage.getItem("enteredBy") || prompt("Your name");
+        const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
         const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
         if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
       } }, "Remove")),
     x.note ? el("div", {}, x.note) : null,
     el("div", { class: "doc-pages" }, ...x.pages.map(page)));
-  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), addBtn),
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), clinician() ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
     !current.length ? el("div", { class: "muted" }, "No papers yet.") : null);
@@ -649,6 +673,7 @@ function documentsView(d, id) {
 async function showPatient(id) {
   document.body.classList.add("patient");
   const r = await api("/api/patient/" + id);
+  if (r.status === 401) return;
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
   await loadConcepts(); await getFormList();
   const d = r.data, p = d.patient;
@@ -661,7 +686,7 @@ async function showPatient(id) {
   ].filter(([, v]) => v);
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const actions = el("div", { class: "row", style: "margin-top:10px" },
-    ...visitButtons(id), el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)"));
+    ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null);
   const head = el("div", { class: "p-head" }, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
@@ -714,11 +739,11 @@ function waitingViews(d, id) {
     ...d.phone_held.map((x) => el("div", { style: "margin-top:6px" },
       el("div", {}, pendingWords({ ...x, path: x.path }), el("span", { class: "muted" }, ` · ${x.entered_by || ""} on ${x.device || "a phone"}, ${(x.made_at || "").replace("T", " ").slice(0, 16)}`)),
       el("div", { class: "muted" }, "Why: " + x.reason),
-      el("div", { class: "row pc-only", style: "margin-top:4px" },
+      clinician() ? el("div", { class: "row pc-only", style: "margin-top:4px" },
         el("button", { class: "btn small", type: "button", onclick: async () => {
           const r = await api(`/api/outbox/${x.id}/apply`, {}); if (r.ok) showPatient(id); else alert((r.data.errors || ["Could not apply"]).join("\n")); } }, "Apply the phone's change"),
         el("button", { class: "btn small", type: "button", onclick: async () => {
-          await api(`/api/outbox/${x.id}/dismiss`, {}); showPatient(id); } }, "Set it aside"))))));
+          await api(`/api/outbox/${x.id}/dismiss`, {}); showPatient(id); } }, "Set it aside")) : null))));
   return out;
 }
 async function showPending() {
@@ -734,12 +759,15 @@ async function showPending() {
 }
 
 function encounterView(e, pid) {
-  const name = (k) => (CONCEPTS[k] || {}).name_en || k;
+  const frozen = Object.fromEntries((e.form_schema?.sections || []).flatMap((s) => s.concepts.map((c) => [c.id, c])));
+  const concept = (k) => frozen[k] || CONCEPTS[k] || {};
+  const name = (k) => concept(k).name_en || k;
+  const answer = (v) => Array.isArray(v) ? v.join(", ") : v;
   const vals = [], nums = [];
   for (const [k, v] of Object.entries(e.values)) {
-    const c = CONCEPTS[k] || {};
+    const c = concept(k);
     if (["Vital", "Lab"].includes(c.class)) nums.push(`${name(k)} ${String(v).replace(/\.0+$/, "")}${c.units ? " " + c.units : ""}`);
-    else vals.push([name(k), v]);
+    else vals.push([name(k), answer(v)]);
   }
   const meds = (e.rows.medicines || []).map((m) => {
     const old = ["dose_morning", "dose_noon", "dose_evening", "dose_night", "dose_bedtime"].map((k) => m[k] ? `${name(k).split(" ")[0].toLowerCase()} ${m[k]}` : "").filter(Boolean).join(" · ");
@@ -751,20 +779,36 @@ function encounterView(e, pid) {
   });
   const conds = (e.rows.conditions || []).map((c) => el("li", {}, c.condition, c.condition_since ? ` · since ${c.condition_since}` : "",
     c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
+  const repeatGroups = (e.form_schema?.sections || [])
+    .filter((s) => s.repeating && !["medicines", "conditions"].includes(s.set) && e.rows[s.set]?.length)
+    .map((s) => {
+      const rows = e.rows[s.set].map((row) => el("li", {},
+        Object.entries(row).map(([key, value]) => name(key) + ": " + answer(value)).join(" · ")));
+      return el("div", {}, el("b", {}, s.en || s.set), el("ol", {}, ...rows));
+    });
   const voidBtn = el("button", { class: "btn small", onclick: async () => {
     const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
     if (!reason) return;
-    const who = localStorage.getItem("enteredBy") || prompt("Your name");
+    const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
     const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
   } }, "Remove");
+  const sign = clinicUser() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
+    if (!confirm("Sign this visit note as " + clinicUser().display_name + "?")) return;
+    const r = await api(`/api/encounter/${e.id}/sign`, {});
+    if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not sign"]).join("\n"));
+  }) : null;
   return el("div", { class: "enc" },
     el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
-      `${formLabel(e.form)} · entered by ${e.entered_by}`),
-      el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit"), voidBtn),
+      `${e.form_schema?.label_en || formLabel(e.form)} · entered by ${e.entered_by}`),
+      (clinician() || staffAccount() && ["vitals_only", "lab_report"].includes(e.form))
+        ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
+      clinician() ? voidBtn : null, sign),
+    e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
+    ...repeatGroups,
     vals.length ? el("dl", {}, ...vals.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null);
 }
 
@@ -1077,7 +1121,8 @@ function storyView(st, d, id, reload) {
     const since = el("input", { class: "i", placeholder: "e.g. 2005 or 10 yr", value: r && r.since ? (r.since.basis === "typed" ? r.since.text : String(r.since.year || "")) : "" });
     const med = el("input", { class: "i", placeholder: "e.g. Glycomet", value: r && r.first_med ? r.first_med.name : "" });
     const start = el("input", { class: "i", placeholder: "e.g. 2006 or 9 yr", value: r && r.first_med && r.first_med.year ? String(r.first_med.year) : "" });
-    const who = el("input", { class: "i", placeholder: "your name", value: localStorage.getItem("enteredBy") || "" });
+    const who = el("input", { class: "i", placeholder: "your name", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "",
+      readonly: Boolean(clinicUser()) });
     const msg = el("div");
     const names = { diabetes: "Type 2 diabetes", bp: "High blood pressure", lipid: "High cholesterol / triglycerides", thyroid: "Hypothyroidism" };
     const save = el("button", { class: "btn primary small", type: "button", onclick: async () => {
@@ -1114,14 +1159,14 @@ function storyView(st, d, id, reload) {
       el("td", {}, ...changes),
       el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
         r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
-      el("td", {}, r.key === "antiplatelet" ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+      el("td", {}, r.key === "antiplatelet" || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
         r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
   });
   const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
     el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
-    el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition")),
+    clinician() ? el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition") : null),
     holder, table);
 }
 
@@ -1153,7 +1198,7 @@ function medicinesView(m) {
   return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
 }
 
-async function showForm(formName, { pid, eid }) {
+async function showForm(formName, { pid, eid, preview, onClosePreview }) {
   document.body.classList.add("patient");
   let patient = null, enc = null;
   if (pid) {
@@ -1162,30 +1207,39 @@ async function showForm(formName, { pid, eid }) {
     patient = r.data;
     if (eid) { enc = patient.encounters.find((e) => String(e.id) === String(eid)); if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found.")); formName = enc.form; }
   }
-  const form = await getForm(formName);
+  const form = preview || enc?.form_schema || await getForm(formName);
   if (!form || !form.sections) return $("#main").replaceChildren(el("div", { class: "empty" }, "Form not found."));
+  if (staffAccount() && formName !== "lab_report" && formName !== "vitals_only" && (enc || patient || form.kind !== "first"))
+    return $("#main").replaceChildren(el("div", { class: "empty" }, "Staff can register patients and enter vitals or lab reports."));
   const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
   await getFormList();
   const fl = form.label_en && !["first_visit", "follow_up"].includes(formName) ? ` (${form.label_en})` : "";
   const isLab = formName === "lab_report";
-  const title = isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
+  const title = preview ? `Preview · ${form.label_en || "New form"}` : isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
     : (enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit") + fl;
   const date = dateInput(enc ? enc.date : today());
-  const who = el("input", { class: "i", value: localStorage.getItem("enteredBy") || "", list: "who-list", placeholder: "your name" });
+  const who = el("input", { class: "i", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "", list: "who-list",
+    readonly: Boolean(clinicUser()), placeholder: "your name" });
   const whoList = el("datalist", { id: "who-list" }, ...JSON.parse(localStorage.getItem("enteredByAll") || "[]").map((n) => el("option", { value: n })));
   const errors = el("div");
-  const secs = [];
+  const secs = [], managed = [];
   for (const sec of form.sections) {
-    const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null));  // merged items show only on old visits that have them
+    const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null)
+      && (!staffAccount() || formName === "lab_report" || c.class === "Demographic" || ["identity", "address", "vitals"].includes(sec.set)));
     if (!cs.length) continue;
     if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
     const [en, ne] = sec.en ? [sec.en, sec.ne] : sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);
-    let body;
+    let body, group;
+    const fields = new Map();
     if (sec.set === "medicines") {
       body = medicineCards(sec, enc && enc.rows.medicines, patient && !enc ? patient.medicines : null, () => date.get() || today(),
         formName === "first_visit");
       rowGetters.medicines = body.get;
       if (patient) { const al = allergyLine(patient.medicines); if (al) body.prepend(al); }
+    } else if (sec.repeating && form.managed && !sec.fixed) {
+      group = managedRows({ ...sec, concepts: cs }, enc?.rows[sec.set]);
+      body = group.element;
+      rowGetters[sec.set] = group.get;
     } else if (sec.repeating) {
       body = rowsTable(sec, enc && enc.rows[sec.set], sec.set === "allergies" ? 1 : 2); rowGetters[sec.set] = body.get;
       if (sec.set === "allergies" && patient && !enc && ((patient.medicines || {}).allergies || []).length)
@@ -1193,9 +1247,15 @@ async function showForm(formName, { pid, eid }) {
           patient.medicines.allergies.map((x) => x.allergen + (x.reaction ? ` (${x.reaction})` : "")).join(" · ") + ". Add only new ones."));
     }
     else if (sec.set === "address") body = await addressBlock(cs, values, getters);
-    else body = el("div", { class: "grid" }, ...cs.map((c) => { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }));
+    else body = el("div", { class: "grid" }, ...cs.map((c) => {
+      if (!form.managed) { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }
+      const managedControl = managedField(c, values[c.id]);
+      fields.set(c.id, managedControl);
+      getters[c.id] = () => managedControl.element.closest("[hidden]") ? null : managedControl.get();
+      return managedControl.element;
+    }));
     const prev = secs[secs.length - 1];
-    if (!en && !sec.repeating && prev && prev.loose && body.classList.contains("grid")) { prev.grid.append(...body.childNodes); continue; }  // gather short untitled sets into one card
+    if (!form.managed && !en && !sec.repeating && prev && prev.loose && body.classList.contains("grid")) { prev.grid.append(...body.childNodes); continue; }  // gather short untitled sets into one card
     // Bahmni-style: a follow-up opens only what most visits need; everything else is one tap away
     const filled = enc && sec.concepts.some((c) => values[c.id] != null) || (enc && (enc.rows[sec.set] || []).length);
     const open = (formName === "first_visit" && !enc) || !["first_visit", "follow_up"].includes(formName) ? true : enc ? !!filled || OPEN_ON_FOLLOW_UP.has(sec.set) : OPEN_ON_FOLLOW_UP.has(sec.set);
@@ -1204,6 +1264,7 @@ async function showForm(formName, { pid, eid }) {
       el("summary", {}, el("h2", { style: "display:inline" }, el("span", { class: "en" }, title), " ", el("span", { class: "muted ne" }, en ? ne : "अन्य विवरण"))), body));
     if (!en && body.classList && body.classList.contains("grid")) { card.loose = true; card.grid = body; }
     secs.push(card);
+    if (form.managed) managed.push({ section: sec, card, fields, group });
   }
   // an old visit keeps answers to questions taken off the form since: shown here so they can be read and changed
   const shown = [];
@@ -1218,30 +1279,49 @@ async function showForm(formName, { pid, eid }) {
     }
   }
   const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
-    const payload = { form: formName, date: date.get(), entered_by: who.value.trim(), values: {}, rows: {}, shown };
+    if (form.managed) refreshManagedForm(managed, getters);
+    const payload = { form: formName, form_version: form.version, date: date.get(), entered_by: who.value.trim(), values: {}, rows: {}, shown };
     for (const [k, g] of Object.entries(getters)) { const v = g(); if (v != null) payload.values[k] = v; }
-    for (const [k, g] of Object.entries(rowGetters)) payload.rows[k] = g();
+    for (const [k, g] of Object.entries(rowGetters)) {
+      if (!managed.find((section) => section.section.set === k)?.card.hidden) payload.rows[k] = g();
+    }
     if (patient && !enc) payload.patient_key = patient.patient.key;
     save.disabled = true;
     const r = await api(enc ? `/api/encounter/${enc.id}` : "/api/encounter", payload);
     save.disabled = false;
-    if (!r.ok) { errors.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x)))); window.scrollTo(0, 0); return; }
+    if (!r.ok) {
+      if ((r.data.errors || []).some((message) => message.startsWith("The form has changed"))) forgetForms();
+      if (r.status !== 401) errors.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+      window.scrollTo(0, 0);
+      return;
+    }
     FAVS = null;  // favourites learn from this save
-    localStorage.setItem("enteredBy", payload.entered_by);
-    const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
-    localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    if (!clinicUser()) {
+      localStorage.setItem("enteredBy", payload.entered_by);
+      const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
+      localStorage.setItem("enteredByAll", JSON.stringify([...all]));
+    }
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
+  const formBody = el("div", { class: "clinic-visit-form" }, ...secs);
+  if (form.managed) {
+    for (const event of ["input", "change", "click"])
+      formBody.addEventListener(event, () => refreshManagedForm(managed, getters));
+    refreshManagedForm(managed, getters);
+  }
   $("#main").replaceChildren(
-    el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
+    preview ? el("div", { class: "row" }, builderBtn("Back to editor", onClosePreview),
+      builderBtn("Phone width", () => formBody.classList.add("form-preview-phone")),
+      builderBtn("PC width", () => formBody.classList.remove("form-preview-phone"))) :
+      el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
     langChoice(),
     el("h2", { class: "p-name", style: "margin-top:10px" }, title),
     errors,
     el("section", {}, el("div", { class: "grid" },
       el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
-    ...secs,
-    el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
+    formBody,
+    preview ? null : el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
   window.scrollTo(0, 0);
 }
 
@@ -1252,7 +1332,7 @@ const agoText = (iso) => {
   return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
 };
 async function refreshSyncLink() {
-  if (window.REMOTE) return;
+  if (window.REMOTE || !clinicOwner()) return;
   const r = await api("/api/mirror");
   if (!r.ok) return;
   const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
@@ -1283,7 +1363,7 @@ async function showSync() {
     el("div", {}, "Print the recovery key once and keep the paper at home. If this PC is ever lost, it is the only way to open the copies in Google Drive."),
     el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
   if (d.connected) secs.push(el("section", {}, el("h2", {}, "Phones and notebooks"),
-    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
+    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org/remote/connect/"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
     el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the code to add a phone"),
     el("div", { class: "muted", style: "margin-top:6px" }, `A lost phone: in the clinic's Google Account${acct ? " (" + acct + ")" : ""} → Security → Your devices, sign that phone out. It cannot open Aangan without your PIN.`)));
   if (d.connected) {
@@ -1316,6 +1396,11 @@ async function showSync() {
 // ---------------- choosing a form ----------------
 function visitButtons(pid) {
   const forms = (FORMLIST || []).filter((f) => f.kind === "visit");
+  if (staffAccount()) return forms.filter((f) => f.name === "vitals_only")
+    .map((f) => el("a", { class: "btn primary", href: `#visit/${pid}/${f.name}` }, "+ " + f.label_en));
+  if (!forms.length) return [];
+  if (forms.length === 1 && forms[0].name !== "follow_up")
+    return [el("a", { class: "btn primary", href: `#visit/${pid}/${forms[0].name}` }, "+ " + forms[0].label_en)];
   if (forms.length <= 1) return [el("a", { class: "btn primary", href: `#visit/${pid}` }, "+ New visit")];
   return [el("span", { class: "vforms" }, ...forms.map((f, i) =>
     el("a", { class: "btn" + (i === 0 ? " primary" : ""), href: `#visit/${pid}/${f.name}` }, "+ " + f.label_en)))];
@@ -1339,16 +1424,21 @@ async function adminApi(url, body) {
   const r = await fetch(url, { method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401) { setAdmin(null); showAdmin([]); throw new Error("signin"); }
+  if (r.status === 401) {
+    if (clinicUser()) await clinicExpired();
+    else { setAdmin(null); showAdmin([]); }
+    throw new Error("signin");
+  }
   return { ok: r.ok, data };
 }
-const adminWho = () => { try { return localStorage.getItem("enteredBy") || ""; } catch (e) { return ""; } };
+const adminWho = () => clinicUser()?.display_name || localStorage.getItem("enteredBy") || "";
 const errBox = () => el("div");
 const showErr = (box, r) => box.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
 const forgetForms = () => { FORMS = {}; FORMLIST = null; for (const k of Object.keys(CONCEPTS)) delete CONCEPTS[k]; };
 const KIND_TEXT = { first: "starts a new patient", visit: "a later visit" };
 const TYPE_TEXT = { Text: "Text", Numeric: "Number", Coded: "Choice", Date: "Date", Boolean: "Tick" };
 function whoField() {
+  if (clinicUser()) return [null, adminWho];
   const inp = el("input", { class: "i", value: adminWho(), placeholder: "your name" });
   return [el("label", { class: "f" }, el("span", {}, "Saved by"), el("span", { class: "ne" }, "सेभ गर्ने"), inp), () => inp.value.trim()];
 }
@@ -1357,14 +1447,16 @@ function adminPage(...kids) {
   const out = el("button", { class: "btn small", onclick: async () => { await fetch("/api/admin/logout", { method: "POST",
     headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: "{}" }); setAdmin(null); location.hash = ""; } }, "Sign out");
   $("#main").replaceChildren(el("div", { class: "adm" }, el("div", { class: "row", style: "justify-content:space-between" },
-    el("div", { class: "back", onclick: () => history.back() }, "← back"), ADMIN ? out : null), ...kids));
+    el("div", { class: "back", onclick: () => history.back() }, "← back"), !clinicUser() && ADMIN ? out : null), ...kids));
   window.scrollTo(0, 0);
 }
 
 async function showAdmin(path) {
   const st = (await (await fetch("/api/admin/status", { headers: { "X-Admin-Token": ADMIN || "" } })).json());
+  if (!st.signed_in && clinicUser()) return clinicExpired();
   if (!st.signed_in) { setAdmin(null); return adminSignIn(st.has_pin, path); }
   try {
+    if (path[0] === "builder") return await productionBuilder(path.slice(1));
     if (path[0] === "f" && path[1]) return await adminForm(path[1]);
     if (path[0] === "s" && path[1]) return await adminSection(path[1], path[2]);
     if (path[0] === "pin") return adminChangePin();
@@ -1613,12 +1705,12 @@ if (!window.REMOTE && !window.AANGAN_LEAVING) {
 }
 
 if (!window.AANGAN_LEAVING) {
-  fetch("/api/status").then((r) => r.json()).then((s) => {  // shown in the phone's menu, not on the home page
+  if (window.REMOTE) fetch("/api/status").then((r) => r.json()).then((s) => {  // shown in the phone's menu, not on the home page
     window.AANGAN_STATUS = s;
     window.dispatchEvent(new Event("aangan-status"));
   });
   drawTabs();
-  route();
+  clinicStart();
 }
 
 // forms show English and नेपाली together. A form has a small choice at its top, for the moment the screen is handed to a

@@ -17,7 +17,7 @@ from register import outbox as outbox_mod  # noqa: E402
 from test_mirror import FakeDrive  # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "register", "static")
-CHROME = shutil.which("google-chrome") or shutil.which("chromium")
+CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 playwright = pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.skipif(not CHROME, reason="no browser here")
 
@@ -121,6 +121,63 @@ def enrol(pg, url, key):
     pg.click("text=Keep the key on this device")
     pg.click("text=Sign in to Google and get the records")
     pg.wait_for_selector("#q")
+
+
+def test_production_owner_builds_and_publishes_a_clinic_form(tmp_path):
+    from register import db
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page()
+            page.set_default_timeout(10_000)
+            url = f"http://127.0.0.1:{httpd.server_port}"
+            page.goto(url)
+            page.get_by_label("Full name", exact=True).fill("Test Owner")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("New PIN (6 to 12 digits)", exact=True).fill("483027")
+            page.get_by_label("Repeat PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Create owner account").click()
+            page.get_by_role("link", name="Forms", exact=True).click()
+            page.get_by_role("button", name="Use these", exact=True).click()
+            page.get_by_role("button", name="Create form", exact=True).click()
+            page.get_by_label("Form name in English", exact=True).fill("Recovery check")
+            page.get_by_label("Add a question", exact=True).fill("Needs follow-up")
+            page.get_by_label("Answer type", exact=True).select_option("YesNo")
+            page.get_by_role("button", name="Add new question", exact=True).click()
+            page.locator(".builder-question[open]").get_by_role("checkbox", name="Required", exact=True).check()
+            page.get_by_role("button", name="Save draft", exact=True).click()
+            page.get_by_text("Draft saved.", exact=True).wait_for()
+            assert all(f["label_en"] != "Recovery check" for f in page.request.get(url + "/api/forms").json())
+            page.get_by_role("button", name="Preview", exact=True).click()
+            page.get_by_role("heading", name="Preview · Recovery check", exact=True).wait_for()
+            page.get_by_role("button", name="Phone width", exact=True).click()
+            assert page.locator(".form-preview-phone").is_visible()
+            page.get_by_role("button", name="Back to editor", exact=True).click()
+            page.once("dialog", lambda dialog: dialog.accept())
+            with page.expect_response(lambda response: response.url.endswith("/api/admin/builder/publish")) as publish_response:
+                page.get_by_role("button", name="Publish", exact=True).click()
+            assert publish_response.value.json().get("version") == 1, publish_response.value.json()
+            assert any(f["label_en"] == "Recovery check" for f in page.request.get(url + "/api/forms").json())
+            page.locator("#q").fill("Sita Maharjan")
+            page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+            page.get_by_role("link", name="+ Recovery check", exact=True).click()
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_text("Needs follow-up is required.", exact=True).wait_for()
+            page.get_by_role("button", name="Yes", exact=True).click()
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_text("Recovery check · entered by Test Owner", exact=True).wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        from register import formdefs
+        formdefs.load(db.connect(":memory:"))
 
 
 def test_the_clinic_screens_on_a_phone(synced):
