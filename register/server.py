@@ -505,7 +505,7 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 .qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
 #hide{font-size:15px;padding:6px 14px}</style></head><body>
 <h1>Add a phone or notebook</h1>
-<ol><li>On the phone, open the Aangan app (clinic.abhilekh.org) and tap <b>Scan the code on the clinic PC</b>.</li>
+<ol><li>On the phone, open clinic.abhilekh.org/remote/connect/ and tap <b>Scan the code on the clinic PC</b>.</li>
 <li>Point the phone at this code. Then choose a PIN on the phone.</li>
 <li>Close this page when done.</li></ol>
 <div class="qr" id="qr">{QR}</div>

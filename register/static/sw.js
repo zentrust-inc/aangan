@@ -13,9 +13,9 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-7";
+const SHELL = "aangan-shell-8";
 const CLINIC = "/?clinic=1";
-const SHELL_FILES = ["/", CLINIC, "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
+const SHELL_FILES = ["/", CLINIC, "/remote/", "/remote/connect/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
@@ -194,7 +194,7 @@ async function paper(ref, clientId, skipId) {
 async function answer(req, url, clientId, skipId) {
   const parts = url.pathname.split("/").filter(Boolean);
   if (!(await ready(clientId, skipId))) {
-    if (req.mode === "navigate") return Response.redirect("/remote/", 302);
+    if (req.mode === "navigate") return Response.redirect("/remote/connect/", 302);
     return json({ errors: ["Aangan is locked on this device."] }, 401);
   }
   if (req.method !== "GET") return saveHere(req, url.pathname, clientId, skipId);

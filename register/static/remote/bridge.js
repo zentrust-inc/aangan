@@ -55,7 +55,7 @@
     waitLink.textContent = words;
     waitNote.textContent = words;
   }
-  function lock() { tell({ type: "lock" }).finally(() => location.replace("/remote/")); }
+  function lock() { tell({ type: "lock" }).finally(() => location.replace("/remote/connect/")); }
 
   // the phone's few extras, in one ⋯ menu in the corner; a line under the search box only when something needs doing
   const menu = Object.assign(document.createElement("div"), { className: "rmenu" });

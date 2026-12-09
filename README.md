@@ -15,12 +15,12 @@ database file is committed, or if one clinic's name or account appears in the co
 
 ## Browser demo
 
-[Try Aangan](https://clinic.abhilekh.org/) with fictional patients. You can search, open records, and try
+[Try Aangan](https://clinic.abhilekh.org/) with the prefilled public demo account and fictional patients. You can search, open records, and try
 registering a patient or recording a visit. Changes stay in the current tab and reset on reload.
-Clinics can open their locked copy from [Open your clinic](https://clinic.abhilekh.org/remote/).
+Clinics can open their locked copy from [Open your clinic](https://clinic.abhilekh.org/remote/connect/).
 
 To preview the demo during development, run `python -m http.server 8767 --bind 127.0.0.1 --directory register/static`
-and open `http://127.0.0.1:8767/?demo=1`. When the synthetic fixture or bundled forms change, run
+and open `http://127.0.0.1:8767/remote/`. When the synthetic fixture or bundled forms change, run
 `python tools/build_demo.py` and include the refreshed snapshot with the change.
 
 ## Start (Windows)
@@ -118,7 +118,7 @@ Set up once:
 Then click **Sync now** before shutting down. The first sync sends every paper once and takes long; later ones send
 only the day's new papers.
 
-**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org` on the phone, install it, and scan the code
+**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org/remote/connect/` on the phone, install it, and scan the code
 from Sync → **Show the code to add a phone**. The phone reads the locked copy with its own PIN, and what is saved on
 it reaches the PC at the next Sync. The phone signs in to Google through that site's own Google client; it can open
 only the copy in the Google account it signs in with.

@@ -1,5 +1,5 @@
 // Cloudflare: publishes the clinic's screens (register/static, the same files the clinic PC shows) at
-// clinic.abhilekh.org. The public demo uses a synthetic snapshot; /remote/ opens the clinic's locked copy.
+// clinic.abhilekh.org. The demo uses a synthetic snapshot; /remote/connect/ opens a clinic's locked copy.
 // Plain files: no code runs on Cloudflare, and no real patient data ever goes there.
 {
   "name": "aangan-clinic",

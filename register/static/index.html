@@ -16,16 +16,19 @@
 const hosted = location.hostname === "clinic.abhilekh.org";
 const query = new URLSearchParams(location.search);
 const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-window.DEMO = !window.AANGAN_FORCE_REMOTE && (query.get("demo") === "1" || (hosted && !query.has("clinic") && !installed));
+window.DEMO = !window.AANGAN_FORCE_REMOTE && query.get("demo") === "1";
 window.REMOTE = !window.DEMO && (hosted || !!window.AANGAN_FORCE_REMOTE);
-if (window.DEMO) {
+if (hosted && !query.has("clinic") && !window.DEMO && !installed) {
+  window.AANGAN_LEAVING = true;
+  location.replace("/remote/");
+} else if (window.DEMO) {
   document.documentElement.classList.add("demo");
   document.querySelector('link[rel="manifest"]').remove();
   document.write('<script src="/remote/search.js"><\/script><script src="/demo.js"><\/script>');
 } else if (window.REMOTE) {
   document.documentElement.classList.add("remote");
   if ((hosted && !query.has("clinic")) || !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
-    window.AANGAN_LEAVING = true; location.replace("/remote/");
+    window.AANGAN_LEAVING = true; location.replace("/remote/connect/");
   }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
 }
@@ -275,7 +278,7 @@ if (window.DEMO) {
 <div class="wrap">
   <aside class="demo-banner demo-only" aria-label="Public demo">
     <span><strong>Public demo</strong> · Fictional records only. Changes reset when you reload.</span>
-    <a href="/remote/">Open your clinic</a>
+    <a href="/remote/connect/">Open your clinic</a>
   </aside>
   <header>
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
@@ -1316,7 +1319,7 @@ async function showSync() {
     el("div", {}, "Print the recovery key once and keep the paper at home. If this PC is ever lost, it is the only way to open the copies in Google Drive."),
     el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
   if (d.connected) secs.push(el("section", {}, el("h2", {}, "Phones and notebooks"),
-    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
+    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org/remote/connect/"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
     el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the code to add a phone"),
     el("div", { class: "muted", style: "margin-top:6px" }, `A lost phone: in the clinic's Google Account${acct ? " (" + acct + ")" : ""} → Security → Your devices, sign that phone out. It cannot open Aangan without your PIN.`)));
   if (d.connected) {

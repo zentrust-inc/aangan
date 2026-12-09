@@ -116,8 +116,16 @@ def test_public_demo_isolated_from_the_clinic(synced):
         page = browser.new_page()
         writes = []
         page.on("request", lambda request: writes.append(request.url) if request.method == "POST" else None)
+        page.goto(synced["url"] + "remote/")
+        page.get_by_role("heading", name="Sign in to the demo").wait_for()
+        assert page.get_by_role("link", name="Connect to your own clinic").get_attribute("href") == "/remote/connect/"
+        page.get_by_label("Password").fill("incorrect")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.get_by_role("alert").wait_for()
+        page.get_by_label("Password").fill("demo")
+        page.get_by_role("button", name="Sign in", exact=True).click()
         demo = synced["url"] + "?demo=1"
-        page.goto(demo)
+        page.wait_for_url(demo)
         page.get_by_role("heading", name="Sample patients").wait_for()
         page.get_by_role("link", name="Sita Maharjan", exact=False).click()
         page.get_by_role("heading", name="Sita Maharjan").wait_for()
@@ -139,12 +147,12 @@ def test_public_demo_isolated_from_the_clinic(synced):
           return record.encounters.some(e => e.date === '2024-01-02');
         }""") is False
         assert not writes
-        assert page.get_by_role("link", name="Open your clinic").get_attribute("href") == "/remote/"
+        assert page.get_by_role("link", name="Open your clinic").get_attribute("href") == "/remote/connect/"
         browser.close()
 
 
 def enrol(pg, url, key):
-    pg.goto(url + "remote/")
+    pg.goto(url + "remote/connect/")
     pg.click("text=Type the recovery key")
     pg.fill("textarea", mirror.recovery_text(key))
     pg.click("text=Next")
