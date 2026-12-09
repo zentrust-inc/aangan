@@ -229,7 +229,7 @@ function builderEditor(state) {
     const face = el("div", { class: "author-field-face", "data-preview-for": q.id, inert: true, "aria-hidden": "true" });
     drawFace(face, q);
     const setFocus = () => { if (!selected("question", section.set, q.id)) choose("question", section.set, q.id); };
-    const grip = fixed(section) ? null : el("span", { class: "author-grip", draggable: true, title: "Drag question to rearrange",
+    const grip = fixed(section) ? null : el("span", { class: "author-grip", draggable: "true", title: "Drag question to rearrange",
       "aria-hidden": "true", ondragstart: (event) => {
         dragging = { section, question: q };
         event.dataTransfer.effectAllowed = "move";

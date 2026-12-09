@@ -163,6 +163,7 @@ def test_production_owner_builds_and_publishes_a_clinic_form(tmp_path):
             inspector.get_by_label("Move to section", exact=True).select_option(label="Follow-up plan")
             moved = canvas.locator(".author-section").last.locator(".author-field.author-selected")
             assert moved.get_attribute("data-question") == identifier
+            assert moved.locator(".author-grip").evaluate("handle => handle.draggable")
             page.get_by_role("button", name="Save draft", exact=True).click()
             page.get_by_text("Draft saved.", exact=True).wait_for()
             assert all(f["label_en"] != "Recovery check" for f in page.request.get(url + "/api/forms").json())
