@@ -2,11 +2,12 @@
  * synthetic register in this tab. Only the initial snapshot is fetched. */
 "use strict";
 window.AanganDemo = (() => {
-  const ready = fetch("/demo-data.json").then((response) => {
+  const ready = fetch("/demo-data.json", { cache: "no-cache" }).then((response) => {
     if (!response.ok) throw Error("Demo data is unavailable.");
     return response.json();
   }).then((data) => {
     data.lines = AS.build(data);
+    data.formBuilder = createDemoFormBuilder(data, json, error);
     return data;
   });
   const json = (body, status = 200) => Response.json(body, { status });
@@ -15,8 +16,23 @@ window.AanganDemo = (() => {
 
   function addVisit(data, body) {
     const { form, date, values = {}, rows = {}, patient_key: key } = body;
-    if (!data.api["/api/form/" + form]) return error("Choose a demo visit form.");
+    const definition = data.api["/api/form/" + form];
+    if (!definition || definition.retired) return error("Choose an active demo visit form.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return error("Enter a visit date.");
+    const concepts = data.api["/api/concepts"];
+    for (const [id, answer] of Object.entries(values)) {
+      if (!id.startsWith("q_") || !Object.hasOwn(concepts, id)) continue;
+      const question = concepts[id], value = plain(answer);
+      if (value == null || value === "") continue;
+      if (question.datatype === "Numeric") {
+        const number = Number(value);
+        if (!Number.isFinite(number) || (question.absolute_low != null && number < question.absolute_low) ||
+            (question.absolute_high != null && number > question.absolute_high))
+          return error(question.name_en + ": enter a number within the allowed range.");
+      }
+      if (question.datatype === "Coded" && !question.answers.includes(value))
+        return error(question.name_en + ": choose one of the listed answers.");
+    }
     let record = Object.values(data.patients).find((item) => item.patient.key === key);
     if (key && !record) return error("Demo patient not found.", 404);
     if (!record) {
@@ -44,7 +60,6 @@ window.AanganDemo = (() => {
     const patient = record.patient;
     const visitId = Math.max(0, ...Object.values(data.patients).flatMap((r) => r.encounters.map((e) => e.id))) + 1;
     const answers = Object.fromEntries(Object.entries(values).map(([field, value]) => [field, plain(value)]));
-    const concepts = data.api["/api/concepts"];
     for (const [field, value] of Object.entries(answers)) {
       const concept = concepts[field];
       if (!concept || !["Vital", "Lab"].includes(concept.class) || value == null || value === "") continue;
@@ -57,7 +72,7 @@ window.AanganDemo = (() => {
       if (!record.dates.includes(date)) record.dates.push(date);
     }
     record.dates.sort();
-    record.encounters.unshift({ id: visitId, form, date, values: answers, rows, entered_by: "Demo visitor" });
+    record.encounters.unshift({ id: visitId, form, form_version: definition.version, date, values: answers, rows, entered_by: "Demo visitor" });
     patient.n_visits += 1;
     patient.first_visit = !patient.first_visit || date < patient.first_visit ? date : patient.first_visit;
     patient.last_visit = !patient.last_visit || date > patient.last_visit ? date : patient.last_visit;
@@ -69,6 +84,7 @@ window.AanganDemo = (() => {
     try {
       const data = await ready;
       const { pathname, searchParams } = new URL(url, location.origin);
+      if (pathname.startsWith("/api/admin/")) return data.formBuilder(pathname, options);
       if (options.method === "POST") {
         if (pathname !== "/api/encounter") return error("This action is unavailable in the public demo.", 405);
         return addVisit(data, JSON.parse(options.body));

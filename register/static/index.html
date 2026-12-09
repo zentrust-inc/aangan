@@ -24,7 +24,7 @@ if (hosted && !query.has("clinic") && !window.DEMO && !installed) {
 } else if (window.DEMO) {
   document.documentElement.classList.add("demo");
   document.querySelector('link[rel="manifest"]').remove();
-  document.write('<script src="/remote/search.js"><\/script><script src="/demo.js"><\/script>');
+  document.write('<script src="/remote/search.js"><\/script><script src="/demo-forms.js"><\/script><script src="/demo.js"><\/script>');
 } else if (window.REMOTE) {
   document.documentElement.classList.add("remote");
   if ((hosted && !query.has("clinic")) || !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
@@ -278,7 +278,7 @@ if (hosted && !query.has("clinic") && !window.DEMO && !installed) {
 <div class="wrap">
   <aside class="demo-banner demo-only" aria-label="Public demo">
     <span><strong>Public demo</strong> · Fictional records only. Changes reset when you reload.</span>
-    <a href="/remote/connect/">Open your clinic</a>
+    <div class="row"><a class="btn small" href="#admin">Form builder</a><a href="/remote/connect/">Open your clinic</a></div>
   </aside>
   <header>
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
@@ -426,11 +426,12 @@ window.addEventListener("hashchange", route);
 async function route() {
   await bsReady;
   const h = location.hash.slice(1);
-  if (window.DEMO && /^(admin|edit|sync|pending)(\/|$)/.test(h)) { location.hash = ""; return; }
+  if (window.DEMO && /^(edit|sync|pending)(\/|$)/.test(h)) { location.hash = ""; return; }
   if (document.body.dataset.lang !== "both") setLang("both");
   document.body.classList.remove("has-q", "patient");
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
+  if (window.DEMO && h.startsWith("preview/")) return showForm(h.slice(8), { preview: true });
   if (h === "admin" || h.startsWith("admin/")) return showAdmin(h.split("/").slice(1));
   if (h === "sync") return showSync();
   if (h === "pending") return showPending();
@@ -1186,7 +1187,7 @@ function medicinesView(m) {
   return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
 }
 
-async function showForm(formName, { pid, eid }) {
+async function showForm(formName, { pid, eid, preview = false }) {
   document.body.classList.add("patient");
   let patient = null, enc = null;
   if (pid) {
@@ -1201,7 +1202,7 @@ async function showForm(formName, { pid, eid }) {
   await getFormList();
   const fl = form.label_en && !["first_visit", "follow_up"].includes(formName) ? ` (${form.label_en})` : "";
   const isLab = formName === "lab_report";
-  const title = isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
+  const title = preview ? `Preview · ${form.label_en}` : isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
     : (enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit") + fl;
   const date = dateInput(enc ? enc.date : today());
   const who = el("input", { class: "i", value: window.DEMO ? "Demo visitor" : localStorage.getItem("enteredBy") || "",
@@ -1269,7 +1270,8 @@ async function showForm(formName, { pid, eid }) {
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
   $("#main").replaceChildren(
-    el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
+    preview ? el("a", { class: "back", href: "#admin/f/" + formName }, "Back to form builder")
+      : el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
     langChoice(),
     el("h2", { class: "p-name", style: "margin-top:10px" }, title),
     errors,
@@ -1277,7 +1279,9 @@ async function showForm(formName, { pid, eid }) {
       el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
     ...secs,
-    el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
+    el("div", { class: "row", style: "margin:16px 0" }, preview
+      ? el("span", { class: "muted" }, "You can try the fields here. Preview answers are discarded.")
+      : [save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")]));
   window.scrollTo(0, 0);
 }
 
@@ -1369,23 +1373,23 @@ async function pickNewForm() {
 // ---------------- Forms screen (superadmin) ----------------
 // Every save is a new version on this computer; forms.csv and concepts.csv are never written.
 let ADMIN = null;
-try { ADMIN = sessionStorage.getItem("adminToken"); } catch (e) {}
+if (!window.DEMO) { try { ADMIN = sessionStorage.getItem("adminToken"); } catch (e) {} }
 const setAdmin = (t) => { ADMIN = t; try { t ? sessionStorage.setItem("adminToken", t) : sessionStorage.removeItem("adminToken"); } catch (e) {} };
 async function adminApi(url, body) {
-  const r = await fetch(url, { method: body ? "POST" : "GET",
+  const r = await appFetch(url, { method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401) { setAdmin(null); showAdmin([]); throw new Error("signin"); }
   return { ok: r.ok, data };
 }
-const adminWho = () => { try { return localStorage.getItem("enteredBy") || ""; } catch (e) { return ""; } };
+const adminWho = () => { if (window.DEMO) return "Demo visitor"; try { return localStorage.getItem("enteredBy") || ""; } catch (e) { return ""; } };
 const errBox = () => el("div");
 const showErr = (box, r) => box.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
 const forgetForms = () => { FORMS = {}; FORMLIST = null; for (const k of Object.keys(CONCEPTS)) delete CONCEPTS[k]; };
 const KIND_TEXT = { first: "starts a new patient", visit: "a later visit" };
 const TYPE_TEXT = { Text: "Text", Numeric: "Number", Coded: "Choice", Date: "Date", Boolean: "Tick" };
 function whoField() {
-  const inp = el("input", { class: "i", value: adminWho(), placeholder: "your name" });
+  const inp = el("input", { class: "i", value: adminWho(), readonly: window.DEMO, placeholder: "your name" });
   return [el("label", { class: "f" }, el("span", {}, "Saved by"), el("span", { class: "ne" }, "सेभ गर्ने"), inp), () => inp.value.trim()];
 }
 function adminPage(...kids) {
@@ -1398,12 +1402,12 @@ function adminPage(...kids) {
 }
 
 async function showAdmin(path) {
-  const st = (await (await fetch("/api/admin/status", { headers: { "X-Admin-Token": ADMIN || "" } })).json());
+  const st = (await (await appFetch("/api/admin/status", { headers: { "X-Admin-Token": ADMIN || "" } })).json());
   if (!st.signed_in) { setAdmin(null); return adminSignIn(st.has_pin, path); }
   try {
     if (path[0] === "f" && path[1]) return await adminForm(path[1]);
     if (path[0] === "s" && path[1]) return await adminSection(path[1], path[2]);
-    if (path[0] === "pin") return adminChangePin();
+    if (path[0] === "pin" && !window.DEMO) return adminChangePin();
     return await adminForms();
   } catch (e) { if (e.message !== "signin") throw e; }
 }
@@ -1469,7 +1473,7 @@ async function adminForms() {
     ...forms.map((f) => el("option", { value: f.name }, "Copy of " + f.label_en)));
   const [whoEl, who] = whoField();
   const err = errBox();
-  adminPage(el("h2", {}, "Forms", el("span", { class: "muted" }, " · फारमहरू")),
+  adminPage(el("h2", {}, window.DEMO ? "Form builder" : "Forms", el("span", { class: "muted" }, " · फारमहरू")),
     start && start.needed ? startChoice(adminForms) : null,
     el("section", {}, ...forms.map((f) => el("div", { class: "item" + (f.retired ? " retired" : "") },
       el("div", { class: "grow", onclick: () => { location.hash = "admin/f/" + f.name; } },
@@ -1486,7 +1490,7 @@ async function adminForms() {
         forgetForms(); location.hash = "admin/f/" + r.data.name;
       } }, "Make the form"))))),
     el("div", { class: "muted", style: "font-size:13px" }, "Every save is kept as a version and can be put back. Visits already saved keep all their answers. ",
-      el("a", { href: "#admin/pin" }, "Change PIN")));
+      window.DEMO ? null : el("a", { href: "#admin/pin" }, "Change PIN")));
 }
 
 async function adminForm(name) {
@@ -1552,6 +1556,7 @@ async function adminForm(name) {
         el("div", { class: "muted", style: "font-size:13px" }, "Save the form, then tap the new section to add its questions."))),
     el("section", {}, el("div", { class: "grid" }, whoEl, el("label", { class: "f" }, "Note", note)),
       el("div", { class: "row", style: "margin-top:10px" }, el("button", { class: "btn primary", onclick: save }, "Save the form"),
+        window.DEMO ? el("a", { class: "btn", href: "#preview/" + name }, "Preview saved form") : null,
         el("span", { class: "muted", style: "font-size:13px" }, "Visits already saved keep all their answers."))),
     hist.length ? el("section", {}, el("details", {}, el("summary", {}, "Earlier versions"), ...hist)) : null);
   window.onbeforeunload = null;

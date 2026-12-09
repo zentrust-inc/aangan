@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 from fixtures import seed_clinic
-from register import clinic, db, entries, server
+from register import clinic, db, entries, formdefs, server
+from register import dictionary
 
 
 # Fictional names and visits for the public demo. No contact details are assigned.
@@ -72,6 +73,11 @@ def build():
                                  for row in con.execute("SELECT id FROM patients ORDER BY id")},
                     "search": server.search_rows(con),
                     "api": server.read_api_all(con),
+                    "form_builder": {
+                        "forms": [dictionary.form_info(form["name"]) for form in formdefs.forms_list()],
+                        "sections": [formdefs._section(section["key"]) for section in formdefs.library()],
+                        "repeating": sorted(dictionary.REPEATING),
+                    },
                 }
             finally:
                 con.close()

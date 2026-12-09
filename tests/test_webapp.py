@@ -151,6 +151,42 @@ def test_public_demo_isolated_from_the_clinic(synced):
         browser.close()
 
 
+def test_demo_form_builder_uses_the_visit_screen(synced):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        page = browser.new_page()
+        page.goto(synced["url"] + "?demo=1")
+        page.get_by_role("link", name="Form builder", exact=True).click()
+        page.get_by_role("button", name="Use these", exact=True).click()
+        page.get_by_text("+ New form", exact=True).click()
+        page.get_by_label("Name (English)", exact=True).fill("Nutrition follow-up")
+        page.get_by_role("button", name="Make the form", exact=True).click()
+        page.get_by_text("+ New section", exact=True).click()
+        page.get_by_placeholder("Title in English", exact=True).fill("Patient goals")
+        page.get_by_role("button", name="Make it", exact=True).click()
+        page.get_by_role("button", name="Save the form", exact=True).click()
+        page.get_by_text("Patient goals", exact=True).click()
+        page.get_by_role("button", name="+ Add a question", exact=True).click()
+        page.get_by_label("Question (English)", exact=True).fill("Goal before next visit")
+        page.get_by_role("button", name="Add the question", exact=True).click()
+        page.get_by_text("Goal before next visit", exact=True).wait_for()
+        page.get_by_role("link", name="← Nutrition follow-up", exact=True).click()
+        page.get_by_role("link", name="Preview saved form", exact=True).click()
+        page.get_by_role("heading", name="Preview · Nutrition follow-up", exact=True).wait_for()
+        page.get_by_role("textbox", name="Goal before next visit").fill("Preview only")
+        assert not page.get_by_role("button", name="Save", exact=True).is_visible()
+        page.locator("#brand").click()
+        page.get_by_role("link", name="Sita Maharjan", exact=False).click()
+        page.get_by_role("link", name="+ Nutrition follow-up", exact=True).click()
+        page.get_by_role("textbox", name="Goal before next visit").fill("Try a short walk")
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Try a short walk", exact=True).wait_for()
+        page.reload()
+        page.get_by_role("heading", name="Sita Maharjan").wait_for()
+        assert not page.get_by_role("link", name="+ Nutrition follow-up", exact=True).is_visible()
+        browser.close()
+
+
 def enrol(pg, url, key):
     pg.goto(url + "remote/connect/")
     pg.click("text=Type the recovery key")

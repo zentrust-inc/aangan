@@ -17,6 +17,7 @@ database file is committed, or if one clinic's name or account appears in the co
 
 [Try Aangan](https://clinic.abhilekh.org/) with the prefilled public demo account and fictional patients. You can search, open records, and try
 registering a patient or recording a visit. Changes stay in the current tab and reset on reload.
+Open **Form builder** to try creating and editing bilingual forms, previewing a saved form, or restoring an earlier form version.
 Clinics can open their locked copy from [Open your clinic](https://clinic.abhilekh.org/remote/connect/).
 
 To preview the demo during development, run `python -m http.server 8767 --bind 127.0.0.1 --directory register/static`
