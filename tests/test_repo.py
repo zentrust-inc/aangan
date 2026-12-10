@@ -17,6 +17,12 @@ def test_no_patient_files_in_repo():
     assert not [f for f in _files() if f.lower().endswith(banned) and not f.startswith(allowed) and f not in shared_lists]
 
 
+def test_cloudflare_is_the_only_hosting_configuration():
+    files = _files()
+    assert "wrangler.jsonc" in files
+    assert not any(path.startswith("deploy/azure/") for path in files)
+
+
 def test_no_clinic_is_named_in_the_code():
     """One core for every clinic: a clinic's name, number prefix, Google account and folders are settings."""
     words = re.compile(r"zen ?healthcare|zenmet|balaju|reliable lab|own_lab|status_sheet|[A-Za-z]:\\\\Aangan\\\\Health|"
