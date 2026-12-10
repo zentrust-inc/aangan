@@ -112,11 +112,24 @@ something truly needs him (a sign-in, a decision), ask for exactly that one thin
 
 ## 5. State on 10 Dec 2026
 
-- **Part A (form builder, accounts, usual forms):** A0–A7 done and merged.
-- **B1** (printed visit page): merged and live.
-- **B3** (who fills each form): merged (PR #10).
-- **B4** (Reports): PR #11, waiting for review. If changes are asked, make them on branch `b4-reports`. Once it is
-  merged, check the live build.
+| Phase | Pull requests | State |
+|---|---|---|
+| Public demo | #1, #4 | #1 closed without merge. #4 merged and live. |
+| A0–A6 | #2, #3, #5, #6, #7 | Merged. Named accounts, usual forms and the form builder. |
+| A7 | #8 | Merged. Family history, habits and diabetes symptoms templates. |
+| B1 | #9 | Merged. Printed visit page. |
+| B2 | #20–#23, #25–#26 | Hosting decision and Azure removal reached main (#21–#22). Manual Sync, remote roles and folder sync merged into the stacked branches (#23, #25, #26). They are complete for review purposes and still need integration into main. |
+| B3 | #10 | Merged. Form access by role. |
+| B4 | #11 | Merged. Reports and owner CSV. |
+| B5 | #16 | Merged. Offline form library. |
+| B6 | #17 | Merged. Symptom picker. |
+| B7 | #13–#14 | Merged. Optional codes and LOINC defaults, with no bundled ICD-10 mappings. |
+| Cleanup | #15 | Merged. Older repeating answers remain visible. |
+| B8 | — | Deferred. |
+| B9 | #18 | Merged in Aangan. Abhilekh PR #72 merged. Production handoff needs verification. |
+| B10 | #19 | Merged and checked live. Offline NHS medicine reference. |
+| B11, B12 | — | Skipped. |
+| Part C specification | #24 | Merged. C0–C6 may proceed. C7 requires the owner's decision. |
 
 ## 6. The next parts, in order
 
