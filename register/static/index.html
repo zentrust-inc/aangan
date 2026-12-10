@@ -861,15 +861,20 @@ function encounterView(e, pid) {
     c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
   // Answers and repeating groups in the order the form asked them.
   const answerList = (list) => list.length ? el("dl", {}, ...list.flatMap(([, k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null;
+  const shownGroups = new Set(["medicines", "conditions"]);
+  const answerGroup = (set, title) => {
+    shownGroups.add(set);
+    const rows = e.rows[set].map((row) => el("li", {},
+      Object.entries(row).map(([key, value]) => name(key) + ": " + answer(value, key)).join(" · ")));
+    return el("div", {}, el("b", {}, title), el("ol", {}, ...rows));
+  };
   const blocks = [];
   let pending = [], left = vals;
   for (const s of e.form_schema?.sections || []) {
     if (s.repeating) {
-      if (["medicines", "conditions"].includes(s.set) || !e.rows[s.set]?.length) continue;
+      if (shownGroups.has(s.set) || !e.rows[s.set]?.length) continue;
       blocks.push(answerList(pending)); pending = [];
-      const rows = e.rows[s.set].map((row) => el("li", {},
-        Object.entries(row).map(([key, value]) => name(key) + ": " + answer(value, key)).join(" · ")));
-      blocks.push(el("div", {}, el("b", {}, s.en || s.set), el("ol", {}, ...rows)));
+      blocks.push(answerGroup(s.set, s.en || s.set));
     } else {
       const ids = new Set(s.concepts.map((c) => c.id));
       pending.push(...left.filter(([k]) => ids.has(k)));
@@ -877,6 +882,13 @@ function encounterView(e, pid) {
     }
   }
   blocks.push(answerList([...pending, ...left]));
+  // Older visits may have repeating answers without a matching section in their saved form.
+  for (const [set, rows] of Object.entries(e.rows)) {
+    if (!shownGroups.has(set) && rows.length) {
+      const title = SECTION[set]?.[0] || set.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+      blocks.push(answerGroup(set, title));
+    }
+  }
   const voidBtn = el("button", { class: "btn small", onclick: async () => {
     const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
     if (!reason) return;

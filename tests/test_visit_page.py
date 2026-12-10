@@ -149,13 +149,15 @@ def test_an_old_visit_prints_every_answer_even_without_its_form():
     enc = {"form": "imported", "date": "2019-06-01", "entered_by": "Excel import",
            "values": {"weight": "70.0", "doctor_note": "Written on paper", "next_visit": "2019-07-01"},
            "rows": {"medicines": [{"medicine": "Amlodipine", "dose_morning": "1", "medicine_stop": "2019-09-01",
-                                   "medicine_stop_reason": "Changed"}]}}
+                                   "medicine_stop_reason": "Changed"}],
+                    "other": [{"legacy_answer": "Sample first row"}, {"legacy_answer": "Sample second row"}]}}
     m = page(enc)
-    assert [b["kind"] for b in m["blocks"]] == ["medicines", "section"]
+    assert [b["kind"] for b in m["blocks"]] == ["medicines", "table", "section"]
     assert m["blocks"][0]["rows"][0]["take"] == "morning 1" and m["blocks"][0]["rows"][0]["stopped"] == "D:2019-09-01 (Changed)"
-    printed = dict(answers(m["blocks"][1]))
+    assert m["blocks"][1]["rows"] == [["Sample first row"], ["Sample second row"]]
+    printed = dict(answers(m["blocks"][2]))
     assert printed["Weight"] == "70 kg" and printed[dic.concepts()["next_visit"]["name_en"]] == "D:2019-07-01"
-    assert m["blocks"][1]["en"] == "Recorded on this visit"
+    assert m["blocks"][2]["en"] == "Recorded on this visit"
 
 
 # ---------------------------------------------------------------- in a browser
