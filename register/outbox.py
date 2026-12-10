@@ -1,8 +1,8 @@
 """Taking in what was saved on a phone or notebook.
 
 A phone cannot write into the register: it lives only on the clinic PC. So a save on the phone is locked with the
-clinic key and left as a note in the folder "Aangan mirror/outbox" in Google Drive. When the doctor clicks Sync, and
-when Aangan starts, the PC takes the notes in, oldest first, through the same code that saves on the PC
+clinic key and left as a note in the folder "Aangan mirror/outbox" in Google Drive. When someone clicks Sync,
+the PC takes the notes in, oldest first, through the same code that saves on the PC
 (saving.apply), and removes them from Drive.
 
 Rules:

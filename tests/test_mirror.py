@@ -149,6 +149,15 @@ def test_sync_page_routes(clinic):
         httpd.shutdown()
 
 
+def test_start_does_not_schedule_cloud_work(clinic, monkeypatch):
+    def unexpected(**kwargs):
+        pytest.fail(f"Started a background thread: {kwargs}")
+
+    monkeypatch.setattr(server.threading, "Thread", unexpected)
+    httpd = server.start(clinic["dbp"], port=0)
+    httpd.server_close()
+
+
 def test_index_carries_search_lines_but_not_the_lab_test_lines(clinic):
     drive = FakeDrive()
     _sync(clinic, drive)
