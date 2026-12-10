@@ -208,13 +208,66 @@ Codes are never shown as advice.
 - Protects `register.db` from someone with access to the PC.
 - **Stop and ask** about key handling and recovery (the clinic must never lose its register).
 
-### B2. Web interface. Do not start.
+### B2. Working away from the clinic (decided 10 Dec 2026; replaces the earlier "web interface")
 
-Waits for Dr. Shrestha's decision on hosting and where clinics' data lives. It would need legal advice in Nepal.
+**Decision (Dr. Shrestha, 10 Dec 2026):**
+- Aangan is always **downloaded and run on the clinic PC**. Everything a clinic or solo doctor customizes (forms,
+  accounts, records, papers) stays on that PC.
+- **Cloudflare** serves the demo and the app's own files at clinic.abhilekh.org, free.
+- **No Azure. Never host clinic data on our side.**
+- **Working remotely is optional**, through the clinic's **own encrypted cloud copy**. Today that is Sync to the
+  clinic's Google Drive, locked with the clinic key, opened in a browser with that key. A clinic that doesn't need it
+  never turns it on.
+
+**Most of this is already built** (`register/mirror.py`, `register/outbox.py`, `register/static/remote/`):
+- **Sync** sends a locked copy to the clinic's Drive.
+- **A browser away from the clinic** enrols with the clinic key (QR), reads the copy, and leaves locked notes in the
+  outbox.
+- **The clinic PC applies those notes** at the next Sync, and asks the doctor about any clash.
+
+B2 now means closing the gaps below. Build them as one PR each, in this order.
+
+1. **B2a: remove Azure.** Delete `deploy/azure/` (PR #20) and any mention of Azure hosting from the README and docs.
+   Cloudflare (`wrangler.jsonc`) stays the only hosting.
+2. **B2b: Sync stays manual.**
+   - **Decision (Dr. Shrestha, 10 Dec 2026):** no automatic Sync. Sync runs only when someone clicks it. Do not add
+     timers, background runs, or Sync on start or close.
+   - Make it easy to see when a Sync is due: the Sync link shows the time of the last good copy, as today. If notes
+     from away are waiting in the cloud, it says so after the next Sync.
+   - Change nothing else in Sync unless a test shows a fault.
+3. **B2c: the remote copy on any computer, not just a phone.**
+   - The page at clinic.abhilekh.org/remote/ must work well on a laptop or desktop browser: wide layout, the same
+     screens as the PC where the copy allows.
+   - Every screen shows **"Copy from the clinic PC, [time]"** and, for notes not yet taken in, **"Waiting for the
+     clinic PC"**.
+   - **What remote may do,** decided now:
+
+     | Role | May |
+     |---|---|
+     | Staff and doctors | Search, read, print a visit page, and record visits on the forms their role may fill (B3) |
+     | Doctors | Also sign notes |
+     | Everyone remotely | Not: edit forms, manage accounts, run Sync, or delete |
+
+     Reports may run on the copy for doctors and the owner (read-only, the same counts as B4).
+   - Test in a desktop-width browser and at phone width.
+4. **B2d: other clouds.** Some clinics use OneDrive or Dropbox instead of Google Drive.
+   - Add a "folder" option to Sync: the PC writes the same locked files into any folder the owner picks, for example
+     a OneDrive or Dropbox folder that their own app syncs.
+   - The remote page opens such a copy by a shared link, or by choosing the folder in Chrome or Edge on a laptop.
+   - **Google Drive stays the default and the one we test fully.** Write down which clouds were tested.
+
+**Rules for all of B2:**
+- **Nothing leaves the PC unlocked.**
+- **The clinic key never leaves the clinic's own devices.** No copy goes to us, to Cloudflare or to any server.
+- **No server of ours ever stores clinic data.**
+- **A lost key means the cloud copy can't be opened**, but the PC register is untouched. Say this plainly on the Sync
+  screen.
 
 ### B11. Decision support. Do not build.
 
 This is a separate product decision. It would change Aangan from recording to suggesting.
+
+B12 (encrypted database on disk) was skipped by decision on 10 Dec 2026.
 
 Not planned: billing, pharmacy stock, insurance, telemedicine.
 
