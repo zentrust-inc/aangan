@@ -61,7 +61,8 @@
   const menu = Object.assign(document.createElement("div"), { className: "rmenu" });
   const menuBtn = Object.assign(document.createElement("button"), { className: "rmenu-btn", textContent: "⋯", title: "Menu" });
   menuBtn.setAttribute("aria-label", "Menu");
-  const list = Object.assign(document.createElement("div"), { className: "rmenu-list" });
+  menuBtn.setAttribute("aria-controls", "remote-menu-links");
+  const list = Object.assign(document.createElement("div"), { className: "rmenu-list", id: "remote-menu-links" });
   const info = Object.assign(document.createElement("div"), { className: "rm-info" });
   const signBtn = Object.assign(document.createElement("button"), { textContent: "Sign in to Google" });
   const syncBtn = Object.assign(document.createElement("button"), { textContent: "Get the latest sync" });
@@ -82,9 +83,18 @@
   showInstall();
   list.append(info, syncBtn, signBtn, waitLink, installBtn, lockBtn);
   menu.append(menuBtn, list);
-  menuBtn.addEventListener("click", (e) => { e.stopPropagation(); menu.classList.toggle("open"); });
-  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.classList.remove("open"); });
-  list.addEventListener("click", (e) => { if (e.target.closest("button, a") && e.target !== syncBtn) menu.classList.remove("open"); });
+  function menuOpen(open, restoreFocus = false) {
+    menu.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    if (restoreFocus) menuBtn.focus();
+  }
+  menuOpen(false);
+  menuBtn.addEventListener("click", (e) => { e.stopPropagation(); menuOpen(!menu.classList.contains("open")); });
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menuOpen(false); });
+  menu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.classList.contains("open")) menuOpen(false, true);
+  });
+  list.addEventListener("click", (e) => { if (e.target.closest("button, a") && e.target !== syncBtn) menuOpen(false); });
   const noteLine = Object.assign(document.createElement("div"), { className: "rnote" });
   const note = Object.assign(document.createElement("span"), {});
   const waitNote = Object.assign(document.createElement("a"), { href: "#pending" });
@@ -103,7 +113,7 @@
     catch (x) { note.textContent = x.message; }
   });
   syncBtn.addEventListener("click", async () => {
-    menu.classList.remove("open");
+    menuOpen(false);
     syncBtn.disabled = true; note.textContent = "Fetching the latest sync…";
     try {
       await AD.signIn();

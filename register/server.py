@@ -25,6 +25,7 @@ from . import entries
 from . import formdefs
 from . import mirror
 from . import outbox
+from . import preferences
 from . import reports
 from . import restore
 from . import saving
@@ -325,6 +326,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             with lock:
                 if not parts:
                     return self._file(os.path.join(STATIC, "index.html"))
+                if parts == ["api", "display-preferences"] and data_dir:
+                    return self._json({"text_size": preferences.read(data_dir)})
                 if parts == ["api", "session"]:
                     return self._json(self._session())
                 actor = None
@@ -482,6 +485,12 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if parts == ["api", "abhilekh-share"]:
                 return self._abhilekh(body)
             with lock:
+                if parts == ["api", "display-preferences"] and data_dir:
+                    try:
+                        preferences.save(data_dir, body.get("text_size") if isinstance(body, dict) else None)
+                    except (ValueError, OSError):
+                        return self._json({"errors": ["Could not save the text size on this PC."]}, 400)
+                    return self._json({"ok": True})
                 if len(parts) == 3 and parts[:2] == ["api", "session"]:
                     return self._session_write(parts[2], body)
                 actor, allowed = self._authorize(parts)

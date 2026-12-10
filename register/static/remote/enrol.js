@@ -67,7 +67,7 @@
     const video = el("video", { class: "scan", playsinline: true, muted: true, autoplay: true });
     let stream, alive = true;
     const stop = () => { alive = false; if (stream) stream.getTracks().forEach((t) => t.stop()); };
-    show(el("div", { class: "back", onclick: () => { stop(); welcome(); } }, "← back"), el("h1", {}, "Scan the code"),
+    show(el("button", { type: "button", class: "text-action back", onclick: () => { stop(); welcome(); } }, "← back"), el("h1", {}, "Scan the code"),
       el("section", {}, video, el("div", { class: "muted" }, "Point the camera at the code on the clinic PC.")));
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
     catch (e) { return welcome("The camera could not be opened. Allow the camera for this app, or type the recovery key."); }
@@ -88,7 +88,7 @@
   function typeKey() {
     const t = el("textarea", { class: "i", rows: 3, placeholder: "ABCD EFGH …", autocapitalize: "characters", spellcheck: "false" });
     const box = el("div");
-    show(el("div", { class: "back", onclick: () => welcome() }, "← back"), el("h1", {}, "Recovery key"),
+    show(el("button", { type: "button", class: "text-action back", onclick: () => welcome() }, "← back"), el("h1", {}, "Recovery key"),
       el("section", {}, el("p", {}, "Type the 13 groups from the printed recovery key."), t, box,
         el("div", { class: "row" }, el("button", { class: "btn primary", onclick: () => {
           try { setPin(AL.keyFromText(t.value)); } catch (e) { box.replaceChildren(err(e.message)); }

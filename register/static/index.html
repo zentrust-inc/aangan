@@ -44,6 +44,8 @@ if (window.DEMO) {
   body { margin: 0; background: var(--bg); color: var(--fg);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; }
   .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+  .wrap { --muted: #535e52; }
+  @media (prefers-color-scheme: dark) { .wrap { --muted: #b0b9a8; } }
   header { padding: 22vh 0 18px; text-align: center; transition: padding .2s; }
   body.has-q header, body.patient header { padding: 18px 0 10px; text-align: left; }
   h1.brand { font-weight: 500; letter-spacing: .5px; font-size: 28px; margin: 0 0 14px; color: var(--accent); }
@@ -53,7 +55,7 @@ if (window.DEMO) {
   #q:focus { border-color: var(--accent); }
   .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
   .hint:empty { display: none; }
-  .hint.notice { color: #a15c00; display: block !important; }
+  .hint.notice { color: var(--attention-text); display: block !important; }
   .result { display: flex; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); cursor: pointer;
             text-decoration: none; color: inherit; }
   .result:hover { background: var(--card); }
@@ -170,7 +172,7 @@ if (window.DEMO) {
   .langsw button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
   .toplinks { position: absolute; top: 13px; right: 162px; display: flex; gap: 2px; align-items: center; }
   .formslink, .synclink, .reportslink { font-size: 13px; color: var(--muted); text-decoration: none; }
-  .formslink:hover, .synclink:hover, .reportslink:hover { color: var(--accent); } .synclink.old { color: #a15c00; font-weight: 600; }
+  .formslink:hover, .synclink:hover, .reportslink:hover { color: var(--accent); } .synclink.old { color: var(--attention-text); font-weight: 600; }
   .bar-out { height: 10px; background: #e4e8ec; border-radius: 5px; overflow: hidden; margin: 8px 0; }
   .bar-in { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
   .adm h2 { margin: 6px 0 10px; font-size: 18px; }
@@ -196,7 +198,7 @@ if (window.DEMO) {
   .form-regional-checklist { grid-column: 1 / -1; max-width: 34rem; }
   .abhilekh-camera { display: block; width: min(100%, 320px); }
   .form-repeat-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-  .required-mark, .input-warning { color: #8a4519; }
+  .required-mark, .input-warning { color: var(--attention-text); }
   @media print { .input-warning { display: none !important; } }
   /* the printed visit page (B1): answers only, in the order the visit's form asked them */
   .vpage { background: #fff; color: #111; max-width: 760px; margin: 8px auto; padding: 18px 22px; border: 1px solid var(--line); border-radius: 8px;
@@ -263,7 +265,7 @@ if (window.DEMO) {
   .report-table td, .report-table th { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .report-table td.n { text-align: right; }
   .linklike { font: inherit; background: none; border: 0; padding: 0; color: inherit; font-weight: 600; cursor: pointer; }
-  section .notice { color: #a15c00; margin: 6px 0; }
+  section .notice { color: var(--attention-text); margin: 6px 0; }
   html:not(.clinic-has-account) .clinic-account-link { display: none; }
   .account-row, .audit-line { padding-block: 9px; border-bottom: 1px solid var(--line); }
   [hidden] { display: none !important; }
@@ -289,12 +291,12 @@ if (window.DEMO) {
   body { -webkit-font-smoothing: antialiased; }
   h1.brand { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 30px; font-weight: 600; letter-spacing: .3px; margin: 0 0 22px; }
   h1.brand .logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 8px 24px rgba(11, 61, 16, .25); }
-  h1.brand .word .ne { color: var(--gold); font-weight: 500; }
+  h1.brand .word .ne { color: var(--brand-text); font-weight: 500; }
   body.has-q h1.brand, body.patient h1.brand { flex-direction: row; gap: 8px; font-size: 18px; margin: 0 0 10px; }
   body.has-q h1.brand .logo, body.patient h1.brand .logo { width: 30px; height: 30px; border-radius: 8px; box-shadow: none; }
   header { padding-top: 16vh; }
   body.has-q header, body.patient header { padding: 14px 0 10px; }
-  #q { height: 52px; border-radius: 28px; box-shadow: var(--shadow); border-color: var(--line); padding: 12px 22px; }
+  #q { height: 52px; border-radius: 28px; box-shadow: var(--shadow); border-color: var(--control-border); padding: 12px 22px; }
   #q:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--gold-soft), var(--shadow); }
   .plus { width: 52px; height: 52px; border-radius: 16px; background: var(--accent); color: var(--bg); border-color: var(--accent);
           box-shadow: var(--shadow); font-size: 28px; transition: transform .12s; }
@@ -316,7 +318,7 @@ if (window.DEMO) {
   .tab.on { color: var(--accent); border-bottom-color: var(--gold); font-weight: 600; }
   thead th { background: var(--tint); } th:first-child, td:first-child { background: var(--card); }
   thead th:first-child { background: var(--tint); }
-  input.i, select.i, textarea.i, output.i { border-radius: 10px; background: var(--card); padding: 8px 10px; }
+  input.i, select.i, textarea.i, output.i { border-color: var(--control-border); border-radius: 10px; background: var(--card); padding: 8px 10px; }
   input.i:focus, select.i:focus, textarea.i:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--gold-soft); }
   .synclink, .formslink, .reportslink { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
   .synclink:hover, .formslink:hover, .reportslink:hover { border-color: var(--line); background: var(--card); }
@@ -342,19 +344,28 @@ if (window.DEMO) {
            box-shadow: 0 6px 12px -10px rgba(27, 40, 20, .25); }
   body.has-q .topline, body.patient .topline { margin-bottom: 8px; }
   html.remote body.has-q .topline, html.remote body.patient .topline { padding-right: 52px; }
-  .viewer { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; }
+  .viewer { position: fixed; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; color: var(--fg); inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; }
   .viewer-bar { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid var(--line);
                 background: var(--card); box-shadow: var(--shadow); }
   .viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
   .viewer-frame { flex: 1; width: 100%; border: 0; background: #fff; }
   body.viewing .rmenu { display: none; }
 </style>
+<link rel="stylesheet" href="/accessibility.css">
 </head>
 <body>
 <div class="wrap">
+  <div class="display-tools">
+    <label>Text size <select id="text-size">
+      <option value="small">Small</option>
+      <option value="standard" selected>Standard</option>
+      <option value="large">Large</option>
+    </select></label>
+    <span id="text-size-status" role="status"></span>
+  </div>
   <header>
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
-    <h1 class="brand" id="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></h1></div>
+    <h1 class="brand"><button class="text-action brand-home" id="brand" type="button" aria-label="Aangan home"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></button></h1></div>
     <div class="sub" id="clinicname"></div>
     <nav class="toplinks pc-only">
       <a class="reportslink clinician-only" href="#reports" title="Counts and lists from this clinic's own records">Reports</a>
@@ -363,7 +374,7 @@ if (window.DEMO) {
     </nav>
     <a class="clinic-account-link pc-only" id="clinic-account-link" href="#account">Account</a>
     <div class="qrow">
-      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
+      <input id="q" aria-label="Search the register" type="search" autocomplete="off" spellcheck="false" autofocus
              placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
       <button class="plus" id="plus" title="New patient (first visit)" aria-label="New patient">+</button>
     </div>
@@ -413,6 +424,7 @@ Copyright © 2026 Zen Healthcare.
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
 <script src="/screen-help.js"></script>
+<script src="/display-preferences.js"></script>
 <script src="/remote/jsQR.js"></script>
 <script src="/abhilekh-share.js"></script>
 <script src="/medicine-information.js"></script>
@@ -429,6 +441,7 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;
 };
+initDisplayPreferences();
 const api = async (url, body) => {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   if (r.status === 401 && clinicUser()) await clinicExpired();
@@ -486,8 +499,13 @@ const TABS = [["all", "All"], ["patient", "Patient"], ["diagnosis", "Diagnosis"]
               ["symptoms", "Symptoms"], ["lab", "Lab test"], ["notes", "Notes"]];
 let cat = "all", timer = null, lastQ = "";
 function drawTabs() {
-  $("#tabs").replaceChildren(...TABS.map(([k, label]) => el("span", { class: "tab" + (k === cat ? " on" : ""),
-    onclick: () => { cat = k; drawTabs(); go(); } }, label)));
+  const focused = document.activeElement?.dataset.searchCategory;
+  $("#tabs").replaceChildren(...TABS.map(([k, label]) => el("button", {
+    type: "button", class: "text-action tab" + (k === cat ? " on" : ""),
+    "aria-pressed": String(k === cat), "data-search-category": k,
+    onclick: () => { cat = k; go(); },
+  }, label)));
+  if (focused) $("#tabs").querySelector(`[data-search-category="${focused}"]`)?.focus();
 }
 function go() {
   const q = $("#q").value.trim();
@@ -507,7 +525,7 @@ const IN_VIEWER = /^(\/page\/|blob:)/;
 function closeViewer(fromHistory) {
   const v = document.querySelector(".viewer");
   if (!v) return;
-  v.remove(); document.body.classList.remove("viewing");
+  v.close(); v.remove(); document.body.classList.remove("viewing");
   if (!fromHistory && history.state && history.state.viewer) history.back();
 }
 function openViewer(url, title) {
@@ -526,12 +544,14 @@ function openViewer(url, title) {
     el("button", { class: "btn", type: "button", onclick: () => closeViewer() }, "← Back"),
     el("span", { class: "viewer-title" }, title || ""),
     el("button", { class: "btn", type: "button", onclick: share }, window.REMOTE ? "Share" : "Save"));
-  document.body.append(el("div", { class: "viewer" }, bar, frame));
+  const viewer = el("dialog", { class: "viewer", "aria-label": title || "Paper viewer" }, bar, frame);
+  viewer.addEventListener("cancel", (event) => { event.preventDefault(); closeViewer(); });
+  document.body.append(viewer);
+  viewer.showModal();
   document.body.classList.add("viewing");
   history.pushState({ viewer: true }, "");
 }
 window.addEventListener("popstate", () => { if (document.querySelector(".viewer")) closeViewer(true); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".viewer")) closeViewer(); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[href]");
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -550,7 +570,8 @@ async function route() {
   const h = location.hash.slice(1);
   screenHelp(h);
   if (document.body.dataset.lang !== "both") setLang("both");
-  document.body.classList.remove("has-q", "patient", "printing", "first-day");
+  document.body.classList.remove("patient", "printing", "first-day");
+  document.body.classList.toggle("has-q", h.startsWith("s/"));
   if (h === "first-day") return showFirstDay();
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
@@ -664,7 +685,8 @@ function addDocumentPanel(d, id, replaces, onDone) {
     const draw = () => {
       list.replaceChildren(...pages.map((pg, i) => el("div", { class: "doc-thumb" + (pg.busy ? " busy" : "") },
         pg.pdf ? el("div", { class: "pdf" }, "PDF") : pg.busy ? el("div", { class: "pdf" }, "…")
-          : el("img", { src: pg.url, alt: "", title: "See it large", style: "cursor:zoom-in", onclick: () => openViewer(pg.url, `page ${i + 1}`) }),
+          : el("button", { type: "button", class: "text-action paper-preview", "aria-label": `Enlarge paper page ${i + 1}`,
+              onclick: () => openViewer(pg.url, `page ${i + 1}`) }, el("img", { src: pg.url, alt: "" })),
         el("div", { class: "muted" }, `page ${i + 1}`),
         el("div", { class: "pg-tools" },
           i > 0 ? tool("◀", "Move earlier", () => { pages.splice(i - 1, 0, pages.splice(i, 1)[0]); draw(); }) : null,
@@ -806,7 +828,7 @@ async function showPatient(id) {
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
   await loadConcepts(); await getFormList();
   const d = r.data, p = d.patient;
-  const back = el("div", { class: "back", onclick: () => history.back() }, "← back");
+  const back = el("button", { type: "button", class: "text-action back", onclick: () => history.back() }, "← back");
   const fields = [
     ["Clinic number", d.clinic_id], ["Phone", p.phones], ["Date of birth", p.dob], ["Sex", p.sex], ["Address", p.address],
     ["Profession", p.profession], ["Family history", p.family_history], ["Accompanied by", p.accompanied_by],
@@ -1060,6 +1082,15 @@ function whenInput(value) {
   return wrap;
 }
 
+function positionSuggestions(box, input) {
+  const r = input.getBoundingClientRect();
+  const scale = Number(getComputedStyle(document.documentElement).zoom) || 1;
+  box.style.left = (r.left + scrollX) / scale + "px";
+  box.style.top = (r.bottom + scrollY) / scale + "px";
+  box.style.maxWidth = (innerWidth - r.left - 12) / scale + "px";
+  document.body.append(box);
+}
+
 function medicineBox(input, onPick) {
   let box = null, items = [], sel = -1, t = null;
   const close = () => { box && box.remove(); box = null; };
@@ -1083,9 +1114,7 @@ function medicineBox(input, onPick) {
           el("span", { class: "muted" }, [d.intent, d.system === "ayurvedic" ? "Ayurvedic" : "", d.maker, d.strength_note ? "corrected: " + d.strength_note : ""].filter(Boolean).join(" · "))));
       });
       box = el("div", { class: "sugg" }, ...rows);
-      const r = input.getBoundingClientRect();
-      box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
-      document.body.append(box);
+      positionSuggestions(box, input);
     }, 120);
   });
   const pick = (i) => { const d = items[i]; input.value = d.brand + (d.strength ? " " + d.strength : ""); close(); onPick && onPick(d); };
@@ -1196,8 +1225,8 @@ async function addressBlock(cs, values, getters) {
   muni.addEventListener("change", () => fillW(""));
   // quick find: a few letters of any municipality or district, anywhere in Nepal
   const quick = el("input", { class: "i", placeholder: "type a few letters of the municipality or district" });
-  let box = null;
-  const close = () => { box && box.remove(); box = null; };
+  let box = null, selected = -1, places = [];
+  const close = () => { box && box.remove(); box = null; selected = -1; };
   const choose = (p, d, m) => { fillP(p); fillD(d); fillM(m || ""); fillW(""); quick.value = ""; close(); (m ? ward : muni).focus(); };
   quick.addEventListener("input", () => {
     close();
@@ -1210,10 +1239,26 @@ async function addressBlock(cs, values, getters) {
         hits.push([p.p, d.d, m[0], `${m[0]} · ${m[1]} · ${d.d}`]);
     }
     if (!hits.length) return;
-    box = el("div", { class: "sugg" }, ...hits.slice(0, 12).map((h) => el("div", { onmousedown: (ev) => { ev.preventDefault(); choose(h[0], h[1], h[2]); } }, h[3])));
-    const r = quick.getBoundingClientRect();
-    box.style.left = r.left + scrollX + "px"; box.style.top = r.bottom + scrollY + "px";
-    document.body.append(box);
+    places = hits.slice(0, 12);
+    box = el("div", { class: "sugg" }, ...places.map((h) =>
+      el("div", { onmousedown: (ev) => { ev.preventDefault(); choose(h[0], h[1], h[2]); } }, h[3])));
+    positionSuggestions(box, quick);
+  });
+  quick.addEventListener("keydown", (event) => {
+    if (!box) return;
+    if (event.key === "Escape") return close();
+    if (event.key === "Enter" && selected >= 0) {
+      event.preventDefault();
+      choose(...places[selected]);
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const offset = event.key === "ArrowDown" ? 1 : -1;
+      selected = (selected < 0 && offset < 0 ? 0 : selected) + offset;
+      selected = (selected + places.length) % places.length;
+      [...box.children].forEach((item, index) => item.classList.toggle("on", selected === index));
+      box.children[selected].scrollIntoView({ block: "nearest" });
+    }
   });
   quick.addEventListener("blur", () => setTimeout(close, 150));
   const tole = el("input", { class: "i", value: v("tole"), list: "tole-list" });
@@ -1547,7 +1592,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
   if (previewHost && !previewHost.isConnected) return;
   (previewHost || $("#main")).replaceChildren(...[
     previewHost ? null :
-      el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
+      el("button", { type: "button", class: "text-action back", onclick: () => history.back() }, "← back without saving"),
     langChoice(),
     el("h2", { class: "p-name", style: "margin-top:10px" }, title),
     errors,
@@ -1577,13 +1622,13 @@ async function refreshSyncLink() {
 
 let syncTimer = null;
 function restorePanel(d) {
-  const source = el("select", { id: "restore-source" },
+  const source = el("select", { id: "restore-source", class: "i" },
     el("option", { value: "local" }, "Local backup file"),
     el("option", { value: "cloud", disabled: !d.connected }, "Encrypted Google Drive copy"));
-  const path = el("input", { id: "restore-path", type: "text", placeholder: d.data_dir + "/backups/register-YYYY-MM-DD.db" });
-  const key = el("input", { id: "restore-key", type: "password", autocomplete: "off" });
-  const pathField = el("label", {}, "Full backup file path", path);
-  const keyField = el("label", { hidden: true }, "Printed recovery key", key);
+  const path = el("input", { id: "restore-path", class: "i", type: "text", placeholder: d.data_dir + "/backups/register-YYYY-MM-DD.db" });
+  const key = el("input", { id: "restore-key", class: "i", type: "password", autocomplete: "off" });
+  const pathField = el("label", { class: "f" }, "Full backup file path", path);
+  const keyField = el("label", { class: "f", hidden: true }, "Printed recovery key", key);
   const status = el("p", { role: "status" });
   source.addEventListener("change", () => {
     pathField.hidden = source.value !== "local";
@@ -1606,7 +1651,7 @@ function restorePanel(d) {
   } }, "Restore register");
   return el("details", {}, el("summary", {}, "Restore a backup"),
     el("p", {}, "Aangan first saves a copy of this PC’s current register. Keep a local backup file next to its documents folder. For a Drive copy, connect to the clinic’s Google account and have the printed recovery key ready."),
-    el("label", {}, "Restore from", source), pathField, keyField,
+    el("label", { class: "f" }, "Restore from", source), pathField, keyField,
     el("p", {}, el("label", {}, confirm, " Replace this PC’s register with the selected backup")),
     submit, status);
 }
@@ -1682,7 +1727,7 @@ async function pickNewForm() {
   document.body.classList.add("patient");
   const forms = (await getFormList()).filter((f) => f.kind === "first" && (staffAccount() || mayFill(f.name)));
   if (forms.length <= 1) return showForm(forms.length ? forms[0].name : "first_visit", {});
-  $("#main").replaceChildren(el("div", { class: "back", onclick: () => history.back() }, "← back"),
+  $("#main").replaceChildren(el("button", { type: "button", class: "text-action back", onclick: () => history.back() }, "← back"),
     el("h2", { class: "p-name", style: "margin-top:10px" }, "New patient"),
     el("section", {}, el("div", { class: "muted" }, "Which form?"), el("div", { class: "row", style: "margin-top:8px" },
       ...forms.map((f) => el("a", { class: "btn", href: `#new/${f.name}` }, f.label_en, f.label_ne ? el("span", { class: "muted" }, " · " + f.label_ne) : null)))));
@@ -1720,7 +1765,7 @@ function adminPage(...kids) {
   const out = el("button", { class: "btn small", onclick: async () => { await fetch("/api/admin/logout", { method: "POST",
     headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN || "" }, body: "{}" }); setAdmin(null); location.hash = ""; } }, "Sign out");
   $("#main").replaceChildren(el("div", { class: "adm" }, el("div", { class: "row", style: "justify-content:space-between" },
-    el("div", { class: "back", onclick: () => history.back() }, "← back"), !clinicUser() && ADMIN ? out : null), ...kids));
+    el("button", { type: "button", class: "text-action back", onclick: () => history.back() }, "← back"), !clinicUser() && ADMIN ? out : null), ...kids));
   window.scrollTo(0, 0);
 }
 
@@ -1801,9 +1846,9 @@ async function adminForms() {
   adminPage(el("h2", {}, "Forms", el("span", { class: "muted" }, " · फारमहरू")),
     start && start.needed ? startChoice(adminForms) : null,
     el("section", {}, ...forms.map((f) => el("div", { class: "item" + (f.retired ? " retired" : "") },
-      el("div", { class: "grow", onclick: () => { location.hash = "admin/f/" + f.name; } },
-        el("div", { class: "t" }, f.label_en, f.label_ne ? el("span", { class: "muted" }, " · " + f.label_ne) : null),
-        el("div", { class: "s" }, `${KIND_TEXT[f.kind] || f.kind} · ${f.sections} sections · ` + (f.version ? `version ${f.version}` : "as installed") + (f.retired ? " · not in use" : ""))),
+      el("button", { type: "button", class: "text-action grow", onclick: () => { location.hash = "admin/f/" + f.name; } },
+        el("span", { class: "t" }, f.label_en, f.label_ne ? el("span", { class: "muted" }, " · " + f.label_ne) : null),
+        el("span", { class: "s" }, `${KIND_TEXT[f.kind] || f.kind} · ${f.sections} sections · ` + (f.version ? `version ${f.version}` : "as installed") + (f.retired ? " · not in use" : ""))),
       el("a", { class: "btn small", href: "#admin/f/" + f.name }, "Edit")))),
     el("section", {}, el("details", {}, el("summary", {}, "+ New form"), el("div", { class: "stack", style: "margin-top:10px" }, err,
       el("div", { class: "grid" }, el("label", { class: "f" }, "Name (English)", name), el("label", { class: "f" }, "नाम (नेपाली)", nameNe),
@@ -1837,9 +1882,9 @@ async function adminForm(name) {
     const n = si ? si.questions.filter((q) => !q.retired).length : s.questions;
     const move = (d) => { [items[i], items[i + d]] = [items[i + d], items[i]]; mark(); draw(); };
     return el("div", { class: "item" },
-      el("div", { class: "grow", onclick: () => { if (dirty && !confirm("Leave without saving the form?")) return; location.hash = `admin/s/${k}/${name}`; } },
-        el("div", { class: "t" }, title(s), s.label_ne ? el("span", { class: "muted" }, " · " + s.label_ne) : null),
-        el("div", { class: "s" }, (s.single ? "1 question" : `${n} question${n === 1 ? "" : "s"}`))),
+      el("button", { type: "button", class: "text-action grow", onclick: () => { if (dirty && !confirm("Leave without saving the form?")) return; location.hash = `admin/s/${k}/${name}`; } },
+        el("span", { class: "t" }, title(s), s.label_ne ? el("span", { class: "muted" }, " · " + s.label_ne) : null),
+        el("span", { class: "s" }, (s.single ? "1 question" : `${n} question${n === 1 ? "" : "s"}`))),
       el("button", { class: "ic", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
       el("button", { class: "ic", title: "Move down", disabled: i === items.length - 1, onclick: () => move(1) }, "↓"),
       el("button", { class: "ic", title: "Take off this form", onclick: () => { items.splice(i, 1); mark(); draw(); } }, "✕"));
@@ -1913,8 +1958,8 @@ async function adminSection(key, formName) {
     const sub = [TYPE_TEXT[q.datatype] || q.datatype, q.units, q.datatype === "Coded" && q.answers ? q.answers.join(" / ") : "", q.retired ? "retired" : ""].filter(Boolean).join(" · ");
     const move = async (d) => { [order[i], order[i + d]] = [order[i + d], order[i]]; draw(); await saveSection("Order saved."); };
     return el("div", { class: "item" + (q.retired ? " retired" : "") },
-      el("div", { class: "grow", onclick: () => questionEditor(editor, q, key, formName, err) },
-        el("div", { class: "t" }, q.name_en), el("div", { class: "s" }, (q.name_ne ? q.name_ne + " · " : "") + sub)),
+      el("button", { type: "button", class: "text-action grow", onclick: () => questionEditor(editor, q, key, formName, err) },
+        el("span", { class: "t" }, q.name_en), el("span", { class: "s" }, (q.name_ne ? q.name_ne + " · " : "") + sub)),
       s.single ? null : el("button", { class: "ic", title: "Move up", disabled: i === 0, onclick: () => move(-1) }, "↑"),
       s.single ? null : el("button", { class: "ic", title: "Move down", disabled: i === order.length - 1, onclick: () => move(1) }, "↓"),
       el("button", { class: "btn small", onclick: () => questionEditor(editor, q, key, formName, err) }, "Edit"));
