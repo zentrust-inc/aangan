@@ -1,0 +1,181 @@
+{
+  "copied_on": "2026-12-10",
+  "aliases": {
+    "cholecalciferol": "colecalciferol",
+    "metformin sr": "metformin",
+    "paracetamol": "paracetamol-for-adults",
+    "thyroxine": "levothyroxine"
+  },
+  "articles": {
+    "amlodipine": {
+      "title": "Amlodipine",
+      "path": "amlodipine/",
+      "paragraphs": [
+        "Amlodipine is a medicine used to treat high blood pressure and angina. It's only available with a prescription."
+      ]
+    },
+    "aspirin": {
+      "title": "Aspirin",
+      "path": "aspirin/",
+      "paragraphs": [
+        "Aspirin is a medicine used to reduce the chance of a blood clot or to relieve pain. You can buy it from shops and pharmacies, and for some conditions it's available with a prescription."
+      ]
+    },
+    "atenolol": {
+      "title": "Atenolol",
+      "path": "atenolol/",
+      "paragraphs": [
+        "Atenolol is a medicine used to treat high blood pressure, chest pain (angina), and heart rhythm problems. It's only available with a prescription."
+      ]
+    },
+    "atorvastatin": {
+      "title": "Atorvastatin",
+      "path": "atorvastatin/",
+      "paragraphs": [
+        "Atorvastatin is a medicine used to treat high cholesterol and prevent heart attacks and strokes. It's only available with a prescription."
+      ]
+    },
+    "clopidogrel": {
+      "title": "About clopidogrel",
+      "path": "clopidogrel/about-clopidogrel/",
+      "paragraphs": [
+        "Clopidogrel is an antiplatelet medicine. It prevents platelets (a type of blood cell) from sticking together and forming a dangerous blood clot."
+      ]
+    },
+    "colecalciferol": {
+      "title": "About colecalciferol",
+      "path": "colecalciferol/about-colecalciferol/",
+      "paragraphs": [
+        "Colecalciferol is a form of vitamin D. It helps your body to take in more calcium and phosphorus from the food you eat, and helps your kidneys to keep more calcium instead of peeing it out."
+      ]
+    },
+    "domperidone": {
+      "title": "Domperidone",
+      "path": "domperidone/",
+      "paragraphs": [
+        "Domperidone is a medicine used to treat nausea and vomiting. It's only available with a prescription."
+      ]
+    },
+    "empagliflozin": {
+      "title": "Empagliflozin",
+      "path": "empagliflozin/",
+      "paragraphs": [
+        "Empagliflozin is a medicine used to treat type 2 diabetes, heart failure and chronic kidney disease. It’s only available with a prescription."
+      ]
+    },
+    "finasteride": {
+      "title": "Finasteride",
+      "path": "finasteride/",
+      "paragraphs": [
+        "Finasteride is a medicine used to treat an enlarged prostate, or hair loss in men. It's only available with a prescription."
+      ]
+    },
+    "furosemide": {
+      "title": "Furosemide",
+      "path": "furosemide/",
+      "paragraphs": [
+        "Furosemide is a medicine used to treat swelling caused by a build-up of fluid in the body. It can also be used for high blood pressure. It’s only available on prescription."
+      ]
+    },
+    "gliclazide": {
+      "title": "Gliclazide",
+      "path": "gliclazide/",
+      "paragraphs": [
+        "Gliclazide is a medicine used to lower high blood sugar levels if you have type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "irbesartan": {
+      "title": "Irbesartan",
+      "path": "irbesartan/",
+      "paragraphs": [
+        "Irbesartan is a medicine that helps to lower blood pressure. It's only available with a prescription."
+      ]
+    },
+    "levothyroxine": {
+      "title": "Levothyroxine",
+      "path": "levothyroxine/",
+      "paragraphs": [
+        "Levothyroxine is a medicine used to treat an underactive thyroid. It's only available with a prescription."
+      ]
+    },
+    "linagliptin": {
+      "title": "Linagliptin",
+      "path": "linagliptin/",
+      "paragraphs": [
+        "Linagliptin is a medicine used to treat type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "losartan": {
+      "title": "Losartan",
+      "path": "losartan/",
+      "paragraphs": [
+        "Losartan is a medicine used to treat high blood pressure and heart failure. It’s only available on prescription."
+      ]
+    },
+    "metformin": {
+      "title": "Metformin",
+      "path": "metformin/",
+      "paragraphs": [
+        "Metformin is a medicine that can be used to treat type 2 diabetes, gestational diabetes and the hormone condition polyendocrine metabolic ovarian syndrome (PMOS). It’s only available with a prescription."
+      ]
+    },
+    "metoprolol": {
+      "title": "About metoprolol",
+      "path": "metoprolol/about-metoprolol/",
+      "paragraphs": [
+        "Metoprolol belongs to a group of medicines called beta blockers."
+      ]
+    },
+    "pantoprazole": {
+      "title": "About pantoprazole",
+      "path": "pantoprazole/about-pantoprazole/",
+      "paragraphs": [
+        "Pantoprazole is a medicine that reduces the amount of acid your stomach makes.",
+        "It's used for heartburn, acid reflux and gastro-oesophageal reflux disease (GORD) – GORD is when you keep getting acid reflux. It's also taken to prevent and treat stomach ulcers."
+      ]
+    },
+    "paracetamol-for-adults": {
+      "title": "Paracetamol for adults",
+      "path": "paracetamol-for-adults/",
+      "paragraphs": [
+        "Paracetamol is a painkiller that helps with pain and high temperature. You can buy most types from shops and pharmacies, but some types are only available with a prescription."
+      ]
+    },
+    "pregabalin": {
+      "title": "About pregabalin",
+      "path": "pregabalin/about-pregabalin/",
+      "paragraphs": [
+        "Pregabalin is a medicine used to treat epilepsy and anxiety.",
+        "It's also taken to treat nerve pain, which can be caused by different conditions including diabetes and shingles. It can also happen after an injury."
+      ]
+    },
+    "rosuvastatin": {
+      "title": "Rosuvastatin",
+      "path": "rosuvastatin/",
+      "paragraphs": [
+        "Rosuvastatin is a medicine used to treat high cholesterol and prevent heart attacks and strokes. You can only get it with a prescription."
+      ]
+    },
+    "sitagliptin": {
+      "title": "Sitagliptin",
+      "path": "sitagliptin/",
+      "paragraphs": [
+        "Sitagliptin is a medicine used to treat type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "spironolactone": {
+      "title": "Spironolactone",
+      "path": "spironolactone/",
+      "paragraphs": [
+        "Spironolactone is a medicine used to treat swelling caused by fluid build-up. It can also be used for high blood pressure and heart failure. It's only available with a prescription."
+      ]
+    },
+    "tamsulosin": {
+      "title": "Tamsulosin",
+      "path": "tamsulosin/",
+      "paragraphs": [
+        "Tamsulosin is a medicine used to treat symptoms of an enlarged prostate. It's only available with a prescription."
+      ]
+    }
+  }
+}

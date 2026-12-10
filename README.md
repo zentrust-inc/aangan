@@ -82,6 +82,12 @@ kept), with the papers, and also into `backup_dir` if you set one.
   when it started, what changed, taking now; made from what was typed, and *Correct* saves only what changed),
   medication history, visits, values by visit (blank stays blank; no colours or labels), papers and corrections.
 
+## Medicine information
+
+Open **Medicine information** under a drug name during a visit or in the patient's medication history. The optional panel shows an unchanged introduction from NHS Medicines A to Z for a matched medicine. It works offline and the source link opens the full NHS article when internet is available. Medicines without a matching article can still be recorded normally.
+
+Information from the NHS website is licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The [NHS reuse terms](https://www.nhs.uk/our-policies/terms-and-conditions/#3-intellectual-property-rights-and-licence-terms) apply. Each excerpt links to its source and shows the copy date. To refresh the bundle in `register/static/nhs-medicines.json`, check the current reuse terms and exclusions, verify the medicine match, and copy complete introductory paragraphs verbatim. Update the copy date after reviewing the entire bundle. App updates carry the refreshed text to offline clinics.
+
 ## Open an Abhilekh share
 
 On the clinic PC, sign in as a doctor or owner and open the patient's clinic record. Under **Open an Abhilekh share**, scan the patient's QR, choose a QR image, or paste the share link. Opening a share needs internet. The patient picks what to share and can stop the 15-minute share at any time.
