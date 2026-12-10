@@ -132,3 +132,78 @@ def test_import_with_a_name_in_use_is_marked_and_calculations_round(clinic):
     package["form"]["label_en"] = "A name nobody uses"
     assert builder.import_form(clinic, package, "Test owner")["definition"]["label_en"] == "A name nobody uses"
     assert builder._calculate({"operation": "quotient", "fields": ["a", "b"]}, {"a": 10, "b": 3}) == 3.333
+
+
+def _publish_access(con, owner, name, access):
+    form = builder._public_definition(name)
+    form["access"] = access
+    revision = builder.save_draft(con, form, 0, owner)["revision"]
+    return builder.publish(con, name, revision, owner, "who fills it")
+
+
+def test_each_form_says_which_roles_may_fill_it(clinic):
+    """B3: the owner chooses per form whether doctors and staff may record with it; the owner always may."""
+    con = clinic
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "425613"})
+    staff = accounts.create(con, owner, {"username": "staff", "display_name": "Test Staff", "role": "staff", "pin": "105739"})
+    doctor = accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "role": "doctor", "pin": "160285"})
+    viewer = accounts.create(con, owner, {"username": "visitor", "display_name": "Test Viewer", "role": "read_only", "pin": "340184"})
+
+    # before anything is set, the app behaves as it did: doctors fill every form, staff only Vitals and lab reports
+    assert dictionary.form_info("follow_up")["access"] == {"doctor": True, "staff": False}
+    assert dictionary.form_info("vitals_only")["access"] == {"doctor": True, "staff": True}
+    assert dictionary.form("lab_report")["access"] == {"doctor": True, "staff": True}
+    assert {f["name"]: f["access"] for f in formdefs.forms_list()}["first_visit"] == {"doctor": True, "staff": False}
+
+    patient = saving.apply(con, "/api/encounter", {"form": "first_visit", "values": {"name": "Fictional patient"}}, None,
+                           actor=doctor)["patient_key"]
+    visit = {"form": "follow_up", "patient_key": patient, "values": {"chief_complaint": "Test"},
+             "form_version": dictionary.form("follow_up")["version"]}
+    assert saving.apply(con, "/api/encounter", visit, None, actor=staff)["errors"]
+
+    # the owner gives Follow-up to staff and takes it from doctors
+    _publish_access(con, owner, "follow_up", {"doctor": False, "staff": True})
+    assert dictionary.form("follow_up")["access"] == {"doctor": False, "staff": True}
+    visit["form_version"] = dictionary.form("follow_up")["version"]
+    saved = saving.apply(con, "/api/encounter", visit, None, actor=staff)
+    assert "encounter_id" in saved, saved
+    assert saving.apply(con, "/api/encounter", visit, None, actor=doctor)["errors"]
+    assert saving.apply(con, "/api/encounter", visit, None, actor=viewer)["errors"]
+    assert "encounter_id" in saving.apply(con, "/api/encounter", visit, None, actor=owner)
+    edit = {**visit, "values": {"chief_complaint": "Changed"}}
+    assert saving.apply(con, f"/api/encounter/{saved['encounter_id']}", edit, None, actor=doctor)["errors"]
+    assert "encounter_id" in saving.apply(con, f"/api/encounter/{saved['encounter_id']}", edit, None, actor=staff)
+    # signing is still a clinician's act, whoever filled the form
+    assert entries.sign(con, saved["encounter_id"], staff)["errors"]
+    assert entries.sign(con, saved["encounter_id"], doctor)["ok"]
+    assert con.execute("SELECT COUNT(*) FROM clinic_audit WHERE action='form.published' AND record_key='follow_up'").fetchone()[0] == 1
+
+    # a new-patient form: without Staff, staff register only (Who, address, vitals); with Staff, the whole form
+    full = {"form": "first_visit", "values": {"name": "Second fictional patient", "chief_complaint": "Test"}}
+    assert saving.apply(con, "/api/encounter", full, None, actor=staff)["errors"]
+    assert "encounter_id" in saving.apply(con, "/api/encounter", {**full, "values": {"name": "Third"}}, None, actor=staff)
+    _publish_access(con, owner, "first_visit", {"doctor": True, "staff": True})
+    full["form_version"] = dictionary.form("first_visit")["version"]
+    saved = saving.apply(con, "/api/encounter", full, None, actor=staff)
+    assert "encounter_id" in saved, saved
+    assert con.execute("SELECT value FROM entries WHERE encounter_id=? AND concept='chief_complaint'",
+                       (saved["encounter_id"],)).fetchone()[0] == "Test"
+
+    # the setting travels with export and import, and putting back the installed version restores the default
+    assert builder.export_form(con, "follow_up")["form"]["access"] == {"doctor": False, "staff": True}
+    imported = builder.import_form(con, builder.export_form(con, "follow_up"), owner)["definition"]
+    assert imported["access"] == {"doctor": False, "staff": True}
+    builder.restore(con, "follow_up", 0, owner)
+    assert dictionary.form_info("follow_up")["access"] == {"doctor": True, "staff": False}
+    builder.restore(con, "follow_up", 1, owner)
+    assert dictionary.form_info("follow_up")["access"] == {"doctor": False, "staff": True}
+
+
+def test_form_access_rejects_odd_values_and_survives_the_older_editor(clinic):
+    form = builder.blank(label="Odd access")
+    form["access"] = {"doctor": "yes", "staff": True, "read_only": True, "owner": False}
+    assert builder.normalize(form)["access"] == {"doctor": True, "staff": True}
+    form["access"] = None
+    assert builder.normalize(form)["access"] == {"doctor": True, "staff": False}
+    # the older Forms screen (usual or blank start) keeps whatever was set
+    assert all("access" in f for f in formdefs.forms_list())

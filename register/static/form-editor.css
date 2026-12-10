@@ -131,3 +131,6 @@ body:has(.visual-author) .wrap { max-width: 1320px; }
   .author-toolbar-main { justify-content: space-between; }
   .author-toolbar-actions { width: 100%; }
 }
+.author-access { border: 1px solid #d8d8d8; border-radius: 8px; padding: 6px 10px 2px; margin: 8px 0; display: grid; gap: 4px; }
+.author-access legend { font-weight: 600; padding: 0 4px; }
+.author-access p { margin: 2px 0 6px; }

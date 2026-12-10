@@ -8,6 +8,20 @@ const clinician = () => !clinicUser() || ["owner", "doctor"].includes(clinicUser
 const clinicOwner = () => !clinicUser() || clinicUser().role === "owner";
 const canRegister = () => clinicUser()?.role !== "read_only";
 const staffAccount = () => clinicUser()?.role === "staff";
+// Whether the signed-in role may record visits with this form. The owner chooses per form, in Forms; the server holds
+// the same rule and has the last word. A form not in the list (taken out of use) keeps the usual default.
+const STAFF_FORMS = ["vitals_only", "lab_report"];
+function mayFill(name) {
+  const user = clinicUser();
+  if (!user || user.role === "owner") return true;
+  if (user.role === "read_only") return false;
+  if (name === "lab_report") return true;
+  const form = (typeof FORMLIST !== "undefined" && FORMLIST || []).find((f) => f.name === name);
+  const access = form?.access || { doctor: true, staff: STAFF_FORMS.includes(name) };
+  return Boolean(access[user.role]);
+}
+// staff on a new-patient form they are not allowed may still register someone: Who, address and vitals only
+const registersOnly = (name) => staffAccount() && !mayFill(name);
 
 function updateClinicSession(session) {
   clinicSession = session;

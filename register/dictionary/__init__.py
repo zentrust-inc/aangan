@@ -88,6 +88,23 @@ BASE_FORMS = {"first_visit": ("New patient", "नयाँ बिरामी", 
               "vitals_only": ("Vitals only", "उचाई, तौल, रक्तचाप मात्र", "visit")}
 INTERNAL_FORMS = {"lab_report", "story"}  # filled by the app itself, never shown in the Forms screen
 
+# Who may fill in a form, besides the owner (always) and read-only accounts (never). Set per form in the Forms screen
+# and kept in its published version; a form saved before that setting existed gets this default, which is how the app
+# behaved before: doctors fill every form, staff only Vitals and lab reports.
+ACCESS_ROLES = ("doctor", "staff")
+STAFF_FORMS = {"vitals_only", "lab_report"}
+
+
+def default_access(name: str) -> dict:
+    return {"doctor": True, "staff": name in STAFF_FORMS}
+
+
+def clean_access(name: str, raw) -> dict:
+    base = default_access(name)
+    if not isinstance(raw, dict):
+        return base
+    return {role: raw[role] if isinstance(raw.get(role), bool) else base[role] for role in ACCESS_ROLES}
+
 
 def _base_form_items(name: str) -> list[str]:
     return [r["item"] for r in sorted((r for r in _read("forms.csv") if r["form"] == name), key=lambda r: int(r["order"]))]
@@ -108,6 +125,9 @@ def form_info(name: str) -> dict | None:
     info = {"name": name, "label_en": en, "label_ne": ne, "kind": kind, "version": 0, "retired": False, "items": base}
     if o:
         info.update({k: o[k] for k in ("label_en", "label_ne", "kind", "retired", "items") if k in o})
+    # the lab report is filled by the app for doctors and staff alike; it has no setting
+    info["access"] = default_access(name) if name in INTERNAL_FORMS else clean_access(name, (o or {}).get("access"))
+    if o:
         info["version"] = o.get("_version", 0)
         if "schema" in o:
             info["schema"] = o["schema"]
@@ -148,7 +168,7 @@ def form(name: str) -> dict | None:
         return None
     sections = info.get("schema")
     out = build_form(name, info["items"]) if sections is None else {"name": name, "sections": sections, "managed": True}
-    out.update({k: info[k] for k in ("label_en", "label_ne", "kind", "version", "retired")})
+    out.update({k: info[k] for k in ("label_en", "label_ne", "kind", "version", "retired", "access")})
     return out
 
 

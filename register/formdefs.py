@@ -205,7 +205,8 @@ def forms_list() -> list[dict]:
         if n in dic.INTERNAL_FORMS:
             continue
         i = dic.form_info(n)
-        out.append({k: i[k] for k in ("name", "label_en", "label_ne", "kind", "version", "retired")} | {"sections": len(i["items"])})
+        out.append({k: i[k] for k in ("name", "label_en", "label_ne", "kind", "version", "retired", "access")}
+                   | {"sections": len(i["items"])})
     return out
 
 
@@ -278,7 +279,7 @@ def choose_start(con: sqlite3.Connection, body: dict) -> dict:
                 continue
             first = n == "first_visit"
             data = {"label_en": i["label_en"], "label_ne": i["label_ne"], "kind": i["kind"], "retired": not first,
-                    "items": ["identity"] if first else i["items"]}
+                    "items": ["identity"] if first else i["items"], "access": i["access"]}
             _save(con, "form", n, data, who, "blank start" if first else "blank start: not in use")
     con.execute("INSERT INTO meta(k, v) VALUES ('forms_start', ?)", (choice,))
     con.commit()
@@ -315,7 +316,8 @@ def save_form(con: sqlite3.Connection, name: str, body: dict) -> dict:
         errors.append(f"unknown section {unknown[0]}")
     if kind == "first" and "identity" not in items:
         errors.append("a form that starts a new patient needs the Who section (name and phone)")
-    data = {"label_en": label_en, "label_ne": label_ne, "kind": kind, "retired": bool(body.get("retired")), "items": items}
+    data = {"label_en": label_en, "label_ne": label_ne, "kind": kind, "retired": bool(body.get("retired")), "items": items,
+            "access": i["access"]}
     if not errors and _leaves_no_new_patient_form(name, data):
         errors.append(NEEDS_FIRST)
     if errors:
@@ -340,7 +342,7 @@ def new_form(con: sqlite3.Connection, body: dict) -> dict:
     if kind == "first" and "identity" not in items:
         items.insert(0, "identity")
     data = {"label_en": label_en, "label_ne": str(body.get("label_ne") or "").strip()[:80], "kind": kind,
-            "retired": False, "items": items}
+            "retired": False, "items": items, "access": dict(src["access"]) if src else dic.default_access(name)}
     v = _save(con, "form", name, data, _who(body), f"new form" + (f", copied from {src['label_en']}" if src else ""))
     return {"name": name, "version": v}
 
