@@ -227,3 +227,13 @@ def test_no_section_shares_a_name_with_a_question(clinic):
     # a form item that is also a question id is drawn as that one question, which hides the rest of the section
     cs = dic.concepts()
     assert not [c["set"] for c in cs.values() if c["set"] and c["set"] in cs]
+
+
+def test_a_new_form_can_start_empty():
+    """The owner can build a form from scratch: a new visit form has one untitled section and no questions."""
+    from register import builder
+    form = builder.blank("visit")
+    assert len(form["sections"]) == 1
+    assert form["sections"][0]["en"] == "" and form["sections"][0]["concepts"] == []
+    first = builder.blank("first")
+    assert [s["set"] for s in first["sections"]] == ["identity"]

@@ -220,11 +220,12 @@ def test_did_you_mean_finds_misspelt_and_already_used_questions(tmp_path):
             page.get_by_role("button", name="Create owner account").click()
             page.get_by_role("link", name="Forms", exact=True).click()
             page.get_by_role("button", name="Use these", exact=True).click()
+            page.get_by_label("Start from", exact=True).select_option(label="Copy Vitals only")
             page.get_by_role("button", name="Create form", exact=True).click()
             page.get_by_label("Form name in English", exact=True).fill("Review")
             page.get_by_role("button", name="+ Add question", exact=True).click()
             box = page.get_by_label("Add a question", exact=True)
-            box.fill("wieght")  # Weight is already in the Vitals section of a new form
+            box.fill("wieght")  # Weight is already on the form, copied from Vitals only
             page.get_by_role("button", name="Already on this form: Weight", exact=True).wait_for()
             box.fill("blood presure")
             page.get_by_role("button", name="Already on this form: Systolic BP", exact=True).wait_for()

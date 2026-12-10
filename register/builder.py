@@ -110,7 +110,12 @@ def workspace(con, name=None):
 def blank(kind="visit", copy_from=None, label=""):
     source = _public_definition(copy_from) if copy_from else None
     kind = kind if kind in formdefs.KINDS else "visit"
-    sections = deepcopy(source["sections"]) if source else [_library_section("identity" if kind == "first" else "vitals")]
+    if source:
+        sections = deepcopy(source["sections"])
+    elif kind == "first":
+        sections = [_library_section("identity")]
+    else:  # an empty form: one untitled section with no questions, for the owner to build from scratch
+        sections = [{"set": _new_id("s_"), "en": "", "ne": "", "concepts": [], "repeating": False}]
     if kind == "first" and not any(s["set"] == "identity" for s in sections):
         sections.insert(0, _library_section("identity"))
     access = dict(source["access"]) if source else dic.default_access("")

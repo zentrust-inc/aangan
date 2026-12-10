@@ -76,7 +76,7 @@ async function builderHome() {
   if (!result.ok) return adminPage(el("div", { class: "errors" }, result.data.errors));
   const data = result.data;
   if (data.first_start) return adminPage(el("h2", {}, "Form builder"), startChoice(builderHome));
-  const copy = builderSelect({ "": "Start with a basic form", ...Object.fromEntries(data.forms
+  const copy = builderSelect({ "": "Empty form", ...Object.fromEntries(data.forms
     .filter((form) => form.published).map((form) => [form.name, "Copy " + form.label_en])) }, "", () => {});
   const kind = builderSelect({ visit: "Follow-up or other visit", first: "New patient" }, "visit", () => {});
   const err = errBox();
