@@ -511,6 +511,7 @@ window.addEventListener("hashchange", route);
 
 async function route() {
   if (!window.REMOTE && clinicSession?.required && !clinicUser()) return clinicSignIn();
+  getStatus();
   await bsReady;
   const h = location.hash.slice(1);
   if (document.body.dataset.lang !== "both") setLang("both");
@@ -584,11 +585,13 @@ async function loadConcepts() {
   Object.assign(CONCEPTS, (await api("/api/concepts")).data);  // every question ever asked, also ones taken off a form
 }
 let STATUS_P = null;  // this clinic's settings (name, number prefix, Google account) and register counts
-const getStatus = () => (STATUS_P ||= api("/api/status").then((r) => r.data || {}));
-getStatus().then((st) => {
+const getStatus = () => (STATUS_P ||= api("/api/status").then((r) => {
+  if (!r.ok) { STATUS_P = null; return {}; }
+  const st = r.data;
   if (st.clinic_name) { $("#clinicname").textContent = st.clinic_name; document.title = `${st.clinic_name} · Aangan`; }
   if (st.version) $("#about-version").textContent = `Aangan v${st.version}`;
-});
+  return st;
+}));
 let FORMLIST = null;  // the forms in use: [{name, label_en, label_ne, kind}]
 async function getFormList() { if (!FORMLIST) FORMLIST = (await api("/api/forms")).data || []; return FORMLIST; }
 const formLabel = (name) => ((FORMLIST || []).find((f) => f.name === name) || {}).label_en || (name === "first_visit" ? "first visit" : name === "follow_up" ? "follow-up" : name.replace(/_/g, " "));
