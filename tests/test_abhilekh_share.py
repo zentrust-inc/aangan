@@ -9,6 +9,7 @@ import pytest
 import qrcode
 
 from fixtures import seed_clinic
+from register.app import browser as windows_browser
 from register import abhilekh_share, accounts, db, server
 
 
@@ -81,7 +82,7 @@ def test_share_is_fetched_again_and_only_approved_text_is_saved(tmp_path, share_
 
 def test_doctor_scans_and_confirms_keeping_an_abhilekh_share(tmp_path, share_source):
     playwright = pytest.importorskip("playwright.sync_api")
-    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
+    chrome = windows_browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
     if not chrome:
         pytest.skip("no browser here")
     url, state = share_source

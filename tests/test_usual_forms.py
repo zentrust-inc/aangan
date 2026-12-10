@@ -15,9 +15,10 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import seed_clinic  # noqa: E402
+from register.app import browser as windows_browser
 from register import builder, db, entries, formdefs, server  # noqa: E402
 
-CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
+CHROME = windows_browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 USUAL_FORMS = {"New patient", "Follow-up visit", "Vitals only"}
 TEMPLATE_LABELS = {"Diabetes symptoms checklist", "Family history", "Habits checklist"}
 LIBRARY = {t["label_en"]: t["package"] for t in builder.templates()}
