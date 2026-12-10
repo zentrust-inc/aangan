@@ -127,7 +127,7 @@ Codes are never shown as advice.
 
 **Codes:**
 - **LOINC** for lab and vital questions.
-- **ICD-10** for the health-problem answers (the `condition` answers list).
+- **ICD-10** is optional for health-problem answers (the `condition` answers list). The owner enters the codes.
 - **CIEL** only where its terms allow (check them, and say what you found).
 - **SNOMED: none.** Leave its column empty. The licence is unclear for Nepal.
 
@@ -136,8 +136,8 @@ Codes are never shown as advice.
   there instead of copying them into `concepts.csv`.
   - Add vitals (weight, height, waist, BP, pulse, SpO2, temperature, respiratory rate) to that file, or to a sibling
     file `codes/vitals.csv`.
-  - Add `codes/conditions.csv` mapping each listed answer to its ICD-10 code. Give the source and licence notes in
-    `codes/README.md`.
+  - Leave ICD-10 defaults blank. WHO requires a separate written agreement for mappings to other terminologies.
+    The licence notes are in `codes/README.md`.
   - Ask before adding any code you are not sure of; never guess one.
 - **In the form builder:** the owner can see each question's code, and set or clear it, in Question settings (an
   optional "Code (LOINC)" field) and on each answer of a choice question (optional "ICD-10"). A code is saved with
@@ -148,15 +148,14 @@ Codes are never shown as advice.
 - **The printed visit page shows no codes.** It is for the patient.
 - **Tests:**
   - every lab/vital in the usual forms has a LOINC
-  - every listed condition has an ICD-10
+  - all installed ICD-10 fields start blank, and a clinic owner can enter a code
   - formats are valid
   - codes survive export and import
   - an old visit keeps its codes after an edit
   - a browser test where the owner sets a code
 - **Licence notes:**
   - LOINC needs its copyright notice in the README and the app's About text.
-  - ICD-10 is WHO's. Note its terms in `codes/README.md`, and flag in the PR that Dr. Shrestha may want to confirm
-    redistribution.
+  - ICD-10 is WHO's. Keep the terms for mappings in `codes/README.md`.
 
 ### Cleanup PR (small, can be done any time)
 

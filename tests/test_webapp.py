@@ -744,8 +744,8 @@ def test_owner_changes_concept_codes_in_question_settings(tmp_path):
             condition.click()
             page.get_by_text("Answer codes (ICD-10)", exact=True).click()
             icd = page.get_by_label("ICD-10 · Type 2 diabetes", exact=True)
-            assert icd.input_value() == "E11"
-            icd.fill("E11.9")
+            assert icd.input_value() == ""
+            icd.fill("X99.99")
             page.once("dialog", lambda dialog: dialog.accept())
             with page.expect_response(lambda r: r.url.endswith("/api/admin/builder/publish")) as published:
                 page.get_by_role("button", name="Publish", exact=True).click()
@@ -755,7 +755,7 @@ def test_owner_changes_concept_codes_in_question_settings(tmp_path):
             page.reload()
             condition.click()
             page.get_by_text("Answer codes (ICD-10)", exact=True).click()
-            assert icd.input_value() == "E11.9"
+            assert icd.input_value() == "X99.99"
             icd.scroll_into_view_if_needed()
             page.screenshot(path=tmp_path / "b7-phone.png")
             weight.click()

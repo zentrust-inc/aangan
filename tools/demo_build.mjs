@@ -27,7 +27,7 @@ const files = {};
     else if (/\.(py|csv|json)$/.test(name)) files[r] = fs.readFileSync(full, "utf8");
   }
 })("register");
-for (const name of ["labs.csv", "vitals.csv", "conditions.csv"]) {
+for (const name of ["labs.csv", "vitals.csv"]) {
   const rel = "codes/" + name;
   files[rel] = fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
