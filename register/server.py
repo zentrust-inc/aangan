@@ -377,14 +377,6 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._json([dict(r) for r in con.execute(
                         "SELECT o.id, o.path, o.made_at, o.device, o.entered_by, o.reason, o.patient_key, p.id AS patient_id, p.name "
                         "FROM outbox o LEFT JOIN patients p ON p.key=o.patient_key WHERE o.status='held' ORDER BY o.made_at")])
-                if parts == ["api", "mirror", "waiting"] and data_dir:  # notes from phones not taken in yet
-                    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
-                    if not folder or not dr.connected:
-                        return self._json({"n": 0})
-                    try:
-                        return self._json({"n": len(dr.list(folder))})
-                    except mirror.DriveError:
-                        return self._json({"n": None})
                 if parts == ["api", "mirror", "connect"] and data_dir:
                     dr = mirror.Drive(data_dir)
                     if not dr.has_client:
@@ -521,7 +513,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                             mirror.STATUS.set(state="running", message="Starting", error="", done=0, total=0)
                             threading.Thread(target=mirror.sync, daemon=True, args=(
                                 db_path, dr, patient, lambda c, pid, d: mirror_files(c, pid, d, docs_dir)),
-                                kwargs={"search_fn": search_rows, "api_fn": read_api_all,
+                                kwargs={"status": mirror.STATUS, "search_fn": search_rows, "api_fn": read_api_all,
                                         "take_in_fn": take_in_fn(con, lock, data_dir, docs_dir)}).start()
                             res = {"ok": True}
                 elif parts == ["api", "snap"]:
@@ -596,24 +588,6 @@ def take_in_fn(con, lock, data_dir, docs_dir):
     return run
 
 
-def take_in_at_start(con, lock, data_dir, docs_dir) -> None:
-    """When Aangan starts: what was saved on a phone overnight is in the register before the first patient."""
-    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
-    if not folder or not dr.connected or mirror.load_key(data_dir, make=False) is None:
-        return
-    try:
-        got = take_in_fn(con, lock, data_dir, docs_dir)(dr, folder)
-    except Exception as e:  # no internet, or Google not answering: the next Sync takes them in
-        print(f"Changes from the phone: not taken in now ({e}); Sync will do it.")
-        return
-    if got["applied"] or got["held"]:
-        msg = f"Took in {got['applied']} change{'s' * (got['applied'] != 1)} from the phone" + (
-            f"; {got['held']} wait{'s' * (got['held'] == 1)} in Review." if got["held"] else ".")
-        print(msg)
-        if mirror.STATUS.as_dict()["state"] == "idle":
-            mirror.STATUS.set(message=msg)
-
-
 def start(db_path: str, port: int = 8765, drug_index: str | None = None,
           backup_dirs: list[str] | None = None) -> ThreadingHTTPServer:
     """Everything serve() does except waiting: returns the server, not yet answering (call serve_forever)."""
@@ -630,8 +604,6 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
     lock = threading.Lock()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True))
-    data_dir = os.path.dirname(os.path.abspath(db_path))
-    threading.Thread(target=take_in_at_start, args=(con, lock, data_dir, docs_dir), daemon=True).start()
     return httpd
 
 

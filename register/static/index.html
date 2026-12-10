@@ -1517,18 +1517,14 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
 }
 
 // ---------------- Sync: the locked copy in Google Drive ----------------
-const agoText = (iso) => {
-  if (!iso) return "never";
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
-};
+const copyTime = (iso) => iso ? `${fmtDate(iso.slice(0, 10))} ${iso.slice(11, 16)}` : "never";
 async function refreshSyncLink() {
   if (window.REMOTE || window.DEMO) return;   // no Sync on a phone or in the demo
   const r = await api("/api/mirror");
   if (!r.ok) return;
   const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
   const link = $("#synclink");
-  link.textContent = r.data.state === "running" ? "Syncing…" : at ? `Sync · ${agoText(at)}` : "Sync";
+  link.textContent = r.data.state === "running" ? "Syncing…" : at ? `Sync · ${copyTime(at)}` : "Sync";
   link.classList.toggle("old", old && r.data.connected);
 }
 
@@ -1562,11 +1558,10 @@ async function showSync() {
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
     const running = d.state === "running";
     secs.push(el("section", {}, el("h2", {}, "Sync now ", el("span", { class: "muted" }, "सिङ्क")),
-      el("div", { class: "muted" }, `Last synced: ${d.synced_at ? fmtDate(d.synced_at.slice(0, 10)) + " " + d.synced_at.slice(11, 16) : "never"}. ` +
-        "Sends a locked copy of the register and today's new papers. The first time it sends every paper once and takes long: leave the PC on."),
+      el("div", { class: "muted" }, `Last good copy: ${copyTime(d.synced_at)}. ` +
+        "Click Sync now to send a locked copy and take in any changes from away."),
       running || d.state === "done" || d.state === "error" ? el("div", {}, el("div", {}, d.message + (running && d.total ? ` · ${d.done} of ${d.total}` : "")), bar) : null,
       d.error ? el("div", { class: "errors" }, d.error) : null,
-      el("div", { id: "phonewait", class: "muted" }),
       el("button", { class: "btn primary", type: "button", disabled: running, onclick: async () => {
         await api("/api/mirror/sync", {}); showSync(); } }, running ? "Syncing…" : "Sync now")));
     const held = (await api("/api/outbox/held")).data || [];
@@ -1574,12 +1569,11 @@ async function showSync() {
       el("div", { class: "muted" }, "The clinic PC's record was kept. Open the patient to apply the phone's change or set it aside."),
       el("ul", {}, ...held.map((x) => el("li", {}, x.patient_id ? el("a", { href: "#p/" + x.patient_id }, x.name) : el("b", {}, "new patient"),
         " · ", pendingWords(x), el("span", { class: "muted" }, " · " + x.reason))))));
-    if (!running) api("/api/mirror/waiting").then((w) => { const e = $("#phonewait");
-      if (e && w.ok && w.data.n) e.textContent = `${w.data.n} change${w.data.n > 1 ? "s" : ""} from the phone waiting: Sync takes ${w.data.n > 1 ? "them" : "it"} in.`; });
     if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
   }
   $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
     el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),
+    el("div", { class: "muted" }, "If you lose the recovery key, the cloud copy cannot be opened. The register on this PC stays intact."),
     ...secs.filter(Boolean));
   refreshSyncLink();
 }

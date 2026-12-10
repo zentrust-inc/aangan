@@ -8,7 +8,7 @@
  *
  * Saving: the screens send the same requests as on the PC. Here each one is locked with the clinic key and kept as
  * a note ("out:<id>", locked) until the open page sends it to the outbox folder in Google Drive; the clinic PC takes
- * it in on Sync or when it starts, through its own saving code. Until then the patient's page lists it as waiting.
+ * it in on manual Sync, through its own saving code. Until then the patient's page lists it as waiting.
  *
  * The live demo: the same screens at /demo/app/. Their requests go to the open demo page (demo/bridge.js), which runs
  * Aangan's own Python in this browser with a made-up clinic. A browser that never received a clinic's copy is

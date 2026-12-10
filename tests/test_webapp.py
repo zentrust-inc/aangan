@@ -949,3 +949,40 @@ def test_a_doctor_finds_patients_by_their_answers_and_the_owner_downloads_the_li
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch):
+    from register import accounts, db
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    drive = FakeDrive()
+    drive.has_client = True
+    monkeypatch.setattr(mirror, "Drive", lambda _directory: drive)
+    monkeypatch.setattr(mirror, "STATUS", mirror.Status())
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0),
+                                server.make_handler(con, threading.Lock(), db_path=dbp, require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/#sync")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_text("Last good copy: never.", exact=False).wait_for()
+            assert drive.puts == []
+            page.get_by_role("button", name="Sync now", exact=True).click()
+            page.get_by_text("You can shut down now.", exact=False).wait_for()
+            assert "index.aan" in drive.puts
+            assert " · " in page.locator("#synclink").inner_text()
+            for width in (1280, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.screenshot(path=tmp_path / f"manual-sync-{width}.png")
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
