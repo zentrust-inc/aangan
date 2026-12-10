@@ -74,7 +74,7 @@ def test_a_built_in_form_prints_in_its_own_order_with_blanks_left_off(clinic):
                  "allergies": [{"allergen": "Penicillin", "allergy_reaction": "Rash"}]}})
     assert not saved.get("errors"), saved
     enc = entries.encounters_for(clinic, saved["patient_key"])[0]
-    assert "form_schema" not in enc  # the built-in form: the page follows the form as it is now
+    assert enc["form_schema"]["version"] == 0  # as installed, frozen when saved with its codes
     m = page(enc, dic.form("first_visit"))
     # every printed answer comes in the form's own order
     asked = [q["id"] for s in dic.form("first_visit")["sections"] for q in s["concepts"]]
@@ -86,6 +86,7 @@ def test_a_built_in_form_prints_in_its_own_order_with_blanks_left_off(clinic):
     # a section asking one question of its own name (Main complaint) prints without a second heading
     assert ("Main complaint", "Tiredness") in answers(next(b for b in m["blocks"] if b.get("untitled")))
     text = json.dumps(m, ensure_ascii=False)
+    assert "29463-7" not in text and "8480-6" not in text
     assert "Fictional Patient" not in text  # the name is in the page heading, not repeated
     assert "Height" not in text and "Pulse" not in text  # unanswered questions are left off
     meds = next(b for b in m["blocks"] if b["kind"] == "medicines")

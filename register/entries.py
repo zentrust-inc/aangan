@@ -64,7 +64,11 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
     if not definition:
         return {"errors": [f"unknown form {form_name}"]}
     if enc and enc["form_schema"]:
-        definition = json.loads(enc["form_schema"])
+        saved_definition = json.loads(enc["form_schema"])
+        # The older editor still uses its current section list when editing an unmanaged visit.
+        # The snapshot separately keeps its original wording and standard codes for reading.
+        if saved_definition.get("managed") or definition.get("managed"):
+            definition = saved_definition
     elif enc and definition.get("managed"):
         # Records from the earlier editor predate immutable snapshots.
         version = enc["form_version"] or 0
@@ -144,10 +148,11 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
             if k not in seen and k[0] in asked and k[0] not in hidden:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=? WHERE id=?", (ts, who, o["id"]))
     else:
+        coded = any(q.get("loinc") or q.get("icd10") for s in definition["sections"] for q in s["concepts"])
         encounter_id = con.execute(
             "INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version, form_schema) VALUES (?,?,?,?,?,?,?)",
             (key, form_name, date, who, ts, definition.get("version", 0),
-             json.dumps(definition, ensure_ascii=False) if definition.get("managed") else None)).lastrowid
+             json.dumps(definition, ensure_ascii=False) if definition.get("managed") or coded else None)).lastrowid
         for cid, row, v in clean:
             _insert(con, encounter_id, cid, row, v, who, ts)
     pid = materialize(con, key)

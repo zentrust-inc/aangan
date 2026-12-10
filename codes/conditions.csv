@@ -1,0 +1,54 @@
+answer,icd10
+Type 2 diabetes,E11
+Prediabetes,R73.0
+Type 1 diabetes,E10
+Gestational diabetes,O24.4
+High blood pressure,I10
+High cholesterol / triglycerides,
+Fatty liver,K76.0
+Hypothyroidism,E03.9
+Hyperthyroidism,E05.9
+Thyroid nodule,
+PCOS,E28.2
+Obesity,E66.9
+Gout / high uric acid,
+Chronic kidney disease,N18.9
+Kidney stone,N20.0
+Coronary heart disease,I25.9
+Heart attack (past),I25.2
+Heart failure,I50.9
+Stroke (past),
+Atrial fibrillation,I48.9
+Peripheral artery disease,I73.9
+Diabetic eye disease,
+Cataract,H26.9
+Glaucoma,H40.9
+Diabetic nerve damage,
+Foot ulcer (past),
+Erectile difficulty,
+Asthma,J45.9
+COPD,J44.9
+Sleep apnoea,G47.3
+Tuberculosis (past),
+Acid reflux / gastritis,
+Irritable bowel,K58.8
+Gallstones / gallbladder removed,
+Hepatitis B,
+Hepatitis C,
+Anaemia,D64.9
+Vitamin B12 deficiency,E53.8
+Vitamin D deficiency,E55.9
+Osteoarthritis,M19.9
+Rheumatoid arthritis,M06.9
+Osteoporosis,M81.9
+Frozen shoulder,M75.0
+Back / disc problem,
+Depression,
+Anxiety,
+Insomnia,G47.0
+Migraine,G43.9
+Enlarged prostate,N40
+Cancer (past or present),
+Psoriasis / skin condition,
+Hysterectomy,
+Other,

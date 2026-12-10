@@ -64,7 +64,8 @@ kept), with the papers, and also into `backup_dir` if you set one.
   patients, each with a link to their page; a condition looks at the whole record up to the end date, and a number
   uses its latest reading. *Show readings of* adds one number's readings in the period for each listed patient.
   Counts and answers as recorded: no averages, ranges or flags. The owner can download the list as a CSV file (it
-  has mobile numbers, and the download goes in the audit trail). The report is in the address, so a bookmark opens
+  has mobile numbers, and the download goes in the audit trail). The CSV shows codes saved with the matching
+  answers and with the first and latest readings. The report is in the address, so a bookmark opens
   it again. Reports are counted on the clinic PC, not on the phone.
 - **+ New visit** opens the follow-up form (vitals, main complaint, allergies, medicines and assessment open; the
   rest one tap away). **Edit** keeps the old value under *Corrections*; nothing is ever deleted.
@@ -99,6 +100,8 @@ sections. The Family history, Habits, and Diabetes symptoms templates can be imp
   **Put back** republishes an earlier version. A visit made with a published form keeps the form it used.
 - Form files contain definitions only. Export an in-progress form from the editor, or reuse an imported
   question with the same meaning. Use a new question when its meaning or unit changes.
+- Set or clear a question’s LOINC code and a choice’s ICD-10 code in **Question settings**. The codes
+  travel with exported forms and stay with the version used to record a visit.
 - Staff register patients and record vitals or lab reports. Doctors and owners can edit and sign clinical
   notes. An edit to a signed visit requires a new signature. When named accounts are active, changes from the
   remote viewer wait for a signed-in clinician to review and apply them on the clinic PC.
@@ -152,6 +155,13 @@ The tests type a small made-up clinic in through Aangan's own saving code. The b
 Playwright; they are skipped when Chromium is not installed.
 
 ## Licence
+
+This material contains content from LOINC ([http://loinc.org](https://loinc.org/)). LOINC is copyright ©
+Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is
+available at no cost under the license at [http://loinc.org/license](https://loinc.org/license).
+LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
+
+ICD-10 (2019) © World Health Organization. See [sources and terms for the bundled code lists](codes/README.md#sources-and-terms).
 
 Copyright © 2026 Zen Healthcare.
 

@@ -1,6 +1,7 @@
 """B4: reports on the clinic's own data. Counts for a period and a list of patients found by their answers, with no
 averages, ranges or flags. Made-up patients only (tests/fixtures.py)."""
 import json
+import csv
 import os
 import sys
 import threading
@@ -102,12 +103,14 @@ def test_requests_are_checked_in_plain_words(clinic):
 def test_the_download_opens_in_excel_with_nepali_and_adds_nothing(clinic):
     con, _ = clinic
     result = reports.run(con, reports.parse({"to": "2026-12-10", "where": [{"q": "hba1c", "op": "ge", "v": 7}],
-                                             "measure": "hba1c"}), limit=None)
+                                             "measure": "hba1c"}), limit=None, include_codes=True)
     data = reports.csv_bytes(result)
     assert data.startswith("﻿".encode())
     lines = data.decode("utf-8-sig").splitlines()
     assert lines[0].startswith("Clinic number,Name,Sex,Date of birth,Mobile")
-    assert "C-00001,Sita Maharjan,Female,,9800000011,1,2022-03-09,2078-11-25,7.2,2022-03-09,2,8.1,2021-03-02,7.2,2022-03-09" in lines
+    row = next(r for r in csv.reader(lines) if r and r[0] == "C-00001")
+    assert row == ["C-00001", "Sita Maharjan", "Female", "", "9800000011", "1", "2022-03-09", "2078-11-25",
+                   "7.2", "4548-4", "2022-03-09", "2", "8.1", "4548-4", "2021-03-02", "7.2", "4548-4", "2022-03-09"]
     text = data.decode("utf-8-sig").lower()
     for word in ("average", "mean", "high", "low", "normal", "control"):
         assert word not in text

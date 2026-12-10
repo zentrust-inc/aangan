@@ -8,10 +8,11 @@ import os
 import re
 
 HERE = os.path.dirname(__file__)
+CODE_DIR = os.path.abspath(os.path.join(HERE, "..", "..", "codes"))
 
 
-def _read(name: str) -> list[dict]:
-    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+def _read(name: str, directory: str = HERE) -> list[dict]:
+    with open(os.path.join(directory, name), encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -33,9 +34,14 @@ def overlay() -> dict[str, dict[str, dict]]:
 
 @functools.lru_cache(maxsize=1)
 def base_concepts() -> dict[str, dict]:
+    loinc = {r["code"]: r["loinc"] for filename in ("labs.csv", "vitals.csv") for r in _read(filename, CODE_DIR)}
     out = {}
     for i, r in enumerate(_read("concepts.csv")):
         r["answers"] = [a for a in r["answers"].split("|") if a]
+        if r["id"] in loinc:
+            r["loinc"] = loinc[r["id"]]
+        if r["id"] == "condition":
+            r["icd10"] = {row["answer"]: row["icd10"] for row in _read("conditions.csv", CODE_DIR) if row["icd10"]}
         for k in ("absolute_low", "absolute_high"):
             r[k] = float(r[k]) if r[k] else None
         r["_pos"] = i

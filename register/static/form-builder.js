@@ -434,12 +434,31 @@ function builderEditor(state) {
 
   function questionOptions(q, earlier, fixed) {
     const controls = [builderLabel("Help text", builderInput(q.note, bind(q, "note")))];
+    if (q.datatype !== "Label") {
+      controls.push(builderLabel("Code (LOINC)", builderInput(q.loinc, bind(q, "loinc"), { placeholder: "Optional" })));
+    }
     if (q.datatype === "Text") controls.push(builderTick("Long answer", q.long, bind(q, "long")));
-    if (!fixed && ["Coded", "Multi"].includes(q.datatype)) {
-      controls.push(builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
-        oninput: (event) => bind(q, "answers")(builderWords(event.target.value)) }, (q.answers || []).join("\n"))));
-      if (q.datatype === "Multi") controls.push(builderLabel("Exclusive choice (optional)", builderInput(q.none_choice, bind(q, "none_choice"),
-        { placeholder: "e.g. None of these" })));
+    if (["Coded", "Multi", "YesNo"].includes(q.datatype)) {
+      const answerCodes = el("div", { class: "grid" });
+      const drawCodes = () => {
+        const choices = q.datatype === "YesNo" ? ["Yes", "No"] : [...new Set(q.answers || [])];
+        answerCodes.replaceChildren(...choices.map((answer) => {
+          const code = Object.hasOwn(q.icd10 || {}, answer) ? q.icd10[answer] : "";
+          return builderLabel("ICD-10 · " + answer, builderInput(code, (value) => {
+            q.icd10 = { ...q.icd10, [answer]: value };
+            mark();
+          }, { placeholder: "Optional" }));
+        }));
+      };
+      if (!fixed && q.datatype !== "YesNo") {
+        controls.push(builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
+          oninput: (event) => { bind(q, "answers")(builderWords(event.target.value)); drawCodes(); } }, (q.answers || []).join("\n"))));
+        if (q.datatype === "Multi") controls.push(builderLabel("Exclusive choice (optional)", builderInput(q.none_choice, bind(q, "none_choice"),
+          { placeholder: "e.g. None of these" })));
+      }
+      drawCodes();
+      controls.push(el("details", { class: "author-answer-codes" },
+        el("summary", {}, "Answer codes (ICD-10)"), answerCodes));
     }
     if (["Numeric", "Calculated"].includes(q.datatype)) {
       controls.push(builderLabel("Unit", builderInput(q.units, bind(q, "units"),

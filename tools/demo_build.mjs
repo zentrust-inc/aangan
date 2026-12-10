@@ -27,6 +27,10 @@ const files = {};
     else if (/\.(py|csv|json)$/.test(name)) files[r] = fs.readFileSync(full, "utf8");
   }
 })("register");
+for (const name of ["labs.csv", "vitals.csv", "conditions.csv"]) {
+  const rel = "codes/" + name;
+  files[rel] = fs.readFileSync(path.join(ROOT, rel), "utf8");
+}
 fs.writeFileSync(path.join(OUT, "register.json"), JSON.stringify(files));
 const kb = (p) => Math.round(fs.statSync(p).size / 1024);
 console.log(`demo build: ${Object.keys(files).length} Aangan files (${kb(path.join(OUT, "register.json"))} KB), Pyodide ${JSON.parse(fs.readFileSync(path.join(PYODIDE, "package.json"))).version}`);

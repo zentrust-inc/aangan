@@ -710,6 +710,66 @@ def test_owner_chooses_who_fills_each_form_and_each_role_sees_only_those(tmp_pat
         formdefs.load(db.connect(":memory:"))
 
 
+def test_owner_changes_concept_codes_in_question_settings(tmp_path):
+    from register import accounts, db, formdefs
+
+    con = db.connect(str(tmp_path / "register.db"))
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_role("link", name="Forms", exact=True).click()
+            page.get_by_role("button", name="Use these", exact=True).click()
+            page.get_by_role("link", name="Edit New patient", exact=True).click()
+            weight = page.get_by_role("button", name="Question settings: Weight", exact=True)
+            condition = page.get_by_role("button", name="Question settings: Other health problem", exact=True)
+            weight.click()
+            loinc = page.get_by_label("Code (LOINC)", exact=True)
+            assert loinc.input_value() == "29463-7"
+            loinc.fill("invalid")
+            page.get_by_role("button", name="Save draft", exact=True).click()
+            page.get_by_text("Weight (LOINC): enter a code like 29463-7 or leave it blank.", exact=True).wait_for()
+            loinc.fill("3141-9")
+            page.screenshot(path=tmp_path / "b7-desktop.png")
+
+            condition.click()
+            page.get_by_text("Answer codes (ICD-10)", exact=True).click()
+            icd = page.get_by_label("ICD-10 · Type 2 diabetes", exact=True)
+            assert icd.input_value() == "E11"
+            icd.fill("E11.9")
+            page.once("dialog", lambda dialog: dialog.accept())
+            with page.expect_response(lambda r: r.url.endswith("/api/admin/builder/publish")) as published:
+                page.get_by_role("button", name="Publish", exact=True).click()
+            assert published.value.ok, published.value.json()
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.reload()
+            condition.click()
+            page.get_by_text("Answer codes (ICD-10)", exact=True).click()
+            assert icd.input_value() == "E11.9"
+            icd.scroll_into_view_if_needed()
+            page.screenshot(path=tmp_path / "b7-phone.png")
+            weight.click()
+            assert loinc.input_value() == "3141-9"
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        with db.connect(":memory:") as empty:
+            formdefs.load(empty)
+        empty.close()
+
+
 def test_a_doctor_finds_patients_by_their_answers_and_the_owner_downloads_the_list(tmp_path):
     """B4: Reports is open to doctors and the owner; staff do not see it. The list links to each patient's page."""
     from register import accounts, db

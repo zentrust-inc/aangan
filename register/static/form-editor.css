@@ -1,10 +1,11 @@
 /* The clinic owner edits on the canvas and uses the inspector for field settings. */
 .visual-author { --author-sticky: 78px; }
 body:has(.visual-author) .wrap { max-width: 1320px; }
+body.patient:has(.visual-author) > .wrap > header { position: relative; top: auto; }
 .visual-author [hidden] { display: none !important; }
 .author-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--demo-band, 0px);
   z-index: 5;
   padding: 12px 0;
   background: var(--bg);
@@ -45,8 +46,8 @@ body:has(.visual-author) .wrap { max-width: 1320px; }
 .author-selected { border-color: var(--accent); }
 .author-inspector {
   position: sticky;
-  top: var(--author-sticky);
-  max-height: calc(100dvh - var(--author-sticky) - 16px);
+  top: calc(var(--author-sticky) + var(--demo-band, 0px));
+  max-height: calc(100dvh - var(--author-sticky) - var(--demo-band, 0px) - 16px);
   overflow: auto;
   overflow-wrap: anywhere;
   display: flex;
@@ -134,3 +135,6 @@ body:has(.visual-author) .wrap { max-width: 1320px; }
 .author-access { border: 1px solid #d8d8d8; border-radius: 8px; padding: 6px 10px 2px; margin: 8px 0; display: grid; gap: 4px; }
 .author-access legend { font-weight: 600; padding: 0 4px; }
 .author-access p { margin: 2px 0 6px; }
+.author-answer-codes { grid-column: 1 / -1; }
+.author-answer-codes > summary { cursor: pointer; }
+.author-answer-codes > .grid { margin-top: 8px; }
