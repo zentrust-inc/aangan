@@ -442,6 +442,8 @@ def main():
     report_path = ROOT / REPORT
     if not args.fake_drive and not args.installed:
         report = Report(report_path, False, VERSION, "Not opened")
+        # A failed launch must never leave a previous successful drill as the latest report.
+        report.write()
         started = time.monotonic()
         result = None
         try:
