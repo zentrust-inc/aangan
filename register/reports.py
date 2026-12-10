@@ -11,6 +11,7 @@ A report is asked for as {"from": "YYYY-MM-DD" | "", "to": "YYYY-MM-DD", "where"
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 import csv
 import datetime as dt
 import io
@@ -195,29 +196,44 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
     for v in visits:
         first_seen.setdefault(v["patient_key"], v["date"])
     if not frm:
-        frm = min((v["date"] for v in visits), default=to)
-        frm = min(frm, to)
-    in_period = [v for v in visits if frm <= v["date"] <= to]
+        frm = min(visits[0]["date"], to) if visits else to
 
-    # counts, by BS month (or year)
+    # Each visit belongs to one period bucket. Count it once, in date order.
     buckets = _buckets(frm, to)
-    for bk in buckets:
-        vs = [v for v in in_period if bk["from"] <= v["date"] <= bk["to"]]
-        bk.update(visits=sum(1 for v in vs if v["form"] != "lab_report"),
-                  lab_reports=sum(1 for v in vs if v["form"] == "lab_report"),
-                  patients=len({v["patient_key"] for v in vs}),
-                  new_patients=sum(1 for k, d in first_seen.items() if bk["from"] <= d <= bk["to"]))
+    ends = [bucket["to"] for bucket in buckets]
+    bucket_patients = [set() for _ in buckets]
+    for bucket in buckets:
+        bucket.update(visits=0, lab_reports=0, new_patients=0)
     forms: dict[str, int] = {}
-    for v in in_period:
-        forms[v["form"]] = forms.get(v["form"], 0) + 1
     seen: dict[str, dict] = {}
-    for v in in_period:
-        s = seen.setdefault(v["patient_key"], {"visits": 0, "last": v["date"]})
-        s["visits"] += v["form"] != "lab_report"
-        s["last"] = max(s["last"], v["date"])
-    counts = {"visits": sum(1 for v in in_period if v["form"] != "lab_report"),
-              "lab_reports": sum(1 for v in in_period if v["form"] == "lab_report"), "patients": len(seen),
-              "new_patients": sum(1 for d in first_seen.values() if frm <= d <= to),
+    total_labs = total_visits = 0
+    for v in visits:
+        date = v["date"]
+        if date < frm:
+            continue
+        if date > to:
+            break
+        key, form = v["patient_key"], v["form"]
+        i = bisect_left(ends, date)
+        bucket_patients[i].add(key)
+        forms[form] = forms.get(form, 0) + 1
+        patient = seen.setdefault(key, {"visits": 0})
+        patient["last"] = date
+        if form == "lab_report":
+            buckets[i]["lab_reports"] += 1
+            total_labs += 1
+        else:
+            buckets[i]["visits"] += 1
+            patient["visits"] += 1
+            total_visits += 1
+    new = 0
+    for date in first_seen.values():
+        if frm <= date <= to:
+            buckets[bisect_left(ends, date)]["new_patients"] += 1
+            new += 1
+    for bucket, keys in zip(buckets, bucket_patients):
+        bucket["patients"] = len(keys)
+    counts = {"visits": total_visits, "lab_reports": total_labs, "patients": len(seen), "new_patients": new,
               "months": buckets, "by_year": len(buckets) > 0 and buckets[0]["label"].isdigit(),
               "forms": sorted(({"form": f, "label": _form_label(f), "visits": n} for f, n in forms.items()),
                               key=lambda x: -x["visits"])}
