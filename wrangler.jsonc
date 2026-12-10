@@ -6,6 +6,7 @@
 {
   "name": "aangan-clinic",
   "compatibility_date": "2026-12-01",
+  "previews": {},
   "build": {
     "command": "npm ci --no-audit --no-fund && node tools/demo_build.mjs"
   },
