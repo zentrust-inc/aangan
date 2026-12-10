@@ -65,6 +65,7 @@ async function clinicExpired() {
 }
 
 function clinicSignIn() {
+  screenHelp("signin");
   const setup = !clinicSession.configured;
   const errors = el("div", { role: "alert" });
   const username = el("input", { class: "i", autocomplete: "username", required: true, maxlength: 40 });
