@@ -9,11 +9,15 @@
  * Saving: the screens send the same requests as on the PC. Here each one is locked with the clinic key and kept as
  * a note ("out:<id>", locked) until the open page sends it to the outbox folder in Google Drive; the clinic PC takes
  * it in on Sync or when it starts, through its own saving code. Until then the patient's page lists it as waiting.
+ *
+ * The live demo: the same screens at /demo/app/. Their requests go to the open demo page (demo/bridge.js), which runs
+ * Aangan's own Python in this browser with a made-up clinic. A browser that never received a clinic's copy is
+ * sent to the demo's sign-in page (/demo/); the phone's set-up screen is at /remote/.
  */
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-clinic-forms-2";
+const SHELL = "aangan-shell-7";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js",
   "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -191,8 +195,42 @@ async function paper(ref, clientId, skipId) {
   return new Response(bytes, { headers: { "Content-Type": kind(bytes), "Cache-Control": "no-store" } });
 }
 
+// ---------------- the live demo ----------------
+const isDemoApp = (u) => /^\/demo\/app(\/|$)/.test(new URL(u).pathname);
+async function demoHelper(clientId) {
+  const all = (await self.clients.matchAll({ type: "window" })).filter((c) => isDemoApp(c.url));
+  for (const c of [...all.filter((c) => c.id === clientId), ...all.filter((c) => c.id !== clientId)]) {
+    const r = await ask(c, { type: "ping" }, 1500);
+    if (r && r.demo) return c;
+  }
+  return null;
+}
+async function demoAnswer(req, url, clientId) {
+  const client = await demoHelper(clientId);
+  if (!client) return json({ errors: ["The demo is not open: start it again from the sign-in page."] }, 503);
+  const headers = {};
+  for (const h of ["Content-Type", "X-Admin-Token"]) if (req.headers.get(h)) headers[h] = req.headers.get(h);
+  const body = req.method === "POST" ? await req.text() : "";
+  const r = await ask(client, { type: "demo", method: req.method, path: url.pathname + url.search, headers, body }, 180000);
+  if (!r) return json({ errors: ["The demo did not answer in time."] }, 504);
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": r.type, "Cache-Control": "no-store" } });
+}
+async function fromDemo(clientId) {  // a request made by the demo's screens (or a paper they opened in a new tab)
+  if (!clientId) return false;
+  const c = await self.clients.get(clientId);
+  return !!(c && isDemoApp(c.url));
+}
+
 async function answer(req, url, clientId, skipId) {
   const parts = url.pathname.split("/").filter(Boolean);
+  if (req.mode === "navigate" && isDemoApp(url.href)) {   // the demo's screens are the clinic PC's own index.html
+    return fetch("/").then((r) => (r.ok ? r : caches.match("/"))).catch(() => caches.match("/"));
+  }
+  if (await fromDemo(clientId)) return demoAnswer(req, url, clientId);
+  if (!IX && !(await AL.store.get("index"))) {  // never received a clinic's copy
+    if (req.mode === "navigate" && parts[0] !== "page") return Response.redirect("/demo/", 302);
+    return demoAnswer(req, url, clientId);       // e.g. a demo paper opened in a new tab
+  }
   if (!(await ready(clientId, skipId))) {
     if (req.mode === "navigate") return Response.redirect("/remote/", 302);
     return json({ errors: ["Aangan is locked on this device."] }, 401);
@@ -257,7 +295,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;                     // Google: never touched here
   const p = url.pathname;
-  const ours = p.startsWith("/api/") || /^\/page\//.test(p) || (e.request.mode === "navigate" && (p === "/" || p === "/index.html"));
+  const ours = p.startsWith("/api/") || /^\/page\//.test(p) ||
+    (e.request.mode === "navigate" && (p === "/" || p === "/index.html" || isDemoApp(e.request.url)));
   if (ours) {
     e.respondWith((async () => {
       const r = await answer(e.request, url, e.clientId, e.resultingClientId);

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aangan · live demo</title>
+<link rel="icon" href="/icons/icon-aangan.ico" sizes="any">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<script src="/remote/lock.js"></script>
+<script src="/demo/accounts.js"></script>
+<style>
+  :root { --paper: #f7f4ea; --ink: #1b2419; --muted: #5d6b58; --accent: #1d5a24; --gold: #b8892b; --line: #ddd6c3; --card: #fffdf6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 48px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  header img { width: 52px; height: 52px; }
+  h1 { margin: 0; font-size: 28px; color: var(--accent); }
+  h1 .ne { color: var(--gold); font-weight: 600; }
+  .lead { margin: 14px 0 26px; color: var(--muted); max-width: 640px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 22px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: 0 1px 3px rgba(40,50,30,.06); }
+  .card h2 { margin: 0 0 14px; font-size: 18px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  input { display: block; width: 100%; margin-top: 4px; font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+  .btn { white-space: nowrap; font: inherit; border: 0; border-radius: 999px; padding: 9px 20px; cursor: pointer; background: var(--accent); color: #fff; }
+  .btn.small { padding: 5px 14px; font-size: 14px; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .err { color: #a3271f; font-size: 14px; min-height: 20px; margin: 4px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 9px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr:first-child td { border-top: 0; }
+  td.who b { display: block; font-size: 15px; }
+  td.who .creds { display: block; margin-top: 3px; }
+  td:last-child { text-align: right; vertical-align: middle; }
+  code { font: 13px ui-monospace, Consolas, monospace; background: #efe9d8; padding: 1px 5px; border-radius: 5px; }
+  .muted { color: var(--muted); }
+  .stamp { display: inline-block; border: 2px solid #a3271f; color: #a3271f; border-radius: 4px; padding: 0 8px; font-weight: 700; letter-spacing: .04em; transform: rotate(-3deg); }
+  footer { margin-top: 26px; font-size: 14px; color: var(--muted); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/icons/icon-192.png" alt=""><h1>Aangan <span class="ne">आँगन</span></h1></header>
+  <p class="lead">The clinic's register: one search box, one page per patient. This is the real program, running inside your
+    browser, with a made-up clinic. <span class="stamp">SAMPLE · नमूना</span></p>
+
+  <div class="grid">
+    <form class="card" id="signin" autocomplete="off">
+      <h2>Sign in</h2>
+      <label>User name<input id="user" autocapitalize="none" spellcheck="false"></label>
+      <label>Password<input id="password" type="password"></label>
+      <div class="err" id="err"></div>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+
+    <div class="card">
+      <h2>Demo accounts</h2>
+      <table id="accounts"></table>
+      <p class="muted" style="font-size:13px;margin:12px 0 0">Each role sees what it may do. Real accounts on the clinic PC come later.</p>
+    </div>
+  </div>
+
+  <footer>Nothing you type leaves this browser. <b>Start over</b> brings the made-up clinic back as new.
+    To run Aangan on your clinic PC, fully offline: <a href="https://github.com/zentrust-inc/aangan" target="_blank" rel="noopener">github.com/zentrust-inc/aangan</a>.
+    Clinics that use Sync set up a phone at <a href="/remote/">/remote/</a>.</footer>
+</div>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const err = (t) => { $("#err").textContent = t; };
+
+async function enter(acc) {
+  if (!("serviceWorker" in navigator)) return err("This browser cannot run the demo. Try a recent Chrome, Edge, Firefox or Safari.");
+  try {
+    if (await AL.store.get("index")) {  // this browser holds a real clinic's copy: the demo stays out of its way
+      return err("This browser holds your clinic's records. Open the demo in a private window instead.");
+    }
+  } catch (e) { /* no storage yet */ }
+  try {
+    sessionStorage.setItem("aanganDemo", JSON.stringify({ user: acc.user, role: acc.role, name: acc.name, title: acc.title }));
+    sessionStorage.removeItem("adminToken");
+    localStorage.setItem("enteredBy", acc.name);   // "who is entering" starts with this account's name
+  } catch (e) { return err("This browser blocks storage (private mode settings?), which the demo needs."); }
+  err("");
+  $("#signin button").textContent = "Opening…";
+  try {
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+  } catch (e) { return err("The demo could not start here: " + (e.message || e)); }
+  location.href = "/demo/app/";
+}
+
+const table = $("#accounts");
+for (const a of window.DEMO_ACCOUNTS) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="who"><b></b><span class="muted"></span><span class="creds"><code></code> / <code></code></span></td><td></td>`;
+  tr.querySelector("b").textContent = a.title;
+  tr.querySelector(".muted").textContent = a.can;
+  const [u, p] = tr.querySelectorAll("code");
+  u.textContent = a.user; p.textContent = a.password;
+  const go = Object.assign(document.createElement("button"), { className: "btn small ghost", type: "button", textContent: "Sign in" });
+  go.onclick = () => { $("#user").value = a.user; $("#password").value = a.password; enter(a); };
+  tr.lastElementChild.append(go);
+  table.append(tr);
+}
+
+$("#signin").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const u = $("#user").value.trim().toLowerCase(), p = $("#password").value;
+  const acc = window.DEMO_ACCOUNTS.find((a) => a.user === u && a.password === p);
+  if (!acc) return err("Wrong user name or password. Use one of the demo accounts.");
+  enter(acc);
+});
+
+// a clinic's phone (it holds the clinic's locked copy) belongs on its own screens, not the demo
+AL.store.get("index").then((ix) => { if (ix) location.replace("/remote/"); }).catch(() => {});
+
+// back here after a reload while still signed in: go straight back in
+try {
+  const me = JSON.parse(sessionStorage.getItem("aanganDemo") || "null");
+  const acc = me && window.DEMO_ACCOUNTS.find((a) => a.user === me.user);
+  if (acc && new URLSearchParams(location.search).has("back")) enter(acc);
+} catch (e) {}
+</script>
+</body>
+</html>

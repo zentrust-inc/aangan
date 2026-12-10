@@ -1,9 +1,14 @@
 // Cloudflare: publishes the clinic's screens (register/static, the same files the clinic PC shows) at
 // clinic.abhilekh.org, where a service worker answers them from the locked copy in the clinic's Google Drive.
 // Plain files: no code runs on Cloudflare, and no patient data ever goes there.
+// The build adds the live demo's generated files (register/static/demo/build: Pyodide and Aangan's Python), so the
+// demo at clinic.abhilekh.org/demo/ runs this commit's own code in the visitor's browser.
 {
   "name": "aangan-clinic",
   "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "npm ci --no-audit --no-fund && node tools/demo_build.mjs"
+  },
   "assets": {
     "directory": "./register/static",
     "not_found_handling": "none"

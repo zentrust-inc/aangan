@@ -6,3 +6,7 @@
   Cache-Control: no-cache
 /sw.js
   Service-Worker-Allowed: /
+# the live demo's worker runs Python compiled to WebAssembly (Pyodide), which needs these two words
+/demo/worker.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'
