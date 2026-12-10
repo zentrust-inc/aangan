@@ -97,7 +97,7 @@
 
   function enrolCode(text) {
     const code = text.trim();
-    const grant = /^aangan:2:([A-Za-z0-9_-]{43}):([0-9a-f]{48})$/.exec(code);
+    const grant = /^aangan:2:([A-Za-z0-9_-]{43}):([0-9a-f]{48}\.[A-Za-z0-9_-]+)$/.exec(code);
     if (code.startsWith("aangan:2:") && !grant) throw new Error("That device code is incomplete.");
     setPin(AL.keyFromText(grant ? "aangan:1:" + grant[1] : code), grant?.[2]);
   }

@@ -87,8 +87,6 @@ def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force:
             return {"status": "held", "reason": "the new patient this belongs to was not saved", "patient_key": None}
         body["patient_key"] = r[0]
     key = _patient_key_of(con, path, body)
-    if not actor:
-        actor = remote_access.actor_for(con, note.get("grant"))
     if not actor and accounts.configured(con):
         return {"status": "held", "reason": "A signed-in clinician must review this device’s change.", "patient_key": key}
     why = None if force else _clash(con, path, note.get("base"))
@@ -133,18 +131,30 @@ def take_in(con: sqlite3.Connection, drive, key: bytes, folder: str, docs_dir: s
             note = json.loads(gzip.decompress(mirror.unseal(key, drive.get(fid), LABEL + nid)))
         except Exception:  # not locked with this clinic's key: left alone
             continue
-        if note.get("id") != nid:
+        if not isinstance(note, dict) or note.get("id") != nid:
             continue
         notes.append((fid, note))
     applied = held = 0
+    def import_one(envelope):
+        actor = None
+        note = envelope
+        if "signed" in envelope:
+            proof = remote_access.verified_note(con, envelope)
+            if proof is None:
+                return None
+            note, actor = proof
+        result = apply_note(con, note, docs_dir, actor=actor)
+        record(con, note, result)
+        return result
+
     for fid, note in sorted(notes, key=lambda x: (x[1].get("made_at") or "", x[1]["id"])):
         if lock:
             with lock:
-                out = apply_note(con, note, docs_dir)
-                record(con, note, out)
+                out = import_one(note)
         else:
-            out = apply_note(con, note, docs_dir)
-            record(con, note, out)
+            out = import_one(note)
+        if out is None:
+            continue
         applied += out["status"] == "applied"
         held += out["status"] == "held"
         seen.append(fid)

@@ -1010,6 +1010,15 @@ def test_remote_doctor_sees_copy_time_and_can_queue_signature(synced, tmp_path):
         page.once("dialog", lambda d: d.accept())
         page.get_by_role("button", name="Sign note", exact=True).first.click()
         page.get_by_text("Signature for a visit note", exact=False).wait_for()
+        envelope = page.evaluate("""async () => {
+          const key = await AL.unlock('2468');
+          const name = (await AL.store.keys()).find((k) => k.startsWith('out:'));
+          return AL.openJson(key, (await AL.store.get(name)).sealed, 'outbox/' + name.slice(4));
+        }""")
+        from register import db, remote_access
+        with db.connect(synced["dbp"]) as con:
+            note, signed_by = remote_access.verified_note(con, envelope)
+        assert note["path"].endswith("/sign") and signed_by["display_name"] == "Test Clinician"
         assert page.evaluate("""async () => (await fetch('/api/encounter/1/void', {method:'POST', body:'{}'})).status""") == 400
         for width in (1280, 390):
             page.set_viewport_size({"width": width, "height": 900})

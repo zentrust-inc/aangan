@@ -51,9 +51,12 @@ async function load(key) {
   const proof = await AL.store.get("remote-grant");
   if (proof && ix.api?.remote_grants) {
     try {
-      GRANT = td.decode(await AL.unseal(key, proof, "remote-grant"));
-      const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", te.encode(GRANT)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-      ACTOR = ix.api.remote_grants[digest] || null;
+      const [id, encoded] = td.decode(await AL.unseal(key, proof, "remote-grant")).split(".");
+      const raw = Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const privateKey = await crypto.subtle.importKey("pkcs8", raw, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+      raw.fill(0);
+      GRANT = { id, privateKey };
+      ACTOR = ix.api.remote_grants[id] || null;
     } catch { GRANT = null; }
   }
   // what the clinic PC has taken in is no longer waiting here
@@ -73,7 +76,10 @@ async function pendingNotes() {
   for (const k of await AL.store.keys()) {
     if (!String(k).startsWith("out:")) continue;
     const id = String(k).slice(4), v = await AL.store.get(k);
-    try { out[id] = Object.assign(JSON.parse(td.decode(await AL.gunzip(await AL.unseal(KEY, v.sealed, "outbox/" + id)))), { sent: !!v.sent }); }
+    try {
+      const envelope = JSON.parse(td.decode(await AL.gunzip(await AL.unseal(KEY, v.sealed, "outbox/" + id))));
+      out[id] = Object.assign(envelope.signed ? JSON.parse(envelope.signed) : envelope, { sent: !!v.sent });
+    }
     catch (e) { /* locked with another clinic's key: left alone */ }
   }
   return (PENDING = out);
@@ -138,8 +144,15 @@ async function saveHere(req, path, clientId, skipId) {
   }
   if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);
   const id = hex(16);
-  const note = { v: 1, id, made_at: localIso(), base: IX.made_at, device: DEVICE, path, body, ...(ACTOR ? { grant: GRANT } : {}) };
-  const sealed = await AL.seal(KEY, await AL.gzip(te.encode(JSON.stringify(note))), "outbox/" + id);
+  const note = { v: 1, id, made_at: localIso(), base: IX.made_at, device: DEVICE, path, body };
+  let envelope = note;
+  if (ACTOR) {
+    const signed = JSON.stringify(note);
+    const bytes = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, GRANT.privateKey, te.encode(signed)));
+    const signature = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    envelope = { id, made_at: note.made_at, grant_id: GRANT.id, signed, signature };
+  }
+  const sealed = await AL.seal(KEY, await AL.gzip(te.encode(JSON.stringify(envelope))), "outbox/" + id);
   await AL.store.put("out:" + id, { sealed, sent: false, made_at: note.made_at });
   (await pendingNotes())[id] = Object.assign(note, { sent: false });
   helper(clientId, skipId).then((c) => ask(c, { type: "flush" }, 100));   // the page sends it to Google Drive
