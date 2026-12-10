@@ -17,8 +17,8 @@ parts in order, with enough detail to start. Read it all before the first change
 - **The phone copy:** `clinic.abhilekh.org` also serves a read-and-queue copy for the clinic's phones, made from a
   locked Sync to Google Drive (`register/mirror.py`, `register/static/sw.js`, `register/static/remote/`).
 
-**Owner:** Dr. Mritunjaya Shrestha. He reviews and merges every pull request. He does not do manual steps. If
-something truly needs him (a sign-in, a decision), ask for exactly that one thing.
+**Maintainer:** the project maintainer reviews and merges every pull request and does not do manual steps. If
+something truly needs the maintainer (a sign-in, a decision), ask for exactly that one thing.
 
 ## 2. Rules that never bend
 
@@ -28,7 +28,7 @@ something truly needs him (a sign-in, a decision), ask for exactly that one thin
    - alarms, scores, averages, or suggestions
 
    The one exception is a warning range the owner set on a question. It shows at entry only and is never printed.
-   Reports show counts and recorded values only, until Dr. Shrestha decides otherwise.
+   Reports show counts and recorded values only, until the maintainer decides otherwise.
 2. **No real patient data in the repository**: no names, photos or results. Tests and the demo use made-up people
    only, and every made-up paper is stamped `SAMPLE · नमूना`. `tests/test_repo.py` fails if a spreadsheet, PDF, image
    or database file is committed, or if a clinic's name appears in the code.
@@ -61,9 +61,9 @@ something truly needs him (a sign-in, a decision), ask for exactly that one thin
 ## 3. Way of working
 
 - **One phase = one branch = one pull request.** Name the branch after the phase, for example `b7-concept-codes`.
-  Never push to `main`. Dr. Shrestha merges.
+  Never push to `main`. The maintainer merges.
 - **Plan the PR as the specialist.** Make the design decisions yourself and state them in the PR. Stop and ask only
-  where section 6 says a decision is his.
+  where section 6 says a decision is the maintainer's.
 - **Tests:**
   - Setup: `pip install -r requirements.txt -r requirements-dev.txt` and `pip install playwright`. Browser tests use
     a system Chrome or Chromium (`tests/test_webapp.py` skips if there is none).
@@ -82,15 +82,15 @@ something truly needs him (a sign-in, a decision), ask for exactly that one thin
   - add a `<script>` tag in `register/static/index.html`
   - add the file to the cache list in `register/static/sw.js`
   - new Python files in `register/` are picked up by the demo build automatically
-- **Writing for Dr. Shrestha** (PR bodies, messages): plain English, short sentences, no jargon. Lead with what the
+- **Writing for the maintainer** (PR bodies, messages): plain English, short sentences, no jargon. Lead with what the
   clinic gets. Then add:
   - **Checked:** tests and what you saw in the browser
   - **Not checked:** always including "a real Windows PC"
   - **Next:** one recommended step, not a menu
-- **The status log:** Dr. Shrestha's status log is a Google Doc in Drive (Kakani-3 › ZenHealth APPS). Codex cannot
+- **The status log:** The maintainer keeps a status log in a private Google Doc. Codex cannot
   reach it, so end every PR body with a section **"Status log entry"**: a dated paragraph covering what changed,
-  where it lives, and what is next. It is copied into the Drive log later. The PRD ("PRD – Abhilekh for clinics and
-  doctors (Aangan) v1.3") is in the same folder. Put PRD changes in the same section, as text to paste.
+  where it lives, and what is next. It is copied into the log later. The PRD ("PRD – Abhilekh for clinics and
+  doctors (Aangan) v1.3") is kept with the log. Put PRD changes in the same section, as text to paste.
 - **Commits** end with a `Co-Authored-By` line for the agent that wrote them.
 
 ## 4. Where things are
@@ -209,7 +209,7 @@ Codes are never shown as advice.
 
 - Follow-up reminders.
 - **Stop and ask:** the clinic PC is offline, so sending needs a decision on how (the phone copy, or the clinic's own
-  SMS account), and Dr. Shrestha's Akash SMS details. Use as few SMS as possible.
+  SMS account), and the SMS provider's details. Use as few SMS as possible.
 
 ### B10. Medicine information panel
 
@@ -224,7 +224,7 @@ Codes are never shown as advice.
 
 ### B2. Working away from the clinic (decided 10 Dec 2026; replaces the earlier "web interface")
 
-**Decision (Dr. Shrestha, 10 Dec 2026):**
+**Decision (maintainer, 10 Dec 2026):**
 - Aangan is always **downloaded and run on the clinic PC**. Everything a clinic or solo doctor customizes (forms,
   accounts, records, papers) stays on that PC.
 - **Cloudflare** serves the demo and the app's own files at clinic.abhilekh.org, free.
@@ -244,7 +244,7 @@ B2 now means closing the gaps below. Build them as one PR each, in this order.
 1. **B2a: remove Azure.** Delete `deploy/azure/` (PR #20) and any mention of Azure hosting from the README and docs.
    Cloudflare (`wrangler.jsonc`) stays the only hosting.
 2. **B2b: Sync stays manual.**
-   - **Decision (Dr. Shrestha, 10 Dec 2026):** no automatic Sync. Sync runs only when someone clicks it. Do not add
+   - **Decision (maintainer, 10 Dec 2026):** no automatic Sync. Sync runs only when someone clicks it. Do not add
      timers, background runs, or Sync on start or close.
    - Make it easy to see when a Sync is due: the Sync link shows the time of the last good copy, as today. If notes
      from away are waiting in the cloud, it says so after the next Sync.
@@ -288,7 +288,7 @@ Not planned: billing, pharmacy stock, insurance, telemedicine.
 ## 6C. Part C: ready for a real clinic (added 10 Dec 2026, after Part B)
 
 **Finish Part B first:**
-- PRs #22 (B2a) and #23 (B2b) wait for Dr. Shrestha's merge.
+- PRs #22 (B2a) and #23 (B2b) wait for the maintainer's merge.
 - Then build B2c and B2d.
 - B8 (SMS), B11 and B12 stay as section 6 says. Don't start them.
 
@@ -319,7 +319,7 @@ The clinic must be able to install, update and uninstall without help, and witho
   visit, version and audit line is still there.
 - **Windows CI:** add a GitHub Actions job on `windows-latest` that runs the whole test suite and starts the app
   from `Start Aangan.bat` to the sign-in page. It is the first real Windows check. The PR keeps "Not checked: a real
-  clinic PC" until Dr. Shrestha tries one.
+  clinic PC" until the maintainer tries one.
 - **Uninstalling:** a short note in the README. Delete the app folder and the data folder stays; delete the data
   folder only on purpose.
 
@@ -368,7 +368,7 @@ A backup is only real if it restores.
   - print
   - Sync
 - **Native Nepali review:** mark every Nepali string that has had no native review, and list them in the PR, so
-  Dr. Shrestha's team can review them in one sitting.
+  native speakers can review them in one sitting.
 
 ### C5. Rules check and licences
 
@@ -376,7 +376,7 @@ A backup is only real if it restores.
   low, abnormal, risk, should, recommend, control, average and the Nepali equivalents) and fails if one appears.
   Owner-written form text is not scanned.
 - **About screen:**
-  - AGPL-3.0 with the copyright holder **Zen Healthcare** (decided 9 Dec 2026)
+  - AGPL-3.0 with the copyright holder as written in the README (decided 9 Dec 2026)
   - the no-advice and no-warranty note
   - a list of third-party parts and data with their licences and notices: LOINC, the NHS medicine text, jsQR,
     Pyodide, the DDA list and its source
@@ -400,23 +400,23 @@ A backup is only real if it restores.
   - Sync and its key kept safe
   - restore drill done
   - who to call on WhatsApp
-- **Then stop.** Real patient data goes into Aangan only when Dr. Shrestha says so, at Zen Healthcare first.
-- **Rebuilding Four Pillars** in the builder is Zen Healthcare's own work. It never ships. Codex doesn't build it
+- **Then stop.** Real patient data goes into Aangan only when the maintainer says so, at the first pilot clinic only.
+- **Rebuilding Four Pillars** in the builder is the pilot clinic's own work. It never ships. Codex doesn't build it
   unless asked, and if asked, it is exported to a file outside the repository.
 
 ## 6D. Part D: Aangan v1.0, operationally proven (approved 10 Dec 2026)
 
 **Stabilize. Prove. Then expand.** This is completion and reliability work, not a redesign. Success is measured by
 whether a clinic can depend on Aangan when the developer is unavailable, not by how much code is rewritten. The full
-roadmap is in Drive (Kakani-3 › ZenHealth APPS › Aangan › "Aangan v1.0 Operationally Proven – final roadmap
-(10 Dec 2026)"). This section is the part Codex needs.
+roadmap ("Aangan v1.0 Operationally Proven – final roadmap, 10 Dec 2026") is kept with the maintainer's private
+documents. This section is the part Codex needs.
 
-**Owner decisions (Dr. Shrestha, 10 Dec 2026). Don't reopen them:**
+**Maintainer decisions (10 Dec 2026). Don't reopen them:**
 
 | Question | Decision |
 |---|---|
-| Release authority | Dr. Shrestha reviews and merges every PR and release. Srijana is the backup. Agents never merge. |
-| Independent assurance | The written threat model is done now, in the repo, at no cost. A paid outside review and penetration test come after the pilot, with a scope and a price for his yes. Never spend money. |
+| Release authority | The maintainer reviews and merges every PR and release; a named backup maintainer acts when the maintainer is unavailable. Agents never merge. |
+| Independent assurance | The written threat model is done now, in the repo, at no cost. A paid outside review and penetration test come after the pilot, with a scope and a price for the maintainer's yes. Never spend money. |
 | B12 encryption | Stays skipped. Data at rest is protected by BitLocker and NTFS permissions (D5). |
 
 **Protected invariants. Never break them:**
@@ -450,7 +450,7 @@ key. The printed recovery key may then no longer open the cloud copy. The clinic
 
 **D0b, then:**
 - Tag and publish the v1.0 release.
-- Clean up stale branches. List them in the PR; Dr. Shrestha deletes them, or approves deletion.
+- Clean up stale branches. List them in the PR; the maintainer deletes them, or approves deletion.
 - Add `ARCHITECTURE.md` (the eight invariants), `SECURITY.md`, `CONTRIBUTING.md` (with the release authority above)
   and Dependabot configuration.
 
@@ -488,8 +488,7 @@ key. The printed recovery key may then no longer open the cloud copy. The clinic
 - **Use the real restore path.** Today the drill restores with `isolated_root`, so `register/restore.py` never writes
   `clinic-key.json` or `mirror-manifest.json` (see the `isolated_root is None` check). The acceptance run must
   restore the way a fresh install does.
-- **Write the acceptance procedure** into the README or `docs/`, for a tester who is not the developer (Srijana or
-  Rimsa). They use a spare PC or a fresh Windows user account, never the PC with a real register. The steps:
+- **Write the acceptance procedure** into the README or `docs/`, for a tester who is not the developer. They use a spare PC or a fresh Windows user account, never the PC with a real register. The steps:
   1. Install from the release zip using only the README.
   2. Make the scaled clinic.
   3. Run the first Sync and record how long it takes.
@@ -514,8 +513,8 @@ key. The printed recovery key may then no longer open the cloud copy. The clinic
   - the public deployment at clinic.abhilekh.org
 - Name the files an outside reviewer should start with: `mirror.py`, `accounts.py`, `formdefs.py`, `snap.py`,
   `static/remote/lock.js`, and the sign-in paths in `server.py`.
-- The outside review and the penetration test are not Codex's work. They wait for Dr. Shrestha (see the owner
-  decisions above).
+- The outside review and the penetration test are not Codex's work. They wait for the maintainer (see the
+  maintainer decisions above).
 
 ### D5. Protect
 
@@ -560,7 +559,7 @@ Never rewrite the record model for speed: `entries.materialize` is a cost behind
   - automatic Sync
   - hosting clinic data on our side
 
-## 7. Open questions for Dr. Shrestha (don't decide these yourself)
+## 7. Open questions for the maintainer (don't decide these yourself)
 
 - May Reports also show averages or medians?
 - Must Four Pillars also be removed from the public repo's history?
