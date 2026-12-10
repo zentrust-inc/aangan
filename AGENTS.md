@@ -229,13 +229,12 @@ B2 now means closing the gaps below. Build them as one PR each, in this order.
 
 1. **B2a: remove Azure.** Delete `deploy/azure/` (PR #20) and any mention of Azure hosting from the README and docs.
    Cloudflare (`wrangler.jsonc`) stays the only hosting.
-2. **B2b: automatic Sync while the PC is on.**
-   - **Setting:** the owner sets it in Sync: Off (the default), every 15 minutes, or every hour. It also runs when
-     Aangan starts and when it closes.
-   - **Quiet:** it runs in the background and never blocks the screen. If the internet is down, it tries again
-     later, and Sync shows the time of the last good copy.
-   - **Remote notes are taken in on each run.** Clashes still wait for the doctor, as today.
-   - **Test** with a fake Drive, as the existing mirror tests do.
+2. **B2b: Sync stays manual.**
+   - **Decision (Dr. Shrestha, 10 Dec 2026):** no automatic Sync. Sync runs only when someone clicks it. Do not add
+     timers, background runs, or Sync on start or close.
+   - Make it easy to see when a Sync is due: the Sync link shows the time of the last good copy, as today. If notes
+     from away are waiting in the cloud, it says so after the next Sync.
+   - Change nothing else in Sync unless a test shows a fault.
 3. **B2c: the remote copy on any computer, not just a phone.**
    - The page at clinic.abhilekh.org/remote/ must work well on a laptop or desktop browser: wide layout, the same
      screens as the PC where the copy allows.
