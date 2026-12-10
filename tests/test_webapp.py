@@ -949,3 +949,41 @@ def test_a_doctor_finds_patients_by_their_answers_and_the_owner_downloads_the_li
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_owner_can_restore_a_local_backup(tmp_path, width):
+    from register import accounts, db
+
+    path = tmp_path / "register.db"
+    seed_clinic(path)
+    con = db.connect(path)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE owner", "pin": "483027"})
+    saved, = server.backup(path, [tmp_path / "backups"])
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+        con, threading.Lock(), str(tmp_path / "documents"), str(path), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/#sync")
+            page.get_by_text("Last good local backup:", exact=False).wait_for()
+            assert "None yet" not in page.get_by_text("Last good local backup:").inner_text()
+            page.get_by_text("Restore a backup", exact=True).click()
+            page.get_by_label("Full backup file path").fill(saved)
+            page.get_by_label("Replace this PC’s register with the selected backup").check()
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Restore register").click()
+            page.get_by_role("button", name="Sign in", exact=True).wait_for()
+            assert len(list(tmp_path.glob("register.db.before-restore-*"))) == 1
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()

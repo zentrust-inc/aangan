@@ -26,6 +26,7 @@ from . import formdefs
 from . import mirror
 from . import outbox
 from . import reports
+from . import restore
 from . import saving
 from . import clinic
 from . import snap
@@ -134,26 +135,27 @@ def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
             os.makedirs(d, exist_ok=True)
             target = os.path.join(d, f"register-{day}.db")
             if not os.path.exists(target):
-                src = sqlite3.connect(db_path)
-                dst = sqlite3.connect(target)
-                with dst:
-                    src.backup(dst)
-                dst.close()
-                src.close()
-                made.append(target)
-            for old in sorted(glob.glob(os.path.join(d, "register-*.db")))[:-keep]:
+                from contextlib import closing
+                temporary = target + ".part"
+                try:
+                    with closing(sqlite3.connect(db_path)) as src, closing(sqlite3.connect(temporary)) as dst:
+                        src.backup(dst)
+                        # Publish the dated file only after all of its referenced papers are copied.
+                        for sha, mime in restore.paper_rows(dst):
+                            source = documents.page_path(os.path.join(os.path.dirname(db_path), "documents"), sha, mime)
+                            paper = documents.page_path(os.path.join(d, "documents"), sha, mime)
+                            if not os.path.exists(paper):
+                                os.makedirs(os.path.dirname(paper), exist_ok=True)
+                                shutil.copy2(source, paper + ".part")
+                                os.replace(paper + ".part", paper)
+                    os.replace(temporary, target)
+                    made.append(target)
+                finally:
+                    if os.path.exists(temporary):
+                        os.remove(temporary)
+            for old in sorted(glob.glob(os.path.join(d, "register-????-??-??.db")))[:-keep]:
                 os.remove(old)
-            src_docs = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
-            if os.path.isdir(src_docs) and os.path.abspath(d) != os.path.abspath(src_docs):
-                for root, _, files in os.walk(src_docs):  # papers are never changed, so copying new ones is enough
-                    for fn in files:
-                        if fn.endswith(".part"):
-                            continue
-                        dst_dir = os.path.join(d, "documents", os.path.relpath(root, src_docs))
-                        if not os.path.exists(os.path.join(dst_dir, fn)):
-                            os.makedirs(dst_dir, exist_ok=True)
-                            shutil.copy2(os.path.join(root, fn), os.path.join(dst_dir, fn))
-        except OSError as e:  # a missing USB stick must not stop the app
+        except (OSError, sqlite3.Error) as e:  # a missing USB stick must not stop the app
             print(f"Backup to {d} skipped: {e}")
     return made
 
@@ -269,7 +271,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if not actor:
                 self._json({"errors": ["Sign in to Aangan."]}, 401)
                 return None, False
-            owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"])
+            owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"], ["api", "restore"])
             owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
             owner_only |= parts[:3] == ["api", "reports", "csv"]
             if owner_only and actor["role"] != "owner":
@@ -363,7 +365,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     dr = mirror.Drive(data_dir)
                     return self._json({**mirror.STATUS.as_dict(), "has_client": dr.has_client, "connected": dr.connected,
                                        "has_key": mirror.load_key(data_dir, make=False) is not None,
-                                       "synced_at": mirror.last_synced(con), "data_dir": data_dir})
+                                       "synced_at": mirror.last_synced(con), "local_backup_at": restore.last_local(data_dir),
+                                       "data_dir": data_dir})
                 if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
                     since = (qs.get("from") or ["0"])[0]
                     res = snap.received(parts[2], int(since) if since.isdigit() else 0)
@@ -484,6 +487,23 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 actor, allowed = self._authorize(parts)
                 if not allowed:
                     return
+                if parts == ["api", "restore"]:
+                    if not (actor and actor["role"] == "owner" and db_path and docs_dir):
+                        return self._json({"errors": ["Only the owner can restore on the clinic PC."]}, 403)
+                    if body.get("confirmed") is not True:
+                        return self._json({"errors": ["Confirm that you want to replace the current register."]}, 400)
+                    if mirror.STATUS.as_dict()["state"] == "running":
+                        return self._json({"errors": ["Wait for Sync to finish before restoring."]}, 409)
+                    drive = mirror.Drive(data_dir) if body.get("source") == "cloud" else None
+                    if drive and not drive.connected:
+                        return self._json({"errors": ["Connect to the clinic's Google Drive before restoring."]}, 400)
+                    try:
+                        name = restore.apply(con, db_path, docs_dir, actor, body, drive)
+                    except (ValueError, OSError, sqlite3.Error, mirror.DriveError) as exc:
+                        message = str(exc) if type(exc) is ValueError else "The backup could not be read. The current register was kept."
+                        return self._json({"errors": [message]}, 400)
+                    formdefs.load(con)
+                    return self._json({"ok": True, "snapshot": name}, cookie="")
                 if actor and parts[:2] == ["api", "accounts"]:
                     try:
                         if len(parts) == 2:
@@ -622,15 +642,16 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
     con = dbm.connect(db_path)
     n = dic.load_drug_index(drug_index)
     print(f"Medicine list: {n} registered products" if n else "Medicine list: the common list only (drug_index not set or not found)")
+    lock = threading.Lock()
     if backup_dirs:
         def daily():
-            backup(db_path, backup_dirs)
+            with lock:
+                backup(db_path, backup_dirs)
             t = threading.Timer(3600, daily)
             t.daemon = True
             t.start()
         daily()
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
-    lock = threading.Lock()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True))
     data_dir = os.path.dirname(os.path.abspath(db_path))
     threading.Thread(target=take_in_at_start, args=(con, lock, data_dir, docs_dir), daemon=True).start()

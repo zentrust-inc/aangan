@@ -1537,6 +1537,41 @@ async function refreshSyncLink() {
 }
 
 let syncTimer = null;
+function restorePanel(d) {
+  const source = el("select", { id: "restore-source" },
+    el("option", { value: "local" }, "Local backup file"),
+    el("option", { value: "cloud", disabled: !d.connected }, "Encrypted Google Drive copy"));
+  const path = el("input", { id: "restore-path", type: "text", placeholder: d.data_dir + "/backups/register-YYYY-MM-DD.db" });
+  const key = el("input", { id: "restore-key", type: "password", autocomplete: "off" });
+  const pathField = el("label", {}, "Full backup file path", path);
+  const keyField = el("label", { hidden: true }, "Printed recovery key", key);
+  const status = el("p", { role: "status" });
+  source.addEventListener("change", () => {
+    pathField.hidden = source.value !== "local";
+    keyField.hidden = source.value !== "cloud";
+  });
+  const confirm = el("input", { type: "checkbox" });
+  const submit = el("button", { class: "btn", type: "button", onclick: async () => {
+    if (!confirm.checked) { status.textContent = "Tick the box to confirm the restore."; confirm.focus(); return; }
+    submit.disabled = true;
+    status.textContent = "Reading the backup…";
+    const response = await api("/api/restore", { source: source.value, path: path.value.trim(), key: key.value, confirmed: true });
+    key.value = "";
+    if (response.ok) {
+      alert("Register restored. Sign in with an account from the restored register.");
+      location.reload();
+    } else {
+      status.textContent = response.data?.errors?.[0] || "The register could not be restored.";
+      submit.disabled = false;
+    }
+  } }, "Restore register");
+  return el("details", {}, el("summary", {}, "Restore a backup"),
+    el("p", {}, "Aangan first saves a copy of this PC’s current register. Keep a local backup file next to its documents folder. For a Drive copy, connect to the clinic’s Google account and have the printed recovery key ready."),
+    el("label", {}, "Restore from", source), pathField, keyField,
+    el("p", {}, el("label", {}, confirm, " Replace this PC’s register with the selected backup")),
+    submit, status);
+}
+
 async function showSync() {
   document.body.classList.add("patient");
   clearTimeout(syncTimer);
@@ -1582,6 +1617,11 @@ async function showSync() {
       if (e && w.ok && w.data.n) e.textContent = `${w.data.n} change${w.data.n > 1 ? "s" : ""} from the phone waiting: Sync takes ${w.data.n > 1 ? "them" : "it"} in.`; });
     if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
   }
+  const backupDate = (value) => value ? fmtDate(value.slice(0, 10)) + " " + value.slice(11, 16) : "None yet";
+  secs.unshift(el("section", {}, el("h2", {}, "Backup copies"),
+    el("p", {}, "Last good local backup: " + backupDate(d.local_backup_at)),
+    el("p", {}, "Last good cloud copy: " + backupDate(d.synced_at)),
+    clinicUser()?.role === "owner" ? restorePanel(d) : null));
   $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
     settings.version ? el("p", { class: "muted" }, `Aangan v${settings.version}`) : null,
     el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),

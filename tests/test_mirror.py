@@ -17,12 +17,17 @@ class FakeDrive:
     connected = True
 
     def __init__(self):
-        self.files, self.n, self.puts = {}, 0, []
+        self.files, self.n, self.puts, self.parents = {}, 0, [], {}
+
+    def find_folder(self, name, parent=None):
+        return next((fid for fid, value in self.files.items()
+                     if value == ("folder", name) and self.parents[fid] == parent), None)
 
     def folder(self, name, parent=None):
         self.n += 1
         fid = f"folder{self.n}"
         self.files[fid] = ("folder", name)
+        self.parents[fid] = parent
         return fid
 
     def put(self, name, data, parent, file_id=None):
@@ -30,13 +35,12 @@ class FakeDrive:
             self.n += 1
             file_id = f"f{self.n}"
         self.files[file_id] = (name, data)
+        self.parents[file_id] = parent
         self.puts.append(name)
         return file_id
 
     def exists(self, fid):
         return fid in self.files
-
-    parents: dict = {}
 
     def add(self, name, data, parent):
         """A file a phone put in a folder."""

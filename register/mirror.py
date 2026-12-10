@@ -3,7 +3,7 @@
 The register stays on the clinic PC; that copy is the master. When the doctor clicks "Sync", Aangan sends to a
 folder "Aangan mirror" in the clinic's Google Drive:
   * index.aan        every patient's page (text and numbers), for the app to search and show;
-  * register.db.aan  the whole register, as the off-site backup (Google keeps earlier versions for 30 days);
+  * register.db.aan  the whole register, as the off-site backup;
   * files/<id>.aan   each page of each paper, once; the app fetches one only when it is opened.
 Every file is locked (AES-256-GCM) with the clinic key before it leaves the PC. The key is made on the PC, is kept
 only there (clinic-key.json in the register folder) and on the phones the doctor enrols, and is printed once as a
@@ -46,12 +46,17 @@ def load_key(data_dir: str, make: bool = True) -> bytes | None:
     if not make:
         return None
     key = secrets.token_bytes(32)
+    save_key(data_dir, key)
+    return key
+
+
+def save_key(data_dir, key):
+    path = os.path.join(data_dir, KEY_FILE)
     tmp = path + ".part"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"key": base64.b64encode(key).decode(), "made": dt.datetime.now().isoformat(timespec="seconds"),
                    "note": "The clinic key of Aangan. Never copy this file to Google Drive, e-mail or any AI."}, f)
     os.replace(tmp, path)
-    return key
 
 
 def recovery_text(key: bytes) -> str:
@@ -199,11 +204,15 @@ class Drive:
                     continue
                 raise DriveError(f"no connection to Google Drive: {e}") from None
 
-    def folder(self, name: str, parent: str | None = None) -> str:
+    def find_folder(self, name: str, parent: str | None = None) -> str | None:
         q = f"name='{name}' and mimeType='{FOLDER}' and trashed=false" + (f" and '{parent}' in parents" if parent else "")
         r = self._call("GET", "https://www.googleapis.com/drive/v3/files?" + urllib.parse.urlencode({"q": q, "fields": "files(id)"}))
         if r.get("files"):
             return r["files"][0]["id"]
+    def folder(self, name: str, parent: str | None = None) -> str:
+        found = self.find_folder(name, parent)
+        if found:
+            return found
         meta = {"name": name, "mimeType": FOLDER, **({"parents": [parent]} if parent else {})}
         return self._call("POST", "https://www.googleapis.com/drive/v3/files?fields=id", json.dumps(meta).encode(),
                           "application/json")["id"]
@@ -317,6 +326,11 @@ def outbox_folder(data_dir: str) -> str | None:
     return _manifest(data_dir)["folders"].get("outbox")
 
 
+def _read_paper(path):
+    with open(path, "rb") as paper:
+        return paper.read()
+
+
 def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, search_fn=None,
          api_fn=None, take_in_fn=None) -> dict:
     """patient_fn(con, pid) -> the patient page's data; files_fn(con, pid, data) -> [(ref, identity, loader)], where
@@ -357,13 +371,14 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         dst = sqlite3.connect(snap)
         with dst:
             con.backup(dst)
+        papers = dst.execute("SELECT DISTINCT sha256,mime FROM document_pages").fetchall()
         dst.close()
         with open(snap, "rb") as f:
             blob = seal(key, gzip.compress(f.read(), 6), "register.db")
         os.remove(snap)
         status.set(message="Sending the register (backup)")
-        m["folders"]["db"] = drive.put("register.db.aan", blob, root, m["folders"].get("db"))
-        _save_manifest(data_dir, m)
+        old_db = m["folders"].get("db")
+        new_db = drive.put("register.db.aan", blob, root)
 
         # 2. every patient's page, and the papers they name
         pids = [r[0] for r in con.execute("SELECT id FROM patients ORDER BY id")]
@@ -376,7 +391,14 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
                 todo += files_fn(con, pid, d)
             if i % 100 == 0:
                 status.set(done=i)
+        from . import documents
+
+        # A complete recovery includes papers the patient screen no longer shows.
+        for sha, mime in papers:
+            path = documents.page_path(os.path.join(data_dir, "documents"), sha, mime)
+            todo.append((f"backup:{sha}", f"page:{sha}", lambda p=path: _read_paper(p)))
         refs: dict[str, str] = {}
+        sent = 0
         new = [(ref, ident, load) for ref, ident, load in todo if object_id(key, ident) not in m["files"]]
         for ref, ident, _ in todo:
             oid = object_id(key, ident)
@@ -385,6 +407,9 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         status.set(message="Sending new papers", done=0, total=len(new))
         for i, (ref, ident, load) in enumerate(new, 1):
             oid = object_id(key, ident)
+            if oid in m["files"]:
+                refs[ref] = m["files"][oid]
+                continue
             try:
                 data = load()
             except OSError:
@@ -392,20 +417,31 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             if data is None:
                 continue
             m["files"][oid] = refs[ref] = drive.put(oid + ".aan", seal(key, data, oid), files_dir)
+            sent += 1
             status.set(done=i)
             if i % 25 == 0:
                 _save_manifest(data_dir, m)
         _save_manifest(data_dir, m)
 
+        missing = [sha for sha, _ in papers if f"backup:{sha}" not in refs]
+        if missing:
+            drive.delete(new_db)
+            raise DriveError("Some paper files are missing from this PC. The last complete cloud copy was kept.")
+        recovery = {"db": new_db, "folders": {k: m["folders"][k] for k in ("outbox", "files")},
+                    "papers": {object_id(key, "page:" + sha): refs.pop(f"backup:{sha}") for sha, _ in papers}}
+
         # 3. the index the app reads: every page, where each paper is, and the desktop's search lines
         status.set(message="Sending the index")
         now = dt.datetime.now().isoformat(timespec="seconds")
-        index = {"version": 3, "made_at": now, "patients": pages, "files": refs,
+        index = {"version": 3, "made_at": now, "recovery": recovery, "patients": pages, "files": refs,
                  "search": search_fn(con) if search_fn else {},
                  "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con)}
         blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
         m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
+        m["folders"]["db"] = new_db
         _save_manifest(data_dir, m)
+        if old_db:
+            drive.delete(old_db)
         con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
         con.commit()
         phone = ""
@@ -413,7 +449,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             phone = f" Took in {took['applied']} change{'s' * (took['applied'] != 1)} from the phone" + (
                 f"; {took['held']} wait{'s' * (took['held'] == 1)} in Review." if took["held"] else ".")
         status.set(state="done", message=f"Synced at {now[11:16]}.{phone} You can shut down now.", done=len(new), total=len(new))
-        return {"patients": len(pages), "files_sent": len(new), "synced_at": now, "phone": took}
+        return {"patients": len(pages), "files_sent": sent, "synced_at": now, "phone": took}
     except Exception as e:  # shown on the Sync page; the next Sync carries on where this one stopped
         _save_manifest(data_dir, m)
         status.set(state="error", error=str(e), message="Sync stopped. Nothing is lost: click Sync again to carry on.")
