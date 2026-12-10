@@ -165,10 +165,9 @@ if (window.DEMO) {
   body[data-lang="en"] .ne { display: none !important; } body[data-lang="ne"] .en { display: none !important; }
   header { position: relative; } .langsw { display: flex; justify-content: flex-end; gap: 2px; margin: 6px 0 -4px; } .langsw button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 2px 10px; border-radius: 999px; cursor: pointer; }
   .langsw button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-  .formslink { position: absolute; top: 13px; right: 162px; font-size: 13px; color: var(--muted); text-decoration: none; }
-  .formslink:hover { color: var(--accent); }
-  .synclink { position: absolute; top: 13px; right: 215px; font-size: 13px; color: var(--muted); text-decoration: none; }
-  .synclink:hover { color: var(--accent); } .synclink.old { color: #a15c00; font-weight: 600; }
+  .toplinks { position: absolute; top: 13px; right: 162px; display: flex; gap: 2px; align-items: center; }
+  .formslink, .synclink, .reportslink { font-size: 13px; color: var(--muted); text-decoration: none; }
+  .formslink:hover, .synclink:hover, .reportslink:hover { color: var(--accent); } .synclink.old { color: #a15c00; font-weight: 600; }
   .bar-out { height: 10px; background: #e4e8ec; border-radius: 5px; overflow: hidden; margin: 8px 0; }
   .bar-in { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
   .adm h2 { margin: 6px 0 10px; font-size: 18px; }
@@ -231,8 +230,23 @@ if (window.DEMO) {
   .form-preview-phone .grid { grid-template-columns: 1fr; }
   .clinic-sign-in { max-width: 430px; margin: 16px auto; }
   .clinic-account-link { position: absolute; right: 0; top: 44px; color: var(--accent); font-size: 13px; }
-  .clinic-locked :is(.qrow,.tabs,.synclink,.formslink,.clinic-account-link,.hback),
-  .clinic-non-owner .owner-only, .clinic-read-only #plus { display: none !important; }
+  .clinic-locked :is(.qrow,.tabs,.synclink,.formslink,.reportslink,.clinic-account-link,.hback),
+  .clinic-non-owner .owner-only, .clinic-not-clinician .clinician-only, .clinic-read-only #plus { display: none !important; }
+  /* Reports */
+  .report-title { font-size: 20px; margin: 10px 0 2px; } .report-title .ne { color: var(--muted); font-weight: 400; font-size: 16px; }
+  .report-intro { margin-bottom: 4px; }
+  .report-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  .report-row select { max-width: 100%; }
+  .report-date { display: inline-flex; gap: 6px; align-items: center; } .report-quick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .report-sub { margin-top: 16px !important; } .report-note { margin-top: 6px; font-size: 12px; }
+  .report-num { width: 7em; }
+  .report-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .report-stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-width: 120px; }
+  .report-stat b { display: block; font-size: 22px; color: var(--accent); } .report-stat span { color: var(--muted); font-size: 13px; }
+  .report-table td, .report-table th { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .report-table td.n { text-align: right; }
+  .linklike { font: inherit; background: none; border: 0; padding: 0; color: inherit; font-weight: 600; cursor: pointer; }
+  section .notice { color: #a15c00; margin: 6px 0; }
   html:not(.clinic-has-account) .clinic-account-link { display: none; }
   .account-row, .audit-line { padding-block: 9px; border-bottom: 1px solid var(--line); }
   [hidden] { display: none !important; }
@@ -287,8 +301,8 @@ if (window.DEMO) {
   thead th:first-child { background: var(--tint); }
   input.i, select.i, textarea.i, output.i { border-radius: 10px; background: var(--card); padding: 8px 10px; }
   input.i:focus, select.i:focus, textarea.i:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--gold-soft); }
-  .synclink, .formslink { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
-  .synclink:hover, .formslink:hover { border-color: var(--line); background: var(--card); }
+  .synclink, .formslink, .reportslink { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
+  .synclink:hover, .formslink:hover, .reportslink:hover { border-color: var(--line); background: var(--card); }
   .rmenu-btn { border-radius: 12px; box-shadow: var(--shadow); }
   .rmenu-list { border-radius: 14px; }
   .waiting { border-color: var(--gold); background: var(--gold-soft); }
@@ -325,8 +339,11 @@ if (window.DEMO) {
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
     <h1 class="brand" id="brand"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></h1></div>
     <div class="sub" id="clinicname"></div>
-    <a class="synclink pc-only owner-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
-    <a class="formslink pc-only owner-only" href="#admin/builder" title="Change clinic forms">Forms</a>
+    <nav class="toplinks pc-only">
+      <a class="reportslink clinician-only" href="#reports" title="Counts and lists from this clinic's own records">Reports</a>
+      <a class="synclink owner-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
+      <a class="formslink owner-only" href="#admin/builder" title="Change clinic forms">Forms</a>
+    </nav>
     <a class="clinic-account-link pc-only" id="clinic-account-link" href="#account">Account</a>
     <div class="qrow">
       <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
@@ -343,6 +360,7 @@ if (window.DEMO) {
 <script src="/visit-page.js"></script>
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
+<script src="/reports.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -481,6 +499,7 @@ async function route() {
   if (h === "account" && !window.REMOTE) return clinicAccounts();
   if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
+  if ((h === "reports" || h.startsWith("reports/")) && !window.REMOTE) return clinician() ? showReports(h.slice(8)) : location.replace("#");
   if (h === "pending") return showPending();
   if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
   if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");

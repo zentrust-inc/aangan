@@ -58,6 +58,14 @@ kept), with the papers, and also into `backup_dir` if you set one.
 - **Print** on a visit opens it as one page to print or save as PDF, for the patient to take home: the clinic's
   name, the patient's name and clinic number, then the answers in the order the visit's form asked them, in English
   and Nepali. Questions left blank are left off. Nothing is added: no ranges, flags or words about what a value means.
+- **Reports** (doctors and the owner): the patients seen between two dates, counted by BS month (or BS year, for a long
+  period): patients seen, new patients, visits and typed lab reports, and saves per form. Add up to three conditions on
+  any answer (for example *latest HbA1c is at least 8*, *Other health problem is Type 2 diabetes*) to list those
+  patients, each with a link to their page; a condition looks at the whole record up to the end date, and a number
+  uses its latest reading. *Show readings of* adds one number's readings in the period for each listed patient.
+  Counts and answers as recorded: no averages, ranges or flags. The owner can download the list as a CSV file (it
+  has mobile numbers, and the download goes in the audit trail). The report is in the address, so a bookmark opens
+  it again. Reports are counted on the clinic PC, not on the phone.
 - **+ New visit** opens the follow-up form (vitals, main complaint, allergies, medicines and assessment open; the
   rest one tap away). **Edit** keeps the old value under *Corrections*; nothing is ever deleted.
 - Every patient gets a permanent clinic number (the clinic's prefix and five digits), shown and searchable.

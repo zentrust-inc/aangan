@@ -263,6 +263,7 @@ def test_the_clinic_screens_on_a_phone(synced):
         enrol(pg, synced["url"], synced["key"])
         # the desktop's screens, with the clinic-PC-only things hidden and the phone's three added
         assert not pg.locator("#synclink").is_visible() and not pg.locator(".formslink").is_visible()
+        assert not pg.locator(".reportslink").is_visible()  # reports are counted on the clinic PC
         # as simple as a search page: the name, the search box, +, and a ⋯ menu; no tabs, no subtitle
         assert not pg.locator(".tabs").is_visible() and not pg.locator(".sub").is_visible()
         assert not pg.locator(".rmenu >> text=Lock").is_visible()
@@ -707,3 +708,73 @@ def test_owner_chooses_who_fills_each_form_and_each_role_sees_only_those(tmp_pat
         con.close()
         from register import formdefs
         formdefs.load(db.connect(":memory:"))
+
+
+def test_a_doctor_finds_patients_by_their_answers_and_the_owner_downloads_the_list(tmp_path):
+    """B4: Reports is open to doctors and the owner; staff do not see it. The list links to each patient's page."""
+    from register import accounts, db
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    for username, role, pin in (("staff", "staff", "105739"), ("doctor", "doctor", "160285")):
+        accounts.create(con, owner, {"username": username, "display_name": "Test " + role.capitalize(), "role": role, "pin": pin})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    errors = []
+
+    def sign_in(browser, username, pin):
+        page = browser.new_context(accept_downloads=True).new_page()
+        page.set_default_timeout(10_000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    def ask(page):
+        page.get_by_role("link", name="Reports", exact=True).click()
+        page.get_by_role("button", name="All time", exact=True).click()
+        page.get_by_role("button", name="+ Add a condition", exact=True).click()
+        page.get_by_label("Question", exact=True).select_option("hba1c")
+        page.get_by_label("How", exact=True).select_option("ge")
+        page.get_by_label("Value", exact=True).fill("7")
+        page.get_by_label("Show readings of", exact=True).select_option("hba1c")
+        page.get_by_role("button", name="Show", exact=True).click()
+        page.get_by_role("heading", name="2 patients", exact=True).wait_for()
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            staff = sign_in(browser, "staff", "105739")
+            assert not staff.get_by_role("link", name="Reports", exact=True).is_visible()
+            staff.goto(url + "/#reports")
+            staff.wait_for_function("location.hash === ''")
+
+            doctor = sign_in(browser, "doctor", "160285")
+            ask(doctor)
+            table = doctor.locator("table.report-people")
+            assert table.locator("tbody tr").count() == 2
+            row = table.locator("tr").filter(has_text="Sita Maharjan")
+            assert "7.2 9 Mar 2022" in row.inner_text() and "8.1 % 2 Mar 2021" in row.inner_text()
+            assert doctor.get_by_role("button", name="Download as CSV", exact=True).count() == 0
+            doctor.reload()  # the report is in the address, so it opens again
+            doctor.get_by_role("heading", name="2 patients", exact=True).wait_for()
+            row.get_by_role("link", name="Sita Maharjan", exact=True).click()
+            doctor.locator(".p-name").filter(has_text="Sita Maharjan").wait_for()
+
+            owner_page = sign_in(browser, "owner", "483027")
+            ask(owner_page)
+            with owner_page.expect_download() as got:
+                owner_page.get_by_role("button", name="Download as CSV", exact=True).click()
+            text = open(got.value.path(), encoding="utf-8-sig").read()
+            assert text.startswith("Clinic number,Name") and "Bikram Shresta" in text
+            browser.close()
+        assert not errors, errors
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
