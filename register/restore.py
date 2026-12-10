@@ -40,8 +40,8 @@ def local_copy(path, staged):
     return lambda sha, mime: Path(documents.page_path(path.parent / "documents", sha, mime)).read_bytes()
 
 
-def cloud_copy(drive, key, staged):
-    root = drive.find_folder(mirror.ROOT_NAME)
+def cloud_copy(drive, key, staged, *, isolated_root=None):
+    root = drive.find_folder(mirror.ROOT_NAME) if isolated_root is None else isolated_root
     if not root:
         raise ValueError("This Google account has no Aangan backup folder.")
     index_id = next((fid for fid, name in drive.list(root) if name == "index.aan"), None)
@@ -68,7 +68,7 @@ def cloud_copy(drive, key, staged):
     return read, manifest, index["made_at"]
 
 
-def apply(con, db_path, docs_dir, actor, request, drive=None):
+def apply(con, db_path, docs_dir, actor, request, drive=None, *, isolated_root=None):
     data_dir = Path(db_path).resolve().parent
     source = request.get("source")
     with TemporaryDirectory(prefix="restore-", dir=data_dir) as temp:
@@ -80,7 +80,7 @@ def apply(con, db_path, docs_dir, actor, request, drive=None):
             current = mirror.load_key(data_dir, make=False)
             if current and current != key:
                 raise ValueError("This PC already has a different clinic key. Use a fresh install to restore this copy.")
-            read, manifest, synced_at = cloud_copy(drive, key, staged)
+            read, manifest, synced_at = cloud_copy(drive, key, staged, isolated_root=isolated_root)
         elif source == "local":
             read = local_copy(Path(str(request.get("path") or "")), staged)
         else:
@@ -119,7 +119,7 @@ def apply(con, db_path, docs_dir, actor, request, drive=None):
                                "backup.restored", source, snapshot.name)
                 if source == "cloud":
                     recovered.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('mirror_synced_at',?)", (synced_at,))
-            if source == "cloud":
+            if source == "cloud" and isolated_root is None:
                 mirror.save_key(data_dir, key)
                 mirror._save_manifest(data_dir, manifest)
             recovered.backup(con)

@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT))
 from register.version import VERSION
 
 APP_FILES = ("register/", "forms/", "codes/")
-TOP_FILES = {"Start Aangan.bat", "Make desktop shortcut.bat", "config.example.ini", "README.md", "LICENSE", "requirements.txt"}
+TOP_FILES = {"Start Aangan.bat", "Make desktop shortcut.bat", "Pilot drill.bat", "tools/pilot_drill.py",
+             "config.example.ini", "README.md", "LICENSE", "requirements.txt"}
 
 
 def release(out, tag):
