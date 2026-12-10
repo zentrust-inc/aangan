@@ -25,6 +25,7 @@ from . import entries
 from . import formdefs
 from . import mirror
 from . import outbox
+from . import reports
 from . import saving
 from . import clinic
 from . import snap
@@ -268,8 +269,12 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return None, False
             owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"])
             owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
+            owner_only |= parts[:3] == ["api", "reports", "csv"]
             if owner_only and actor["role"] != "owner":
                 self._json({"errors": ["Only the clinic owner can open this."]}, 403)
+                return actor, False
+            if parts[:2] == ["api", "reports"] and actor["role"] not in {"owner", "doctor"}:
+                self._json({"errors": ["Reports are for doctors and the clinic owner."]}, 403)
                 return actor, False
             return actor, True
 
@@ -310,6 +315,20 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._json(READ_API[parts[1]](con))
                 if parts == ["api", "search"]:
                     return self._json(search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0]))
+                if parts == ["api", "reports", "questions"]:
+                    return self._json(reports.questions(con))
+                if parts in (["api", "reports", "run"], ["api", "reports", "csv"]):
+                    try:
+                        req = reports.parse(json.loads((qs.get("r") or ["{}"])[0]))
+                        if parts[2] == "run":
+                            return self._json(reports.run(con, req))
+                        result = reports.run(con, req, limit=None)
+                    except (ValueError, TypeError) as exc:  # a bad request, or a date outside the BS calendar
+                        return self._json({"errors": [str(exc) or "The report could not be made."]}, 400)
+                    accounts.audit(con, actor, "report.downloaded", "reports",
+                                   f"{result['matched']} patients · {'; '.join(result['conditions']) or 'everyone seen'}")
+                    con.commit()
+                    return self._send(200, reports.csv_bytes(result), "text/csv; charset=utf-8")
                 if len(parts) == 3 and parts[:2] == ["api", "patient"] and parts[2].isdigit():
                     data = patient(con, int(parts[2]))
                     return self._json(data) if data else self._json({"error": "not found"}, 404)

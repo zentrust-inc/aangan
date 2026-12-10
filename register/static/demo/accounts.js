@@ -17,6 +17,8 @@ window.DEMO_ACCOUNTS = [
 window.DEMO_REFUSE = function (role, method, path, body) {
   const admin = path.startsWith("/api/admin/");
   if (admin && role !== "owner" && !/^\/api\/admin\/(status|logout)$/.test(path)) return "Only the owner changes the forms.";
+  if (path.startsWith("/api/reports/") && !["owner", "doctor"].includes(role)) return "Reports are for doctors and the clinic owner.";
+  if (path === "/api/reports/csv" && role !== "owner") return "Only the clinic owner can open this.";
   if (method !== "POST" || path === "/api/admin/logout") return null;
   if (role === "readonly") return "This is a read-only account: it can look at everything but change nothing.";
   if (role === "staff" && /^\/api\/encounter(\/\d+)?$/.test(path)) {

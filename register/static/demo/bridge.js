@@ -1,7 +1,7 @@
 /* The live demo, loaded into Aangan's own screens (index.html) when they open at /demo/app/.
  * It starts Aangan's Python in a worker (demo/worker.js), answers the service worker's requests with it, keeps each
  * role to what it may do, and shows the demo band at the top of every screen: SAMPLE · नमूना, who is signed in,
- * Forms (the owner), Start over, Sign out.
+ * Reports (doctor and owner), Forms (the owner), Start over, Sign out.
  */
 "use strict";
 (function () {
@@ -80,6 +80,9 @@
     out.onclick = () => { try { sessionStorage.removeItem("aanganDemo"); sessionStorage.removeItem("adminToken"); } catch (e) {} location.replace("/demo/"); };
     const gh = Object.assign(document.createElement("a"), { href: "https://github.com/zentrust-inc/aangan", target: "_blank", rel: "noopener",
       textContent: "Run it on your clinic PC" });
+    if (me.role === "owner" || me.role === "doctor") {   // as Forms below: the clinic PC shows Reports in the header
+      b.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Reports", onclick: () => { location.hash = "reports"; } }));
+    }
     if (me.role === "owner") {   // the clinic PC shows Forms in the corner of the header; here it sits in the band
       b.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Forms", onclick: () => { location.hash = "admin"; } }));
     }

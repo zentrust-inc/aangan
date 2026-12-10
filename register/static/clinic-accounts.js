@@ -28,6 +28,7 @@ function updateClinicSession(session) {
   document.documentElement.classList.toggle("clinic-locked", session.required && !session.user);
   document.documentElement.classList.toggle("clinic-non-owner", Boolean(session.user) && session.user.role !== "owner");
   document.documentElement.classList.toggle("clinic-read-only", session.user?.role === "read_only");
+  document.documentElement.classList.toggle("clinic-not-clinician", Boolean(session.user) && !["owner", "doctor"].includes(session.user.role));
   document.documentElement.classList.toggle("clinic-has-account", Boolean(session.user));
   const menu = document.getElementById("clinic-account-link");
   if (menu) menu.textContent = session.user?.display_name || "Account";

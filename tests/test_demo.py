@@ -54,3 +54,12 @@ def test_demo_owner_sees_the_usual_forms_to_add(tmp_path):
     assert r["status"] == 200, r
     labels = [t["label_en"] for t in json.loads(r["body"])["templates"]]
     assert labels == ["Diabetes symptoms checklist", "Family history", "Habits checklist"]
+
+
+def test_demo_reports_count_the_made_up_clinic(tmp_path):
+    s = demo.open_demo(str(tmp_path))
+    from urllib.parse import quote
+    r = s.handle("GET", "/api/reports/run?r=" + quote(json.dumps({"where": [{"q": "hba1c", "op": "any"}], "measure": "hba1c"})))
+    assert r["status"] == 200, r
+    d = json.loads(r["body"])
+    assert d["counts"]["patients"] >= 1 and d["matched"] >= 1 and d["patients"][0]["readings"]
