@@ -1,0 +1,1354 @@
+{
+  "copied_on": "2026-12-10",
+  "aliases": {
+    "acetaminophen": "paracetamol-for-adults",
+    "acetaminophen + codeine phosphate": "co-codamol-for-adults",
+    "acyclovir": "aciclovir",
+    "amlodipine ( as besylate)": "amlodipine",
+    "amoxicillin (as trihydrate) + clavulanic acid": "co-amoxiclav",
+    "amoxicillin + clavulanic acid": "co-amoxiclav",
+    "amoxycillin": "amoxicillin",
+    "amoxycillin + clavulanic acid": "co-amoxiclav",
+    "azithromycin anhydrous": "azithromycin",
+    "betahistine hydrochloride": "betahistine",
+    "bisoprolol fumarate": "bisoprolol",
+    "budesonide": "budesonide-inhalers",
+    "cephalexin": "cefalexin",
+    "cetirizine hydrochloride": "cetirizine",
+    "chlorphenamine maleate": "chlorphenamine-including-piriton",
+    "chlorpheniramine maleate": "chlorphenamine-including-piriton",
+    "cholecalciferol": "colecalciferol",
+    "ciprofloxacin hydrochloride": "ciprofloxacin",
+    "clavulanic acid + amoxicillin": "co-amoxiclav",
+    "clobetasol propionate": "clobetasol",
+    "codeine phosphate + paracetamol": "co-codamol-for-adults",
+    "dexamethasone": "dexamethasone-tablets-and-liquid",
+    "diclofenac potassium": "diclofenac",
+    "diclofenac sodium": "diclofenac",
+    "diltiazem hydrochloride": "diltiazem",
+    "donepezil hydrochloride": "donepezil",
+    "doxycycline hydrochloride": "doxycycline",
+    "fexofenadine hydrochloride": "fexofenadine",
+    "hydroxychloroquine sulphate": "hydroxychloroquine",
+    "hyoscine butylbromide": "buscopan-hyoscine-butylbromide",
+    "ibuprofen": "ibuprofen-for-adults",
+    "insulin aspart": "rapid-acting-insulin",
+    "insulin degludec": "long-acting-insulin",
+    "insulin glargine": "long-acting-insulin",
+    "insulin lispro": "rapid-acting-insulin",
+    "isosorbide dinitrate": "isosorbide-mononitrate-and-isosorbide-dinitrate",
+    "isosorbide mononitrate": "isosorbide-mononitrate-and-isosorbide-dinitrate",
+    "isotretinoin": "isotretinoin-roaccutane",
+    "ketoconazole": "ketoconazole-cream-and-shampoo",
+    "lithium carbonate": "lithium",
+    "loperamide hydrochloride": "loperamide",
+    "losartan potassium": "losartan",
+    "mebeverine hydrochloride": "mebeverine",
+    "memantine hydrochloride": "memantine",
+    "metformin hydrochloride": "metformin",
+    "metformin sr": "metformin",
+    "metoclopramide hydrochloride": "metoclopramide",
+    "metoprolol succinate": "metoprolol",
+    "metoprolol tartrate": "metoprolol",
+    "morphine sulphate": "morphine",
+    "oxybutynin hydrochloride": "oxybutynin",
+    "paracetamol": "paracetamol-for-adults",
+    "paracetamol + codeine phosphate": "co-codamol-for-adults",
+    "promethazine hydrochloride": "promethazine",
+    "promethazine theoclate": "promethazine",
+    "propranolol hydrochloride": "propranolol",
+    "quetiapine fumarate": "quetiapine",
+    "salbutamol": "salbutamol-inhaler",
+    "sertraline hydrochloride": "sertraline",
+    "sildenafil": "sildenafil-viagra",
+    "solifenacin succinate": "solifenacin",
+    "tamsulosin hydrochloride": "tamsulosin",
+    "terbinafine hydrochloride": "terbinafine",
+    "thiamine hydrochloride": "thiamine-vitamin-b1",
+    "thyroxine": "levothyroxine",
+    "timolol": "timolol-eye-drops",
+    "tramadol hydrochloride": "tramadol",
+    "trazodone hydrochloride": "trazodone",
+    "verapamil hydrochloride": "verapamil",
+    "warfarin sodium": "warfarin",
+    "zolpidem tartrate": "zolpidem"
+  },
+  "articles": {
+    "aciclovir": {
+      "title": "Aciclovir (Zovirax)",
+      "path": "aciclovir/",
+      "paragraphs": [
+        "Aciclovir is an antiviral medicine used to treat certain infections. Most types are only available with a prescription, but you can buy some types from shops and pharmacies."
+      ]
+    },
+    "adalimumab": {
+      "title": "Adalimumab",
+      "path": "adalimumab/",
+      "paragraphs": [
+        "Adalimumab is a medicine used to treat conditions caused by a problem with your immune system, such as rheumatoid arthritis and Crohn's disease. It's usually given by a specialist after other medicines have not worked."
+      ]
+    },
+    "alendronic-acid": {
+      "title": "About alendronic acid",
+      "path": "alendronic-acid/about-alendronic-acid/",
+      "paragraphs": [
+        "Alendronic acid is a medicine used to treat osteoporosis. This condition weakens your bones and makes them more likely to break."
+      ]
+    },
+    "allopurinol": {
+      "title": "Allopurinol",
+      "path": "allopurinol/",
+      "paragraphs": [
+        "Allopurinol is a medicine mainly used to treat gout. It's only available with a prescription."
+      ]
+    },
+    "amlodipine": {
+      "title": "Amlodipine",
+      "path": "amlodipine/",
+      "paragraphs": [
+        "Amlodipine is a medicine used to treat high blood pressure and angina. It's only available with a prescription."
+      ]
+    },
+    "amoxicillin": {
+      "title": "Amoxicillin",
+      "path": "amoxicillin/",
+      "paragraphs": [
+        "Amoxicillin is an antibiotic used to treat and prevent bacterial infections. It's only available with a prescription."
+      ]
+    },
+    "anastrozole": {
+      "title": "About anastrozole",
+      "path": "anastrozole/about-anastrozole/",
+      "paragraphs": [
+        "Anastrozole is a medicine that works by lowering the level of oestrogen (a hormone) in your body."
+      ]
+    },
+    "apixaban": {
+      "title": "Apixaban",
+      "path": "apixaban/",
+      "paragraphs": [
+        "Apixaban is a medicine used to help prevent blood clots. You might have it after surgery or to treat a condition. It's only available with a prescription."
+      ]
+    },
+    "aripiprazole": {
+      "title": "Aripiprazole",
+      "path": "aripiprazole/",
+      "paragraphs": [
+        "Aripiprazole is a medicine used to treat schizophrenia and bipolar disorder. It's only available with a prescription."
+      ]
+    },
+    "aspirin": {
+      "title": "Aspirin",
+      "path": "aspirin/",
+      "paragraphs": [
+        "Aspirin is a medicine used to reduce the chance of a blood clot or to relieve pain. You can buy it from shops and pharmacies, and for some conditions it's available with a prescription."
+      ]
+    },
+    "atenolol": {
+      "title": "Atenolol",
+      "path": "atenolol/",
+      "paragraphs": [
+        "Atenolol is a medicine used to treat high blood pressure, chest pain (angina), and heart rhythm problems. It's only available with a prescription."
+      ]
+    },
+    "atorvastatin": {
+      "title": "Atorvastatin",
+      "path": "atorvastatin/",
+      "paragraphs": [
+        "Atorvastatin is a medicine used to treat high cholesterol and prevent heart attacks and strokes. It's only available with a prescription."
+      ]
+    },
+    "azathioprine": {
+      "title": "Azathioprine",
+      "path": "azathioprine/",
+      "paragraphs": [
+        "Azathioprine is a medicine used to treat conditions like Crohn's disease and rheumatoid arthritis. It's only available with a prescription."
+      ]
+    },
+    "azithromycin": {
+      "title": "About azithromycin",
+      "path": "azithromycin/about-azithromycin/",
+      "paragraphs": [
+        "Azithromycin is an antibiotic medicine."
+      ]
+    },
+    "baclofen": {
+      "title": "Baclofen",
+      "path": "baclofen/",
+      "paragraphs": [
+        "Baclofen is a muscle relaxant medicine used to ease muscle spasms. It's only available with a prescription."
+      ]
+    },
+    "benzoyl-peroxide": {
+      "title": "Benzoyl peroxide",
+      "path": "benzoyl-peroxide/",
+      "paragraphs": [
+        "Benzoyl peroxide is a medicine used to treat acne. You can buy it from shops and pharmacies or get it with a prescription."
+      ]
+    },
+    "betahistine": {
+      "title": "Betahistine",
+      "path": "betahistine/",
+      "paragraphs": [
+        "Betahistine is a medicine used to treat Ménière's disease. It's only available with a prescription."
+      ]
+    },
+    "bimatoprost": {
+      "title": "Bimatoprost (Lumigan)",
+      "path": "bimatoprost/about-bimatoprost/",
+      "paragraphs": [
+        "Bimatoprost is a prostamide medicine that treats high pressure inside the eye (ocular hypertension) and glaucoma."
+      ],
+      "forms": [
+        "drops, solution, eye",
+        "drops, suspension, eye"
+      ]
+    },
+    "bisacodyl": {
+      "title": "Bisacodyl",
+      "path": "bisacodyl/",
+      "paragraphs": [
+        "Bisacodyl is a laxative used to treat constipation (problems pooing). You can buy it from shops and pharmacies for adults, but for children aged 12 to 17 you need to speak to a pharmacist."
+      ]
+    },
+    "bisoprolol": {
+      "title": "Bisoprolol",
+      "path": "bisoprolol/",
+      "paragraphs": [
+        "Bisoprolol is a medicine used to treat high blood pressure, chest pain (angina) and heart failure. It's only available with a prescription."
+      ]
+    },
+    "brinzolamide": {
+      "title": "About brinzolamide",
+      "path": "brinzolamide/about-brinzolamide/",
+      "paragraphs": [
+        "Brinzolamide is a medicine that treats high pressure inside the eye (ocular hypertension) and glaucoma."
+      ]
+    },
+    "budesonide-inhalers": {
+      "title": "Budesonide inhalers",
+      "path": "budesonide-inhalers/",
+      "paragraphs": [
+        "Budesonide inhalers are a type of steroid medicine used to treat asthma. They're only available with a prescription."
+      ],
+      "forms": [
+        "aerosol, metered",
+        "powder, for inhalation"
+      ]
+    },
+    "buscopan-hyoscine-butylbromide": {
+      "title": "Buscopan (hyoscine butylbromide)",
+      "path": "buscopan-hyoscine-butylbromide/about-buscopan/",
+      "paragraphs": [
+        "Buscopan is a type of medicine called an antispasmodic. It relieves painful stomach cramps, including those linked with irritable bowel syndrome (IBS)."
+      ],
+      "forms": [
+        "tablet"
+      ]
+    },
+    "carbamazepine": {
+      "title": "Carbamazepine (Tegretol)",
+      "path": "carbamazepine/",
+      "paragraphs": [
+        "Carbamazepine is an anti-seizure medicine used to treat epilepsy. It's also used to help nerve pain and bipolar disorder. It's only available with a prescription."
+      ]
+    },
+    "carbimazole": {
+      "title": "About carbimazole",
+      "path": "carbimazole/about-carbimazole/",
+      "paragraphs": [
+        "Carbimazole is a medicine used to treat an overactive thyroid (hyperthyroidism). This is when your thyroid gland makes too much thyroid hormones."
+      ]
+    },
+    "carvedilol": {
+      "title": "About carvedilol",
+      "path": "carvedilol/about-carvedilol/",
+      "paragraphs": [
+        "Carvedilol is a beta blocker. It works by slowing down your heart rate and making it easier for your heart to pump blood around your body."
+      ]
+    },
+    "cefalexin": {
+      "title": "Cefalexin",
+      "path": "cefalexin/",
+      "paragraphs": [
+        "Cefalexin (sometimes called cephalexin) is an antibiotic medicine used to treat or prevent bacterial infections. It's only available with a prescription."
+      ]
+    },
+    "cetirizine": {
+      "title": "Cetirizine",
+      "path": "cetirizine/about-cetirizine/",
+      "paragraphs": [
+        "Cetirizine is an antihistamine medicine that helps the symptoms of allergies."
+      ]
+    },
+    "chloramphenicol": {
+      "title": "About chloramphenicol",
+      "path": "chloramphenicol/about-chloramphenicol/",
+      "paragraphs": [
+        "Chloramphenicol is an antibiotic medicine."
+      ],
+      "forms": [
+        "drops, solution, ear",
+        "drops, solution, eye",
+        "drops, solution, eye/ear",
+        "ointment, eye"
+      ]
+    },
+    "chlorhexidine": {
+      "title": "About chlorhexidine",
+      "path": "chlorhexidine/about-chlorhexidine/",
+      "paragraphs": [
+        "Chlorhexidine is an antiseptic and disinfectant. It helps reduce the number of germs (bacteria) in your mouth or on your skin."
+      ],
+      "forms": [
+        "gel",
+        "solution, external use"
+      ]
+    },
+    "chlorphenamine-including-piriton": {
+      "title": "Chlorphenamine (Piriton)",
+      "path": "chlorphenamine-including-piriton/about-chlorphenamine/",
+      "paragraphs": [
+        "Chlorphenamine is an antihistamine medicine that relieves the symptoms of allergies."
+      ]
+    },
+    "cinnarizine": {
+      "title": "Cinnarizine",
+      "path": "cinnarizine/",
+      "paragraphs": [
+        "Cinnarizine is used to treat symptoms like vertigo (a feeling of spinning) and feeling sick (nausea). You can buy it from pharmacies or get it with a prescription."
+      ]
+    },
+    "ciprofloxacin": {
+      "title": "Ciprofloxacin",
+      "path": "ciprofloxacin/",
+      "paragraphs": [
+        "Ciprofloxacin is an antibiotic used to treat infections. It's only available with a prescription."
+      ]
+    },
+    "clarithromycin": {
+      "title": "About clarithromycin",
+      "path": "clarithromycin/about-clarithromycin/",
+      "paragraphs": [
+        "Clarithromycin is an antibiotic medicine."
+      ]
+    },
+    "clobetasol": {
+      "title": "Clobetasol (Dermovate)",
+      "path": "clobetasol/",
+      "paragraphs": [
+        "Clobetasol is a steroid medicine used to treat eczema, psoriasis, lichen planus and lupus. It's only available with a prescription."
+      ],
+      "forms": [
+        "cream",
+        "cream, dermatological",
+        "ointment",
+        "ointment, dermatological",
+        "gel",
+        "lotion",
+        "foam",
+        "shampoo",
+        "solution, external use"
+      ]
+    },
+    "clonazepam": {
+      "title": "Clonazepam",
+      "path": "clonazepam/",
+      "paragraphs": [
+        "Clonazepam is used to treat epilepsy and sometimes panic disorder. It's only available with a prescription."
+      ]
+    },
+    "clopidogrel": {
+      "title": "About clopidogrel",
+      "path": "clopidogrel/about-clopidogrel/",
+      "paragraphs": [
+        "Clopidogrel is an antiplatelet medicine. It prevents platelets (a type of blood cell) from sticking together and forming a dangerous blood clot."
+      ]
+    },
+    "clotrimazole": {
+      "title": "Clotrimazole",
+      "path": "clotrimazole/",
+      "paragraphs": [
+        "Clotrimazole is a medicine that helps treat fungal infections. You can buy most types from shops and pharmacies, but some types are only available with a prescription."
+      ]
+    },
+    "co-amoxiclav": {
+      "title": "Co-amoxiclav",
+      "path": "co-amoxiclav/",
+      "paragraphs": [
+        "Co-amoxiclav is a penicillin antibiotic used to treat some infections. It's only available with a prescription."
+      ]
+    },
+    "co-codamol-for-adults": {
+      "title": "Co-codamol for adults",
+      "path": "co-codamol-for-adults/about-co-codamol-for-adults/",
+      "paragraphs": [
+        "Co-codamol is a mixture of 2 different painkillers – paracetamol and codeine."
+      ],
+      "forms": [
+        "tablet",
+        "tablet, film coated",
+        "capsule",
+        "tablet, effervescent"
+      ]
+    },
+    "colchicine": {
+      "title": "Colchicine",
+      "path": "colchicine/",
+      "paragraphs": [
+        "Colchicine is a medicine mainly used to treat gout. It's only available with a prescription."
+      ]
+    },
+    "colecalciferol": {
+      "title": "About colecalciferol",
+      "path": "colecalciferol/about-colecalciferol/",
+      "paragraphs": [
+        "Colecalciferol is a form of vitamin D. It helps your body to take in more calcium and phosphorus from the food you eat, and helps your kidneys to keep more calcium instead of peeing it out."
+      ]
+    },
+    "dapagliflozin": {
+      "title": "Dapagliflozin",
+      "path": "dapagliflozin/",
+      "paragraphs": [
+        "Dapagliflozin is a medicine used to treat type 2 diabetes, heart failure and chronic kidney disease. It’s only available with a prescription."
+      ]
+    },
+    "dexamethasone-tablets-and-liquid": {
+      "title": "Dexamethasone tablets and liquid",
+      "path": "dexamethasone-tablets-and-liquid/",
+      "paragraphs": [
+        "Dexamethasone tablets and liquid contain a steroid used to treat conditions that cause swelling (inflammation) in the body. This medicine is only available with a prescription."
+      ],
+      "forms": [
+        "tablet",
+        "solution, oral"
+      ]
+    },
+    "diazepam": {
+      "title": "Diazepam",
+      "path": "diazepam/",
+      "paragraphs": [
+        "Diazepam is a medicine used to treat symptoms such as anxiety, seizures and muscle spasms. It's only available with a prescription."
+      ]
+    },
+    "diclofenac": {
+      "title": "About diclofenac",
+      "path": "diclofenac/about-diclofenac/",
+      "paragraphs": [
+        "Diclofenac is a non-steroidal anti-inflammatory drug (NSAID) medicine that reduces swelling (inflammation) and pain."
+      ]
+    },
+    "digoxin": {
+      "title": "Digoxin",
+      "path": "digoxin/",
+      "paragraphs": [
+        "Digoxin is a medicine that is mainly used to treat heart rhythm problems and heart failure. It's only available with a prescription."
+      ]
+    },
+    "diltiazem": {
+      "title": "Diltiazem",
+      "path": "diltiazem/about-diltiazem/",
+      "paragraphs": [
+        "Diltiazem is a medicine used to treat high blood pressure."
+      ],
+      "forms": [
+        "tablet",
+        "capsule",
+        "tablet, film coated",
+        "tablet, extended release",
+        "capsule, extended release"
+      ]
+    },
+    "domperidone": {
+      "title": "Domperidone",
+      "path": "domperidone/",
+      "paragraphs": [
+        "Domperidone is a medicine used to treat nausea and vomiting. It's only available with a prescription."
+      ]
+    },
+    "donepezil": {
+      "title": "Donepezil",
+      "path": "donepezil/",
+      "paragraphs": [
+        "Donepezil is a medicine used to treat the symptoms of mild to moderate Alzheimer’s disease. It's only available with a prescription."
+      ]
+    },
+    "doxycycline": {
+      "title": "Doxycycline",
+      "path": "doxycycline/",
+      "paragraphs": [
+        "Doxycycline is an antibiotic medicine used to treat or prevent certain infections. It's only available with a prescription."
+      ]
+    },
+    "duloxetine": {
+      "title": "Duloxetine",
+      "path": "duloxetine/",
+      "paragraphs": [
+        "Duloxetine is an antidepressant medicine used to treat depression, anxiety and nerve pain. It's only available with a prescription."
+      ]
+    },
+    "empagliflozin": {
+      "title": "Empagliflozin",
+      "path": "empagliflozin/",
+      "paragraphs": [
+        "Empagliflozin is a medicine used to treat type 2 diabetes, heart failure and chronic kidney disease. It’s only available with a prescription."
+      ]
+    },
+    "eplerenone": {
+      "title": "Eplerenone",
+      "path": "eplerenone/",
+      "paragraphs": [
+        "Eplerenone is a medicine used to treat some types of heart failure. It's only available with a prescription."
+      ]
+    },
+    "erythromycin": {
+      "title": "Erythromycin",
+      "path": "erythromycin/",
+      "paragraphs": [
+        "Erythromycin is an antibiotic medicine used to treat infections. It's only available with a prescription."
+      ]
+    },
+    "escitalopram": {
+      "title": "Escitalopram",
+      "path": "escitalopram/",
+      "paragraphs": [
+        "Escitalopram is an antidepressant used to treat depression and other mental health conditions. It's only available with a prescription."
+      ]
+    },
+    "esomeprazole": {
+      "title": "About esomeprazole",
+      "path": "esomeprazole/about-esomeprazole/",
+      "paragraphs": [
+        "Esomeprazole is a medicine that reduces the amount of acid your stomach makes."
+      ]
+    },
+    "ezetimibe": {
+      "title": "About ezetimibe",
+      "path": "ezetimibe/about-ezetimibe/",
+      "paragraphs": [
+        "Ezetimibe is a type of medicine used to lower cholesterol."
+      ]
+    },
+    "fentanyl": {
+      "title": "Fentanyl",
+      "path": "fentanyl/",
+      "paragraphs": [
+        "Fentanyl is a painkiller used to treat severe pain. It's only available with a prescription."
+      ]
+    },
+    "fexofenadine": {
+      "title": "Fexofenadine",
+      "path": "fexofenadine/about-fexofenadine/",
+      "paragraphs": [
+        "Fexofenadine is an antihistamine medicine that relieves the symptoms of allergies."
+      ]
+    },
+    "finasteride": {
+      "title": "Finasteride",
+      "path": "finasteride/",
+      "paragraphs": [
+        "Finasteride is a medicine used to treat an enlarged prostate, or hair loss in men. It's only available with a prescription."
+      ]
+    },
+    "flucloxacillin": {
+      "title": "About flucloxacillin",
+      "path": "flucloxacillin/about-flucloxacillin/",
+      "paragraphs": [
+        "Flucloxacillin is a type of penicillin antibiotic."
+      ]
+    },
+    "fluconazole": {
+      "title": "Fluconazole",
+      "path": "fluconazole/",
+      "paragraphs": [
+        "Fluconazole is a medicine used to treat and prevent fungal infections. You can buy it from a pharmacy for thrush in your vagina or penis, but some types are only available with a prescription."
+      ]
+    },
+    "fluoxetine": {
+      "title": "Fluoxetine",
+      "path": "fluoxetine/",
+      "paragraphs": [
+        "Fluoxetine is an antidepressant used to treat depression and other mental health conditions. It's only available with a prescription."
+      ]
+    },
+    "fluticasone-inhalers": {
+      "title": "Fluticasone inhalers",
+      "path": "fluticasone-inhalers/",
+      "paragraphs": [
+        "Fluticasone inhalers are an type of steroid medicine used to treat asthma. They're only available with a prescription."
+      ],
+      "forms": [
+        "aerosol, metered",
+        "powder, for inhalation"
+      ]
+    },
+    "fluticasone-nasal-spray-and-drops": {
+      "title": "Fluticasone nasal spray and drops",
+      "path": "fluticasone-nasal-spray-and-drops/",
+      "paragraphs": [
+        "Fluticasone nasal spray and drops are steroid medicines used to treat allergic rhinitis and nasal polyps. You can buy them from shops and pharmacies, depending on your age and what it’s for, or you can get them with a prescription."
+      ],
+      "forms": [
+        "spray, solution, nasal",
+        "drops, solution, nasal"
+      ]
+    },
+    "folic-acid": {
+      "title": "Folic acid",
+      "path": "folic-acid/",
+      "paragraphs": [
+        "Folic acid is taken during pregnancy to help your baby develop properly. It's also used to treat folate deficiency. It's available with a prescription, and you can buy some types from shops or pharmacies."
+      ]
+    },
+    "furosemide": {
+      "title": "Furosemide",
+      "path": "furosemide/",
+      "paragraphs": [
+        "Furosemide is a medicine used to treat swelling caused by a build-up of fluid in the body. It can also be used for high blood pressure. It’s only available on prescription."
+      ]
+    },
+    "fusidic-acid": {
+      "title": "Fusidic acid (Fucidin)",
+      "path": "fusidic-acid/about-fusidic-acid/",
+      "paragraphs": [
+        "Fusidic acid is also sometimes known as sodium fusidate."
+      ]
+    },
+    "gabapentin": {
+      "title": "About gabapentin",
+      "path": "gabapentin/about-gabapentin/",
+      "paragraphs": [
+        "Gabapentin is used to treat epilepsy."
+      ]
+    },
+    "gliclazide": {
+      "title": "Gliclazide",
+      "path": "gliclazide/",
+      "paragraphs": [
+        "Gliclazide is a medicine used to lower high blood sugar levels if you have type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "hydrocortisone": {
+      "title": "Hydrocortisone",
+      "path": "hydrocortisone/",
+      "paragraphs": [
+        "Hydrocortisone is a steroid (corticosteroid) medicine."
+      ]
+    },
+    "hydroxychloroquine": {
+      "title": "Hydroxychloroquine",
+      "path": "hydroxychloroquine/",
+      "paragraphs": [
+        "Hydroxychloroquine is a medicine used to treat conditions like rheumatoid arthritis, lupus and some skin conditions. It's only available with a prescription."
+      ]
+    },
+    "ibuprofen-for-adults": {
+      "title": "Ibuprofen for adults (Nurofen)",
+      "path": "ibuprofen-for-adults/",
+      "paragraphs": [
+        "Ibuprofen is a painkiller that helps relieve pain and reduce swelling (inflammation). You can buy most types from shops and pharmacies, but some types are only available with a prescription."
+      ],
+      "forms": [
+        "tablet",
+        "capsule",
+        "suspension, oral",
+        "gel",
+        "cream",
+        "tablet, film coated"
+      ]
+    },
+    "indapamide": {
+      "title": "Indapamide",
+      "path": "indapamide/",
+      "paragraphs": [
+        "Indapamide is a medicine that’s used to manage high blood pressure. It’s only available with a prescription."
+      ]
+    },
+    "insulin": {
+      "title": "Insulin",
+      "path": "insulin/",
+      "paragraphs": [
+        "Find information about types of insulin and how to take insulin to treat type 1 diabetes, type 2 diabetes and gestational diabetes."
+      ]
+    },
+    "irbesartan": {
+      "title": "Irbesartan",
+      "path": "irbesartan/",
+      "paragraphs": [
+        "Irbesartan is a medicine that helps to lower blood pressure. It's only available with a prescription."
+      ]
+    },
+    "isosorbide-mononitrate-and-isosorbide-dinitrate": {
+      "title": "Isosorbide mononitrate and isosorbide dinitrate",
+      "path": "isosorbide-mononitrate-and-isosorbide-dinitrate/",
+      "paragraphs": [
+        "Isosorbide mononitrate and isosorbide dinitrate are medicines used to prevent angina (chest pain). They're only available with a prescription."
+      ]
+    },
+    "isotretinoin-roaccutane": {
+      "title": "Isotretinoin (Roaccutane)",
+      "path": "isotretinoin-roaccutane/",
+      "paragraphs": [
+        "Isotretinoin is a medicine used to treat severe acne. It's only available on prescription."
+      ]
+    },
+    "ketoconazole-cream-and-shampoo": {
+      "title": "Ketoconazole cream and shampoo",
+      "path": "ketoconazole-cream-and-shampoo/",
+      "paragraphs": [
+        "Ketoconazole is a medicine used to treat and prevent fungal skin infections. You can buy it from shops and pharmacies, but some types are only available with a prescription."
+      ],
+      "forms": [
+        "cream",
+        "cream, dermatological",
+        "shampoo"
+      ]
+    },
+    "lactulose": {
+      "title": "Lactulose",
+      "path": "lactulose/",
+      "paragraphs": [
+        "Lactulose is a laxative mainly used to treat constipation (problems pooing). You can buy it from pharmacies, but it needs to be prescribed for children under 14."
+      ]
+    },
+    "lamotrigine": {
+      "title": "Lamotrigine",
+      "path": "lamotrigine/",
+      "paragraphs": [
+        "Lamotrigine is a medicine used to treat epilepsy and bipolar disorder. It's only available with a prescription."
+      ]
+    },
+    "lansoprazole": {
+      "title": "About lansoprazole",
+      "path": "lansoprazole/about-lansoprazole/",
+      "paragraphs": [
+        "Lansoprazole is a medicine that reduces the amount of acid your stomach makes."
+      ]
+    },
+    "latanoprost": {
+      "title": "Latanoprost",
+      "path": "latanoprost/",
+      "paragraphs": [
+        "Latanoprost is a medicine that treats high pressure in the eyes. It's only available with a prescription."
+      ]
+    },
+    "letrozole": {
+      "title": "About letrozole",
+      "path": "letrozole/about-letrozole/",
+      "paragraphs": [
+        "Letrozole is a medicine used to treat breast cancer and help to prevent breast cancer coming back."
+      ]
+    },
+    "levetiracetam": {
+      "title": "Levetiracetam",
+      "path": "levetiracetam/",
+      "paragraphs": [
+        "Levetiracetam is a medicine used to treat epilepsy. It's only available with a prescription."
+      ]
+    },
+    "levothyroxine": {
+      "title": "Levothyroxine",
+      "path": "levothyroxine/",
+      "paragraphs": [
+        "Levothyroxine is a medicine used to treat an underactive thyroid. It's only available with a prescription."
+      ]
+    },
+    "linagliptin": {
+      "title": "Linagliptin",
+      "path": "linagliptin/",
+      "paragraphs": [
+        "Linagliptin is a medicine used to treat type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "liraglutide": {
+      "title": "Liraglutide",
+      "path": "liraglutide/",
+      "paragraphs": [
+        "Liraglutide is a medicine used to treat obesity (called Saxenda) or manage type 2 diabetes (called Diavic and Zegluxen). It's available on the NHS or privately."
+      ]
+    },
+    "lisinopril": {
+      "title": "Lisinopril",
+      "path": "lisinopril/",
+      "paragraphs": [
+        "Lisinopril is a medicine to manage high blood pressure. It’s only available with a prescription."
+      ]
+    },
+    "lithium": {
+      "title": "Lithium",
+      "path": "lithium/",
+      "paragraphs": [
+        "Lithium is a medicine used to treat conditions such as mania, depression and bipolar disorder. It's only available with a prescription."
+      ]
+    },
+    "long-acting-insulin": {
+      "title": "About long-acting insulin",
+      "path": "insulin/long-acting-insulin/about-long-acting-insulin/",
+      "paragraphs": [
+        "Insulin is a hormone made in your pancreas, which is a gland behind the stomach. It helps your body use glucose (sugar) for energy."
+      ],
+      "forms": [
+        "injection, solution"
+      ]
+    },
+    "loperamide": {
+      "title": "Loperamide (Imodium)",
+      "path": "loperamide/",
+      "paragraphs": [
+        "Loperamide is a medicine that treats diarrhoea. You can buy it from shops and pharmacies, and it's also available with a prescription for some conditions."
+      ]
+    },
+    "loratadine": {
+      "title": "Loratadine (Clarityn)",
+      "path": "loratadine/about-loratadine/",
+      "paragraphs": [
+        "Loratadine is an antihistamine medicine that helps to relieve the symptoms of allergies."
+      ]
+    },
+    "lorazepam": {
+      "title": "Lorazepam",
+      "path": "lorazepam/",
+      "paragraphs": [
+        "Lorazepam is a medicine used to treat severe anxiety. It's only available with a prescription."
+      ]
+    },
+    "losartan": {
+      "title": "Losartan",
+      "path": "losartan/",
+      "paragraphs": [
+        "Losartan is a medicine used to treat high blood pressure and heart failure. It’s only available on prescription."
+      ]
+    },
+    "mebendazole": {
+      "title": "Mebendazole (Ovex)",
+      "path": "mebendazole/",
+      "paragraphs": [
+        "Mebendazole is a medicine used to treat some worm infections. You can buy it from pharmacies, but sometimes it needs to be prescribed."
+      ]
+    },
+    "mebeverine": {
+      "title": "Mebeverine",
+      "path": "mebeverine/",
+      "paragraphs": [
+        "Mebeverine is a muscle relaxant medicine. It's used to ease spasms in your stomach muscles, which can cause cramping and pain. You can buy some types from pharmacies, but others are only available with a prescription."
+      ]
+    },
+    "melatonin": {
+      "title": "Melatonin",
+      "path": "melatonin/",
+      "paragraphs": [
+        "Melatonin is a medicine used to treat sleep problems. It's only available with a prescription."
+      ]
+    },
+    "memantine": {
+      "title": "Memantine",
+      "path": "memantine/",
+      "paragraphs": [
+        "Memantine is a medicine used to treat Alzheimer’s disease. It's only available with a prescription."
+      ],
+      "forms": [
+        "tablet",
+        "tablet, film coated",
+        "solution, oral"
+      ]
+    },
+    "mesalazine": {
+      "title": "About mesalazine",
+      "path": "mesalazine/about-mesalazine/",
+      "paragraphs": [
+        "Mesalazine is used to treat ulcerative colitis, Crohn's disease and other types of inflammatory bowel disease."
+      ]
+    },
+    "metformin": {
+      "title": "Metformin",
+      "path": "metformin/",
+      "paragraphs": [
+        "Metformin is a medicine that can be used to treat type 2 diabetes, gestational diabetes and the hormone condition polyendocrine metabolic ovarian syndrome (PMOS). It’s only available with a prescription."
+      ]
+    },
+    "methotrexate": {
+      "title": "Methotrexate",
+      "path": "methotrexate/",
+      "paragraphs": [
+        "Methotrexate is a medicine mainly used to treat autoimmune conditions, such as rheumatoid arthritis and psoriasis. It's only available with a prescription."
+      ]
+    },
+    "metoclopramide": {
+      "title": "Metoclopramide",
+      "path": "metoclopramide/",
+      "paragraphs": [
+        "Metoclopramide is a medicine used to stop you feeling sick (nausea) and being sick (vomiting). It’s only available on prescription."
+      ]
+    },
+    "metoprolol": {
+      "title": "About metoprolol",
+      "path": "metoprolol/about-metoprolol/",
+      "paragraphs": [
+        "Metoprolol belongs to a group of medicines called beta blockers."
+      ]
+    },
+    "metronidazole": {
+      "title": "About metronidazole",
+      "path": "metronidazole/about-metronidazole/",
+      "paragraphs": [
+        "Metronidazole is only available on prescription."
+      ]
+    },
+    "mirabegron": {
+      "title": "Mirabegron",
+      "path": "mirabegron/",
+      "paragraphs": [
+        "Mirabegron is used to treat symptoms of an overactive bladder, such as needing to pee suddenly or often. It's only available with a prescription."
+      ]
+    },
+    "mirtazapine": {
+      "title": "Mirtazapine",
+      "path": "mirtazapine/",
+      "paragraphs": [
+        "Mirtazapine is a type of antidepressant medicine used to treat depression. It's only available with a prescription."
+      ]
+    },
+    "mometasone-for-skin": {
+      "title": "Mometasone for skin",
+      "path": "mometasone-for-skin/about-mometasone-for-skin/",
+      "paragraphs": [
+        "Mometasone is used to treat the itching, swollen and irritated skin you may get if you have eczema (different types, including atopic dermatitis and seborrheic dermatitis) or psoriasis."
+      ],
+      "forms": [
+        "cream",
+        "cream, dermatological",
+        "ointment",
+        "ointment, dermatological",
+        "lotion"
+      ]
+    },
+    "mometasone-nasal-spray": {
+      "title": "Mometasone nasal spray",
+      "path": "mometasone-nasal-spray/",
+      "paragraphs": [
+        "Mometasone nasal spray is a steroid medicine used to treat allergic rhinitis and nasal polyps. You can buy it from shops and pharmacies if you're aged 18 years or older. For younger people, and for treating polyps, it's only available with a prescription."
+      ],
+      "forms": [
+        "spray, solution, nasal"
+      ]
+    },
+    "montelukast": {
+      "title": "Montelukast",
+      "path": "montelukast/",
+      "paragraphs": [
+        "Montelukast is a medicine used to prevent asthma symptoms. If you have asthma, you can also take it to ease hay fever and other seasonal allergies. It's only available with a prescription."
+      ]
+    },
+    "morphine": {
+      "title": "Morphine",
+      "path": "morphine/",
+      "paragraphs": [
+        "Morphine is a painkiller used to treat severe pain. It's only available with a prescription."
+      ]
+    },
+    "naproxen": {
+      "title": "Naproxen",
+      "path": "naproxen/",
+      "paragraphs": [
+        "Naproxen is a painkiller that helps relieve pain and reduce swelling (inflammation). You can buy some types from pharmacies, but others are only available with a prescription."
+      ]
+    },
+    "nicorandil": {
+      "title": "Nicorandil",
+      "path": "nicorandil/",
+      "paragraphs": [
+        "Nicorandil is used to treat and prevent chest pain caused by angina. It's only available with a prescription."
+      ]
+    },
+    "nifedipine": {
+      "title": "Nifedipine",
+      "path": "nifedipine/",
+      "paragraphs": [
+        "Nifedipine is a medicine that treats high blood pressure, angina and a condition called Raynaud's, which affects blood flow. It's only available with a prescription."
+      ]
+    },
+    "nitrofurantoin": {
+      "title": "Nitrofurantoin",
+      "path": "nitrofurantoin/",
+      "paragraphs": [
+        "Nitrofurantoin is an antibiotic used to treat urinary tract infections (UTIs) such as cystitis. It's only available with a prescription"
+      ]
+    },
+    "nortriptyline": {
+      "title": "About nortriptyline",
+      "path": "nortriptyline/about-nortriptyline/",
+      "paragraphs": [
+        "Nortriptyline is an antidepressant medicine that's used to treat depression, but can also be used to treat nerve pain."
+      ]
+    },
+    "nystatin": {
+      "title": "Nystatin",
+      "path": "nystatin/",
+      "paragraphs": [
+        "Nystatin is a medicine mainly used to treat and prevent oral thrush. It's only available with a prescription."
+      ],
+      "forms": [
+        "suspension, oral"
+      ]
+    },
+    "olanzapine": {
+      "title": "About olanzapine",
+      "path": "olanzapine/about-olanzapine/",
+      "paragraphs": [
+        "It's an antipsychotic medicine that works by affecting chemicals in your brain such as dopamine and serotonin. It does not cure your condition, but it can help with your symptoms."
+      ]
+    },
+    "omeprazole": {
+      "title": "Omeprazole",
+      "path": "omeprazole/",
+      "paragraphs": [
+        "Omeprazole is a medicine that reduces the amount of acid in your stomach. It's used to treat conditions such as heartburn. You can buy some types from pharmacies and shops, but most types are only available with a prescription."
+      ]
+    },
+    "orlistat": {
+      "title": "Orlistat",
+      "path": "orlistat/",
+      "paragraphs": [
+        "Orlistat is a medicine used to treat obesity and help with weight loss. It's available as Xenical with a prescription, or you can buy it at a lower dose as Alli or Orlos from a pharmacy."
+      ]
+    },
+    "oxybutynin": {
+      "title": "Oxybutynin",
+      "path": "oxybutynin/",
+      "paragraphs": [
+        "Oxybutynin is a medicine used to treat symptoms of an overactive bladder. It's only available with a prescription."
+      ]
+    },
+    "pantoprazole": {
+      "title": "About pantoprazole",
+      "path": "pantoprazole/about-pantoprazole/",
+      "paragraphs": [
+        "Pantoprazole is a medicine that reduces the amount of acid your stomach makes.",
+        "It's used for heartburn, acid reflux and gastro-oesophageal reflux disease (GORD) – GORD is when you keep getting acid reflux. It's also taken to prevent and treat stomach ulcers."
+      ]
+    },
+    "paracetamol-for-adults": {
+      "title": "Paracetamol for adults",
+      "path": "paracetamol-for-adults/",
+      "paragraphs": [
+        "Paracetamol is a painkiller that helps with pain and high temperature. You can buy most types from shops and pharmacies, but some types are only available with a prescription."
+      ]
+    },
+    "paroxetine": {
+      "title": "Paroxetine",
+      "path": "paroxetine/",
+      "paragraphs": [
+        "Paroxetine is an antidepressant medicine used to treat depression and other mental health conditions. It's only available with a prescription."
+      ]
+    },
+    "phenoxymethylpenicillin": {
+      "title": "Phenoxymethylpenicillin",
+      "path": "phenoxymethylpenicillin/",
+      "paragraphs": [
+        "Phenoxymethylpenicillin is an antibiotic medicine used to treat or prevent certain infections. It's only available with a prescription."
+      ]
+    },
+    "pregabalin": {
+      "title": "About pregabalin",
+      "path": "pregabalin/about-pregabalin/",
+      "paragraphs": [
+        "Pregabalin is a medicine used to treat epilepsy and anxiety.",
+        "It's also taken to treat nerve pain, which can be caused by different conditions including diabetes and shingles. It can also happen after an injury."
+      ]
+    },
+    "prochlorperazine": {
+      "title": "About prochlorperazine",
+      "path": "prochlorperazine/about-prochlorperazine/",
+      "paragraphs": [
+        "Prochlorperazine is an anti-sickness medicine. It can help stop you feeling or being sick (nausea or vomiting)."
+      ]
+    },
+    "promethazine": {
+      "title": "Promethazine (Phenergan)",
+      "path": "promethazine/about-promethazine/",
+      "paragraphs": [
+        "Promethazine is an antihistamine medicine that relieves the symptoms of allergies."
+      ]
+    },
+    "propranolol": {
+      "title": "About propranolol",
+      "path": "propranolol/about-propranolol/",
+      "paragraphs": [
+        "Propranolol belongs to a group of medicines called beta blockers. It's used to treat heart problems, help with some of the symptoms of anxiety and prevent migraines."
+      ]
+    },
+    "quetiapine": {
+      "title": "Quetiapine",
+      "path": "quetiapine/",
+      "paragraphs": [
+        "Quetiapine is a medicine used to treat schizophrenia, bipolar disorder and severe depression. It's only available with a prescription."
+      ]
+    },
+    "ramipril": {
+      "title": "About ramipril",
+      "path": "ramipril/about-ramipril/",
+      "paragraphs": [
+        "Ramipril is a medicine widely used to treat high blood pressure and heart failure. It's also prescribed after a heart attack."
+      ]
+    },
+    "rapid-acting-insulin": {
+      "title": "About rapid-acting insulin",
+      "path": "insulin/rapid-acting-insulin/about-rapid-acting-insulin/",
+      "paragraphs": [
+        "Insulin is a hormone made in your pancreas, which is a gland behind the stomach. It helps your body use glucose (sugar) for energy."
+      ],
+      "forms": [
+        "injection, solution"
+      ]
+    },
+    "risperidone": {
+      "title": "About risperidone",
+      "path": "risperidone/about-risperidone/",
+      "paragraphs": [
+        "It's an antipsychotic medicine that works by affecting chemicals in your brain, such as dopamine and serotonin. It does not cure your condition, but it can help the symptoms."
+      ]
+    },
+    "rivaroxaban": {
+      "title": "Rivaroxaban",
+      "path": "rivaroxaban/",
+      "paragraphs": [
+        "Rivaroxaban is a medicine used to help prevent blood clots. It is only available with a prescription."
+      ]
+    },
+    "ropinirole": {
+      "title": "About ropinirole",
+      "path": "ropinirole/about-ropinirole/",
+      "paragraphs": [
+        "Ropinirole is a medicine used for conditions that affect the way you move. It's used to treat the symptoms of Parkinson's disease and restless legs syndrome."
+      ]
+    },
+    "rosuvastatin": {
+      "title": "Rosuvastatin",
+      "path": "rosuvastatin/",
+      "paragraphs": [
+        "Rosuvastatin is a medicine used to treat high cholesterol and prevent heart attacks and strokes. You can only get it with a prescription."
+      ]
+    },
+    "salbutamol-inhaler": {
+      "title": "Salbutamol inhalers",
+      "path": "salbutamol-inhaler/about-salbutamol-inhalers/",
+      "paragraphs": [
+        "Salbutamol is used to relieve symptoms of asthma and chronic obstructive pulmonary disease (COPD) such as coughing, wheezing and feeling breathless."
+      ],
+      "forms": [
+        "aerosol, metered",
+        "powder, for inhalation"
+      ]
+    },
+    "semaglutide": {
+      "title": "Semaglutide",
+      "path": "semaglutide/",
+      "paragraphs": [
+        "Semaglutide is a medicine used to treat obesity (called Wegovy) or manage type 2 diabetes (called Ozempic and Rybelsus). It's only available with a prescription, either NHS or private."
+      ]
+    },
+    "sertraline": {
+      "title": "Sertraline",
+      "path": "sertraline/",
+      "paragraphs": [
+        "Sertraline is an antidepressant medicine used to treat depression and other mental health conditions. It’s only available with a prescription."
+      ]
+    },
+    "sildenafil-viagra": {
+      "title": "Sildenafil (Viagra)",
+      "path": "sildenafil-viagra/",
+      "paragraphs": [
+        "Sildenafil is a medicine mainly used to treat erection problems. You can buy it from a pharmacy for erection problems after speaking with a pharmacist, but it's mostly available with a prescription."
+      ]
+    },
+    "simvastatin": {
+      "title": "Simvastatin",
+      "path": "simvastatin/",
+      "paragraphs": [
+        "Simvastatin is a medicine used to treat high cholesterol and prevent heart attacks and strokes. You can only get it with a prescription."
+      ]
+    },
+    "sitagliptin": {
+      "title": "Sitagliptin",
+      "path": "sitagliptin/",
+      "paragraphs": [
+        "Sitagliptin is a medicine used to treat type 2 diabetes. It's only available with a prescription."
+      ]
+    },
+    "sodium-valproate": {
+      "title": "About sodium valproate",
+      "path": "sodium-valproate/about-sodium-valproate/",
+      "paragraphs": [
+        "Sodium valproate is used to treat epilepsy and bipolar disorder."
+      ]
+    },
+    "solifenacin": {
+      "title": "Solifenacin",
+      "path": "solifenacin/",
+      "paragraphs": [
+        "Solifenacin is a medicine used to treat symptoms of an overactive bladder. It's only available with a prescription."
+      ]
+    },
+    "spironolactone": {
+      "title": "Spironolactone",
+      "path": "spironolactone/",
+      "paragraphs": [
+        "Spironolactone is a medicine used to treat swelling caused by fluid build-up. It can also be used for high blood pressure and heart failure. It's only available with a prescription."
+      ]
+    },
+    "sulfasalazine": {
+      "title": "About sulfasalazine",
+      "path": "sulfasalazine/about-sulfasalazine/",
+      "paragraphs": [
+        "Sulfasalazine is used to treat ulcerative colitis, Crohn's disease and other types of inflammatory bowel disease."
+      ]
+    },
+    "sumatriptan": {
+      "title": "Sumatriptan",
+      "path": "sumatriptan/",
+      "paragraphs": [
+        "Sumatriptan is a medicine used to treat migraines and cluster headaches. Most types are only available with a prescription, but you can buy some types of tablet from a pharmacy if you've been diagnosed with migraine."
+      ]
+    },
+    "tadalafil": {
+      "title": "Tadalafil",
+      "path": "tadalafil/",
+      "paragraphs": [
+        "Tadalafil is a medicine mainly used to treat erection problems. You can buy it from a pharmacy after speaking with a pharmacist, but it's mostly available with a prescription."
+      ]
+    },
+    "tamsulosin": {
+      "title": "Tamsulosin",
+      "path": "tamsulosin/",
+      "paragraphs": [
+        "Tamsulosin is a medicine used to treat symptoms of an enlarged prostate. It's only available with a prescription."
+      ]
+    },
+    "terbinafine": {
+      "title": "Terbinafine (Lamisil)",
+      "path": "terbinafine/",
+      "paragraphs": [
+        "Terbinafine is a medicine used to treat fungal infections. You can buy it from shops and pharmacies, but some types are only available with a prescription."
+      ]
+    },
+    "thiamine-vitamin-b1": {
+      "title": "Thiamine (vitamin B1)",
+      "path": "thiamine-vitamin-b1/about-thiamine/",
+      "paragraphs": [
+        "Thiamine, also known as thiamin or vitamin B1, is one of the B vitamins."
+      ]
+    },
+    "timolol-eye-drops": {
+      "title": "Timolol eye drops",
+      "path": "timolol-eye-drops/",
+      "paragraphs": [
+        "Timolol eye drops are used to treat high pressure in the eyes, which you can get if you have a condition like glaucoma. They are only available on prescription."
+      ],
+      "forms": [
+        "drops, solution, eye"
+      ]
+    },
+    "tirzepatide": {
+      "title": "Tirzepatide",
+      "path": "tirzepatide/",
+      "paragraphs": [
+        "Tirzepatide is medicine used to manage type 2 diabetes or obesity. It's only available with a prescription, either NHS or private."
+      ]
+    },
+    "topiramate": {
+      "title": "Topiramate",
+      "path": "topiramate/",
+      "paragraphs": [
+        "Topiramate is a medicine used to treat epilepsy and prevent migraines. It's only available with a prescription."
+      ]
+    },
+    "tramadol": {
+      "title": "Tramadol",
+      "path": "tramadol/about-tramadol/",
+      "paragraphs": [
+        "Tramadol is a strong painkiller from a group of medicines called opioids, or narcotics. It's used to treat moderate to severe pain."
+      ]
+    },
+    "tranexamic-acid": {
+      "title": "Tranexamic acid",
+      "path": "tranexamic-acid/",
+      "paragraphs": [
+        "Tranexamic acid is a medicine that helps reduce or prevent bleeding. You can buy it from pharmacies, but most types are only available with a prescription."
+      ]
+    },
+    "trazodone": {
+      "title": "Trazodone",
+      "path": "trazodone/",
+      "paragraphs": [
+        "Trazodone is an antidepressant medicine used to treat depression and anxiety. It's only available with a prescription."
+      ]
+    },
+    "valproic-acid": {
+      "title": "About valproic acid",
+      "path": "valproic-acid/about-valproic-acid/",
+      "paragraphs": [
+        "Valproic acid is usually used to treat bipolar disorder."
+      ]
+    },
+    "valsartan": {
+      "title": "Valsartan",
+      "path": "valsartan/",
+      "paragraphs": [
+        "Valsartan is a medicine that’s used to treat high blood pressure and heart failure. It’s only available on prescription."
+      ]
+    },
+    "varenicline": {
+      "title": "About varenicline",
+      "path": "varenicline/about-varenicline/",
+      "paragraphs": [
+        "Varenicline (previously called Champix) is a medicine that can help you stop smoking."
+      ]
+    },
+    "venlafaxine": {
+      "title": "Venlafaxine",
+      "path": "venlafaxine/",
+      "paragraphs": [
+        "Venlafaxine is an antidepressant used to treat depression and other mental health conditions. It's only available with a prescription."
+      ]
+    },
+    "verapamil": {
+      "title": "Verapamil",
+      "path": "verapamil/about-verapamil/",
+      "paragraphs": [
+        "Verapamil is a calcium channel blocker used to treat irregular heart rhythms (arrhythmias) and high blood pressure."
+      ]
+    },
+    "warfarin": {
+      "title": "Warfarin",
+      "path": "warfarin/",
+      "paragraphs": [
+        "Warfarin is a medicine that helps prevent blood clots. It's only available with a prescription."
+      ]
+    },
+    "zolpidem": {
+      "title": "Zolpidem",
+      "path": "zolpidem/",
+      "paragraphs": [
+        "Zolpidem is a medicine used to treat sleeping problems, such as insomnia. It's only available with a prescription."
+      ]
+    }
+  },
+  "form_articles": {
+    "fluticasone propionate": {
+      "aerosol, metered": "fluticasone-inhalers",
+      "spray, solution, nasal": "fluticasone-nasal-spray-and-drops"
+    },
+    "mometasone": {
+      "cream": "mometasone-for-skin",
+      "spray, solution, nasal": "mometasone-nasal-spray"
+    },
+    "mometasone furoate": {
+      "cream": "mometasone-for-skin",
+      "cream, dermatological": "mometasone-for-skin",
+      "lotion": "mometasone-for-skin",
+      "ointment": "mometasone-for-skin",
+      "ointment, dermatological": "mometasone-for-skin",
+      "spray, solution, nasal": "mometasone-nasal-spray"
+    }
+  }
+}

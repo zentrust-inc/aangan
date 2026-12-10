@@ -160,6 +160,9 @@ if (window.DEMO) {
   .favs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
   .med-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   .med-card.stopped { opacity: .7; border-style: dashed; } .med-info { font-size: 13px; margin-top: 3px; }
+  .nhs-medicine { margin: 6px 0 8px; overflow-wrap: anywhere; }
+  .nhs-medicine-body { margin-top: 4px; padding: 8px 12px; border-left: 2px solid var(--line); background: var(--bg); }
+  .nhs-medicine-body h4, .nhs-medicine-body p { margin: 6px 0; }
   .enc { border-top: 1px solid var(--line); padding: 10px 0; } .enc:first-of-type { border-top: 0; }
   details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   body[data-lang="en"] .ne { display: none !important; } body[data-lang="ne"] .en { display: none !important; }
@@ -377,6 +380,7 @@ if (window.DEMO) {
 <script src="/clinic-accounts.js"></script>
 <script src="/remote/jsQR.js"></script>
 <script src="/abhilekh-share.js"></script>
+<script src="/medicine-information.js"></script>
 <script src="/reports.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -1194,14 +1198,19 @@ function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
   // ---- order form ----
   const st = { generic: "", strength: "", form: "" };
   const info = el("div", { class: "muted med-info" });
+  const reference = el("div");
+  const drawReference = () => {
+    const panel = medicineInformation(st.generic || med.value, st.form);
+    reference.replaceChildren(...(panel ? [panel] : []));
+  };
   const med = medicineBox(el("input", { class: "i", placeholder: "brand or generic name" }), (d) => {
     st.generic = d.generic || ""; st.strength = d.strength || ""; st.form = d.form || "";
     if (d.route && !route.value) route.value = d.route;
     if (!unit.value && /tablet/.test(d.form || "")) unit.value = "tablet";
     if (!unit.value && /capsule/.test(d.form || "")) unit.value = "capsule";
-    info.replaceChildren([st.generic, st.strength, st.form, d.class, d.intent].filter(Boolean).join(" · ")); pattern.focus();
+    info.replaceChildren([st.generic, st.strength, st.form, d.class, d.intent].filter(Boolean).join(" · ")); drawReference(); pattern.focus();
   });
-  med.addEventListener("input", () => { st.generic = st.strength = st.form = ""; info.replaceChildren(); });
+  med.addEventListener("input", () => { st.generic = st.strength = st.form = ""; info.replaceChildren(); drawReference(); });
   const pattern = el("input", { class: "i", placeholder: "1-0-1-0-0", inputmode: "decimal" });
   const unit = sel("dose_unit"), freq = sel("frequency"), route = sel("route"), food = sel("food_timing");
   unit.addEventListener("change", () => { if (["tablet", "capsule", "sachet", "teaspoon"].includes(unit.value) && !route.value) route.value = "By mouth"; });
@@ -1214,6 +1223,7 @@ function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
   const fill = (v = {}) => {
     med.value = v.medicine || ""; st.generic = v.medicine_generic || v.generic || ""; st.strength = v.medicine_strength || ""; st.form = v.medicine_form || "";
     info.replaceChildren([st.generic, st.strength, st.form, v.class, v.intent].filter(Boolean).join(" · "));
+    drawReference();
     pattern.value = v.dose_pattern || ""; unit.value = v.dose_unit || ""; freq.value = v.frequency || ""; route.value = v.route || "";
     food.value = v.food_timing || ""; duration.value = v.duration || ""; reason.value = v.medicine_stop_reason || ""; source.value = v.medicine_source || "";
     forWhat.value = v.medicine_for || ""; note.value = v.dose_note || "";
@@ -1237,6 +1247,7 @@ function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
   fill();
   const form = el("div", { class: "order" }, el("h3", {}, "Order drug ", el("span", { class: "muted" }, "औषधी थप्नुहोस्")), msg,
     row("medicine", el("div", {}, med, info), "Drug name"),
+    reference,
     row("dose_pattern", pattern, "Dose"), row("dose_unit", unit, "Units"), row("frequency", freq, "Frequency"), row("route", route, "Route"),
     row("food_timing", food, "With food"),
     row("medicine_start", startBox, "Start date"), row("duration", duration, "Duration"),
@@ -1340,9 +1351,9 @@ function storyView(st, d, id, reload) {
 
 // every start, change and stop, oldest first: the last entries show what is taken now.
 // act(name) gives buttons (Change / Stop) for medicines still going on, used in the visit form.
-function medList(m, act) {
+function medList(m, act, showReference = false) {
   const rows = [];
-  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, info: [h.generic, h.class].filter(Boolean).join(" · ") });
+  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, generic: h.generic, form: h.form, info: [h.generic, h.class].filter(Boolean).join(" · ") });
   const key = (r) => r.date || "9999";
   rows.sort((x, y) => key(x).localeCompare(key(y)));
   const going = new Set((m.now || []).map((x) => x.medicine.toLowerCase()));
@@ -1353,17 +1364,19 @@ function medList(m, act) {
     const d = r.date ? fmtDate(r.date) : "Date not written";
     const head = d !== lastDate ? el("div", { class: "med-date" }, d) : null;
     lastDate = d;
-    const buttons = act && r.kind !== "stopped" && going.has(r.name.toLowerCase()) && lastOf[r.name.toLowerCase()] === i ? act(r) : null;
+    const lastEvent = lastOf[r.name.toLowerCase()] === i;
+    const buttons = act && r.kind !== "stopped" && going.has(r.name.toLowerCase()) && lastEvent ? act(r) : null;
     return el("div", { class: "med-ev" }, head,
       el("div", { class: r.kind === "stopped" ? "muted" : "" }, `${r.kind} `, el("b", {}, r.name), r.dose ? ` ${r.dose}` : "", r.info ? el("span", { class: "muted" }, ` · ${r.info}`) : "",
-        r.note ? el("span", { class: "muted" }, ` · ${r.note}`) : "", buttons));
+        r.note ? el("span", { class: "muted" }, ` · ${r.note}`) : "", buttons),
+      showReference && lastEvent ? medicineInformation(r.generic || r.name, r.form) : null);
   });
   return list.length ? el("div", { class: "med-list" }, ...list) : el("div", { class: "muted" }, "No medicine written yet.");
 }
 
 function medicinesView(m) {
   if (!m || (!m.now.length && !m.history.length && !(m.allergies || []).length)) return null;
-  return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m));
+  return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m, null, true));
 }
 
 async function showForm(formName, { pid, eid, preview, previewHost }) {
