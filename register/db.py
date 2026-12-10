@@ -70,6 +70,22 @@ CREATE TABLE IF NOT EXISTS dict_versions (
     saved_by TEXT NOT NULL, saved_at TEXT NOT NULL, note TEXT,
     UNIQUE(kind, key, version)
 );
+CREATE TABLE IF NOT EXISTS form_drafts (
+    name TEXT PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL,
+    saved_by TEXT NOT NULL, saved_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS clinic_users (
+    id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL,
+    role TEXT NOT NULL, pin_hash TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0,
+    failures INTEGER NOT NULL DEFAULT 0, locked_until REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS clinic_sessions (
+    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES clinic_users(id), expires_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS clinic_audit (
+    id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, user_id INTEGER,
+    actor TEXT NOT NULL, action TEXT NOT NULL, record_key TEXT NOT NULL, detail TEXT
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
     patient_id UNINDEXED, field UNINDEXED, display UNINDEXED, weight UNINDEXED,
     raw, skel, tokenize = 'unicode61 remove_diacritics 2'
@@ -81,6 +97,13 @@ def connect(path: str) -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
-    if "form_version" not in [r[1] for r in con.execute("PRAGMA table_info(encounters)")]:
+    encounter_columns = {r[1] for r in con.execute("PRAGMA table_info(encounters)")}
+    if "form_version" not in encounter_columns:
         con.execute("ALTER TABLE encounters ADD COLUMN form_version INTEGER")  # which version of the form was filled
+    if "form_schema" not in encounter_columns:
+        con.execute("ALTER TABLE encounters ADD COLUMN form_schema TEXT")
+    if "signed_at" not in encounter_columns:
+        con.execute("ALTER TABLE encounters ADD COLUMN signed_at TEXT")
+    if "signed_by" not in encounter_columns:
+        con.execute("ALTER TABLE encounters ADD COLUMN signed_by TEXT")
     return con

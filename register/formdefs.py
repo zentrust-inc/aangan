@@ -47,13 +47,18 @@ def load(con: sqlite3.Connection) -> None:
     dic.set_overlay(out)
 
 
-def _save(con: sqlite3.Connection, kind: str, key: str, data: dict, who: str, note: str = "") -> int:
+def record_version(con: sqlite3.Connection, kind: str, key: str, data: dict, who: str, note: str = "") -> int:
     v = (con.execute("SELECT MAX(version) FROM dict_versions WHERE kind=? AND key=?", (kind, key)).fetchone()[0] or 0) + 1
     con.execute("INSERT INTO dict_versions(kind, key, version, data, saved_by, saved_at, note) VALUES (?,?,?,?,?,?,?)",
                 (kind, key, v, json.dumps(data, ensure_ascii=False), who, _now(), (note or "")[:300]))
+    return v
+
+
+def _save(con: sqlite3.Connection, kind: str, key: str, data: dict, who: str, note: str = "") -> int:
+    version = record_version(con, kind, key, data, who, note)
     con.commit()
     load(con)
-    return v
+    return version
 
 
 def history(con: sqlite3.Connection, kind: str, key: str) -> list[dict]:
@@ -285,6 +290,8 @@ def save_form(con: sqlite3.Connection, name: str, body: dict) -> dict:
     i = dic.form_info(name)
     if not i or name in dic.INTERNAL_FORMS:
         return {"errors": ["form not found"]}
+    if "schema" in i:
+        return {"errors": ["Edit this form in the draft and publish editor."]}
     who = _who(body)
     label_en, label_ne = str(body.get("label_en") or "").strip()[:80], str(body.get("label_ne") or "").strip()[:80]
     kind = body.get("kind") or i["kind"]

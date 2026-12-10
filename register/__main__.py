@@ -34,9 +34,10 @@ def load_config(path: str | None = None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="register")
-    ap.add_argument("command", choices=["serve", "app", "shortcut", "reset-pin"], nargs="?", default="serve")
+    ap.add_argument("command", choices=["serve", "app", "shortcut", "reset-pin", "reset-owner-pin"], nargs="?", default="serve")
     ap.add_argument("--config")
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--user", help="Owner username for reset-owner-pin")
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     from . import clinic
@@ -56,7 +57,25 @@ def main(argv: list[str] | None = None) -> int:
         from . import app
 
         return app.main(cfg, db_path)
-    if args.command == "reset-pin":  # a forgotten superadmin PIN: the next visit to Forms sets a new one
+    if args.command == "reset-owner-pin":
+        import getpass
+        from . import accounts, db
+
+        if not args.user:
+            ap.error("reset-owner-pin needs --user followed by the owner's username")
+        pin = getpass.getpass("New owner PIN: ")
+        if pin != getpass.getpass("Repeat the new owner PIN: "):
+            ap.error("The PINs do not match")
+        connection = db.connect(db_path)
+        try:
+            accounts.recover_owner(connection, args.user, pin)
+        except ValueError as exc:
+            ap.error(str(exc))
+        finally:
+            connection.close()
+        print("Owner PIN reset. Sign in with the new PIN.")
+        return 0
+    if args.command == "reset-pin":  # earlier installs used one superadmin PIN
         from . import db as dbm
         from . import formdefs
 

@@ -1,0 +1,576 @@
+/* The production Forms screen. All definitions are stored by the clinic PC. */
+"use strict";
+
+const questionTypes = {
+  Text: "Text", Numeric: "Number", Coded: "Single choice", Date: "Date", Boolean: "Existing checkbox",
+  YesNo: "Yes / No", Multi: "Checklist", Calculated: "Calculated number", Label: "Label",
+};
+const operators = {
+  is: "is", is_not: "is not", has_any: "has any of", has_none: "has none of",
+  filled: "is filled", empty: "is empty", gt: "greater than", lt: "less than",
+};
+const calculations = { sum: "Add", difference: "Subtract", product: "Multiply", quotient: "Divide" };
+const builderId = (prefix) => prefix + crypto.randomUUID().replaceAll("-", "");
+const option = (value, name, selected) => el("option", { value, selected: value === selected }, name);
+function builderLabel(name, control) {
+  control.setAttribute("aria-label", name);
+  return el("label", { class: "f" }, el("span", {}, name), control);
+}
+const builderBtn = (name, action, primary = false) =>
+  el("button", { type: "button", class: "btn" + (primary ? " primary" : ""), onclick: action }, name);
+const builderInput = (value, onchange, props = {}) =>
+  el("input", { class: "i", value: value ?? "", oninput: (e) => onchange(e.target.value), ...props });
+const builderSelect = (choices, current, change) =>
+  el("select", { class: "i", onchange: (event) => change(event.target.value) },
+    ...Object.entries(choices).map(([value, title]) => option(value, title, current)));
+const builderTick = (label, current, change) => el("label", { class: "builder-tick" },
+  el("input", { type: "checkbox", checked: current, onchange: (event) => change(event.target.checked) }), label);
+const builderWords = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+const builderFold = (value) => value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+
+async function productionBuilder(path) {
+  if (!path.length) return builderHome();
+  const r = await adminApi("/api/admin/builder/" + encodeURIComponent(path[0]));
+  if (!r.ok) return adminPage(el("div", { class: "errors" }, r.data.errors));
+  builderEditor(r.data);
+}
+
+async function builderHome() {
+  const result = await adminApi("/api/admin/builder");
+  if (!result.ok) return adminPage(el("div", { class: "errors" }, result.data.errors));
+  const data = result.data;
+  if (data.first_start) return adminPage(el("h2", {}, "Form builder"), startChoice(builderHome));
+  const copy = builderSelect({ "": "Start with a basic form", ...Object.fromEntries(data.forms
+    .filter((form) => form.published).map((form) => [form.name, "Copy " + form.label_en])) }, "", () => {});
+  const kind = builderSelect({ visit: "Follow-up or other visit", first: "New patient" }, "visit", () => {});
+  const err = errBox();
+  const [whoEl, who] = whoField();
+  const upload = el("input", { class: "i", type: "file", accept: ".json,application/json" });
+  async function loadDraft(formPackage) {
+    const r = await adminApi("/api/admin/builder/import", { package: formPackage, saved_by: who() });
+    if (r.ok) location.hash = "admin/builder/" + r.data.definition.name;
+    else showErr(err, r);
+  }
+  adminPage(el("div", { class: "builder-page" },
+    el("h2", {}, "Form builder", el("span", { class: "ne" }, " फारम निर्माता")),
+    err,
+    el("section", {}, el("h3", {}, "Clinic forms"),
+      ...data.forms.map((form) => el("div", { class: "item" },
+        el("div", { class: "grow" }, el("b", {}, form.label_en), el("div", { class: "muted" },
+          [form.draft ? "Draft" : "", form.version ? "Published version " + form.version : (form.draft ? "" : "As installed"),
+            form.retired ? "Out of use" : ""].filter(Boolean).join(" · "))),
+        el("a", { class: "btn small", href: "#admin/builder/" + form.name, "aria-label": "Edit " + form.label_en }, "Edit")))),
+    el("section", {}, el("h3", {}, "New form"), el("div", { class: "grid" },
+      builderLabel("Visit type", kind), builderLabel("Start from", copy)),
+      builderBtn("Create form", async () => {
+        const r = await adminApi("/api/admin/builder/new?" + new URLSearchParams({ kind: kind.value, copy: copy.value }));
+        if (r.ok) builderEditor(r.data);
+        else showErr(err, r);
+      }, true)),
+    el("section", {}, el("h3", {}, "Import or use a template"), whoEl, builderLabel("Form definition file", upload),
+      el("div", { class: "row" },
+        builderBtn("Import as draft", async () => {
+          if (!upload.files[0] || upload.files[0].size > 800000)
+            return showErr(err, { data: { errors: ["Choose a form definition file under 800 KB."] } });
+          try { await loadDraft(JSON.parse(await upload.files[0].text())); }
+          catch (e) { showErr(err, { data: { errors: ["The form definition file could not be read."] } }); }
+        }),
+        ...Object.keys(builderTemplates).map((name) => builderBtn(name, () => loadDraft(builderTemplates[name]())))))));
+}
+
+function builderEditor(state) {
+  const form = state.definition;
+  const errorBox = el("div", { class: "author-feedback", role: "status", "aria-live": "polite" });
+  const [whoEl, who] = whoField();
+  let active = { type: "form" }, insertion = null, dragging = null, dropTarget = null;
+  let dirty = false, busy = false, previewing = false;
+  const status = el("span", { class: "author-status", role: "status" });
+  const canvas = el("div", { class: "author-canvas", "aria-label": "Form canvas" });
+  const inspector = el("aside", { class: "author-inspector", "aria-label": "Form properties" });
+  const selectionTitle = el("h2", { class: "author-properties-title", tabindex: "-1" });
+  const activeButton = (isActive) => isActive ? "true" : "false";
+  const previewSize = el("div", { class: "author-widths", role: "group", "aria-label": "Preview width", hidden: true });
+  const selectedSection = () => form.sections.find((section) => section.set === active.section);
+  const selectedQuestion = () => selectedSection()?.concepts.find((q) => q.id === active.id);
+  const updateStatus = () => { status.textContent = dirty ? "Unsaved changes" :
+    state.revision ? "Draft saved" : state.published ? "Published v" + state.published : "New draft"; };
+  const mark = () => { dirty = true; updateStatus(); };
+  const bind = (target, key) => (value) => {
+    target[key] = value;
+    mark();
+    if (target.id) {
+      const face = canvas.querySelector(`[data-preview-for="${target.id}"]`);
+      if (face) drawFace(face, target);
+      if (key === "name_en") {
+        face?.parentElement.querySelector(".author-configure").setAttribute("aria-label", "Question settings: " + (value || "Untitled question"));
+        if (target === selectedQuestion()) selectionTitle.textContent = value || "Question";
+      }
+    } else if (target === selectedSection() && key === "en") {
+      selectionTitle.textContent = describeSection(target);
+      canvas.querySelector(".author-section.author-selected .author-configure")?.setAttribute("aria-label",
+        "Section settings: " + describeSection(target));
+    }
+  };
+  const showMessage = (message) => errorBox.replaceChildren(el("div", { class: "muted" }, message));
+  async function save(message = "Draft saved.") {
+    const definition = definitionForPreview();
+    const r = await adminApi("/api/admin/builder/draft", { definition, revision: state.revision,
+      published: state.published ?? -1, saved_by: who() });
+    if (!r.ok) { showErr(errorBox, r); return false; }
+    state.revision = r.data.revision;
+    dirty = false;
+    updateStatus();
+    showMessage(message);
+    return true;
+  }
+  async function commitAction(action) {
+    if (busy) return;
+    busy = true;
+    canvas.inert = inspector.inert = true;
+    try { await action(); }
+    catch (error) {
+      if (error.message !== "signin") showErr(errorBox, { data: { errors: ["The clinic app could not complete this action. Try again."] } });
+    } finally {
+      busy = false;
+      canvas.inert = inspector.inert = false;
+    }
+  }
+  const used = () => new Set(form.sections.flatMap((section) => section.concepts.map((q) => q.id)));
+  const fixed = (section) => section.fixed || section.single || section.concepts.some((q) => q.id === section.set);
+  const describeSection = (section) => section.en || section.concepts[0]?.name_en || "Untitled section";
+  const selected = (type, section, id) => active.type === type && active.section === section && active.id === id;
+  function reflectSelection() {
+    for (const node of canvas.querySelectorAll("[data-block-type]")) {
+      const on = selected(node.dataset.blockType, node.dataset.section, node.dataset.question);
+      node.classList.toggle("author-selected", on);
+      node.querySelector(":scope > .author-block-head > [aria-pressed]")?.setAttribute("aria-pressed", activeButton(on));
+    }
+  }
+  function choose(type, section, id) {
+    active = { type, section, id };
+    reflectSelection();
+    drawInspector();
+  }
+  function openSettings(type, section, id) {
+    choose(type, section, id);
+    if (matchMedia("(max-width: 760px)").matches) selectionTitle.focus();
+  }
+  function focusSelected() {
+    canvas.querySelector(".author-selected > .author-block-head button[aria-pressed]")?.focus();
+  }
+  function reorderSections(index, direction) {
+    const [section] = form.sections.splice(index, 1);
+    form.sections.splice(index + direction, 0, section);
+    mark(); draw(); focusSelected();
+  }
+  function moveQuestion(source, question, target, before) {
+    if (fixed(source) || fixed(target) || before === question.id) return;
+    const at = source.concepts.indexOf(question);
+    if (at < 0 || (before && !target.concepts.some((q) => q.id === before))) return;
+    source.concepts.splice(at, 1);
+    target.concepts.splice(before ? target.concepts.findIndex((q) => q.id === before) : target.concepts.length, 0, question);
+    active = { type: "question", section: target.set, id: question.id };
+    insertion = null;
+    mark(); draw(); focusSelected();
+  }
+  function addQuestion(section, question, before) {
+    const at = section.concepts.findIndex((q) => q.id === before);
+    section.concepts.splice(at < 0 ? section.concepts.length : at, 0, question);
+    active = { type: "question", section: section.set, id: question.id };
+    insertion = null;
+    mark(); draw();
+    canvas.querySelector(".author-selected [data-question-title]")?.focus();
+  }
+  function drawFace(host, q) {
+    if (q.datatype === "Label") { host.replaceChildren(); return; }
+    if (q.datatype === "Calculated") {
+      host.replaceChildren(el("span", { class: "author-calc" }, "Calculated from other answers"));
+      return;
+    }
+    if (["Coded", "Multi"].includes(q.datatype) && !(q.answers || []).length) {
+      host.replaceChildren(el("span", { class: "muted" }, "Add answer choices in Question settings."));
+      return;
+    }
+    const field = managedField({ ...q, name_en: "", name_ne: "", required: false, note: "" }, null);
+    host.replaceChildren(field.element);
+  }
+  function dropPoint(section, before) {
+    const node = el("div", { class: "author-drop" }, before && el("button", {
+      type: "button", class: "author-insert-here", "aria-label": "Insert question above " +
+        (section.concepts.find((q) => q.id === before)?.name_en || "untitled question"),
+      onclick: () => beginInsert(section, before),
+    }, "+"));
+    node.addEventListener("dragover", (event) => {
+      if (!dragging || fixed(section) || before === dragging.question.id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (dropTarget !== node) {
+        dropTarget?.classList.remove("author-drop-active");
+        dropTarget = node;
+        node.classList.add("author-drop-active");
+      }
+    });
+    node.addEventListener("dragleave", () => { if (dropTarget === node) clearDrop(); });
+    node.addEventListener("drop", (event) => {
+      if (!dragging || fixed(section)) return;
+      event.preventDefault();
+      const { section: source, question } = dragging;
+      dragging = null;
+      clearDrop();
+      moveQuestion(source, question, section, before);
+    });
+    return node;
+  }
+  function clearDrop() {
+    dropTarget?.classList.remove("author-drop-active");
+    dropTarget = null;
+  }
+  function fieldCard(section, q) {
+    const face = el("div", { class: "author-field-face", "data-preview-for": q.id, inert: true, "aria-hidden": "true" });
+    drawFace(face, q);
+    const setFocus = () => { if (!selected("question", section.set, q.id)) choose("question", section.set, q.id); };
+    const grip = fixed(section) ? null : el("span", { class: "author-grip", draggable: "true", title: "Drag question to rearrange",
+      "aria-hidden": "true", ondragstart: (event) => {
+        dragging = { section, question: q };
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", q.id);
+        queueMicrotask(() => canvas.classList.add("author-dragging"));
+      }, ondragend: () => { dragging = null; clearDrop(); canvas.classList.remove("author-dragging"); } }, "⠿");
+    const header = el("div", { class: "author-block-head" },
+      grip, el("span", { class: "author-kind" }, questionTypes[q.datatype], q.required ? " · Required" : "", q.show_if ? " · Conditional" : ""),
+      el("button", { class: "author-configure", type: "button", "aria-label": "Question settings: " + (q.name_en || "Untitled question"),
+        "aria-pressed": "false", onclick: () => openSettings("question", section.set, q.id) }, "Settings"));
+    return el("article", { class: "author-field", "data-block-type": "question", "data-section": section.set, "data-question": q.id },
+      header,
+      builderInput(q.name_en, bind(q, "name_en"), { class: "author-inline author-question-title", "data-question-title": "",
+        "aria-label": "Question in English", placeholder: "Question in English", onfocus: setFocus }),
+      builderInput(q.name_ne, bind(q, "name_ne"), { class: "author-inline author-translation", lang: "ne",
+        "aria-label": "Question in Nepali", placeholder: "प्रश्न नेपालीमा", onfocus: setFocus }),
+      face);
+  }
+  function formTitle() {
+    return el("div", { class: "author-form-title" },
+      builderInput(form.label_en, bind(form, "label_en"), { class: "author-inline author-title", "aria-label": "Form name in English",
+        placeholder: "Untitled form", onfocus: () => choose("form") }),
+      builderInput(form.label_ne, bind(form, "label_ne"), { class: "author-inline author-translation", lang: "ne",
+        "aria-label": "Form name in Nepali", placeholder: "फारमको नाम नेपालीमा", onfocus: () => choose("form") }));
+  }
+  function drawCanvas() {
+    canvas.classList.remove("author-dragging");
+    canvas.replaceChildren(formTitle(), ...form.sections.map((section) => {
+      const setFocus = () => { if (!selected("section", section.set)) choose("section", section.set); };
+      const fields = section.concepts.map((q) => [
+        !fixed(section) ? dropPoint(section, q.id) : null,
+        insertion?.section === section && insertion.before === q.id ? questionPicker(section, q.id) : null,
+        fieldCard(section, q),
+      ]).flat();
+      return el("section", { class: "author-section", "data-block-type": "section", "data-section": section.set },
+        el("div", { class: "author-block-head" }, el("span", { class: "author-kind" },
+          section.repeating ? "Repeating section" : "Section", fixed(section) ? " · Built-in" : "", section.show_if ? " · Conditional" : ""),
+          el("button", { class: "author-configure", type: "button", "aria-label": "Section settings: " + describeSection(section),
+            "aria-pressed": "false", onclick: () => openSettings("section", section.set) }, "Settings")),
+        builderInput(section.en, bind(section, "en"), { class: "author-inline author-section-title", "aria-label": "Section title in English",
+          placeholder: describeSection(section), onfocus: setFocus }),
+        builderInput(section.ne, bind(section, "ne"), { class: "author-inline author-translation", lang: "ne",
+          "aria-label": "Section title in Nepali", placeholder: "खण्डको शीर्षक", onfocus: setFocus }),
+        ...fields,
+        !fixed(section) ? dropPoint(section, null) : null,
+        !fixed(section) && insertion?.section === section && insertion.before == null ? questionPicker(section, null) : null,
+        !fixed(section) && !(insertion?.section === section && insertion.before == null) ?
+          builderBtn("+ Add question", () => beginInsert(section, null)) : null);
+    }), el("div", { class: "author-canvas-add" }, builderBtn("+ Add section", addSection),
+      builderBtn("Use a usual section", () => { choose("form"); inspector.querySelector("select")?.focus(); })));
+    reflectSelection();
+  }
+  function beginInsert(section, before) {
+    if (busy) return;
+    insertion = { section, before };
+    drawCanvas();
+    canvas.querySelector("[data-insert-question]")?.focus();
+  }
+  function addSection() {
+    const section = { set: builderId("s_"), en: "", ne: "", concepts: [], repeating: false };
+    form.sections.push(section);
+    active = { type: "section", section: section.set };
+    mark(); draw();
+    canvas.querySelector(".author-section.author-selected input")?.focus();
+  }
+
+  function preceding(section, question) {
+    const earlier = [];
+    for (const s of form.sections) {
+      if (!question && s === section) break;
+      for (const q of s.concepts) {
+        if (q === question) return earlier;
+        if (!s.repeating && q.datatype !== "Label" && !q.retired) earlier.push(q);
+      }
+    }
+    return earlier;
+  }
+  function drawInspector() {
+    const section = selectedSection(), q = selectedQuestion();
+    inspector.hidden = previewing;
+    if (previewing) return;
+    selectionTitle.textContent = q ? q.name_en || "Question" : section ? describeSection(section) : "Form settings";
+    let children;
+    if (q) {
+      const index = section.concepts.indexOf(q);
+      const destinations = Object.fromEntries(form.sections.filter((s) => s !== section && !fixed(s))
+        .map((s) => [s.set, describeSection(s)]));
+      const buttons = [
+        step("Move question up", !fixed(section) && index > 0,
+          () => moveQuestion(section, q, section, section.concepts[index - 1].id), "↑"),
+        step("Move question down", !fixed(section) && index + 1 < section.concepts.length,
+          () => moveQuestion(section, q, section, section.concepts[index + 2]?.id || null), "↓"),
+      ];
+      children = [el("div", { class: "muted" }, questionTypes[q.datatype]),
+        !["Label", "Calculated"].includes(q.datatype) && builderTick("Required", q.required, (value) => { bind(q, "required")(value); drawCanvas(); }),
+        questionOptions(q, preceding(section, q), fixed(section)),
+        !fixed(section) && ruleEditor("Show question when", q, preceding(section, q)),
+        !fixed(section) && el("div", { class: "author-position stack" },
+          el("div", { class: "row" }, ...buttons, builderBtn("Insert after", () => beginInsert(section, section.concepts[index + 1]?.id || null))),
+          Object.keys(destinations).length ? builderLabel("Move to section", builderSelect({ "": "Choose a section", ...destinations }, "", (value) => {
+            const destination = form.sections.find((s) => s.set === value);
+            if (destination) moveQuestion(section, q, destination, null);
+          })) : null,
+          builderBtn("Remove question", () => { section.concepts.splice(index, 1); active = { type: "section", section: section.set }; mark(); draw(); }))];
+    } else if (section) {
+      const index = form.sections.indexOf(section);
+      children = [fixed(section) ? el("div", { class: "muted" }, "This built-in section keeps its questions.") :
+        builderTick("Repeat this section", section.repeating, (value) => { bind(section, "repeating")(value); drawCanvas(); }),
+        !fixed(section) && ruleEditor("Show section when", section, preceding(section)),
+        el("div", { class: "row" },
+          step("Move section up", index > 0, () => reorderSections(index, -1), "↑"),
+          step("Move section down", index + 1 < form.sections.length, () => reorderSections(index, 1), "↓"),
+          !(form.kind === "first" && section.set === "identity") && builderBtn("Remove section", () => {
+            form.sections.splice(index, 1); active = { type: "form" }; insertion = null; mark(); draw();
+          }))];
+    } else {
+      children = [builderTick("In use after publishing", !form.retired, (value) => bind(form, "retired")(!value)),
+        whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
+        builderBtn("Export definition", () => commitAction(exported)), publishedHistory()];
+    }
+    inspector.replaceChildren(el("div", { class: "author-block-head" }, el("span", { class: "author-kind" },
+      q ? "Question settings" : section ? "Section settings" : "Form settings")), selectionTitle, ...children.flat());
+  }
+  function draw() {
+    drawCanvas();
+    drawInspector();
+  }
+  const step = (title, enabled, click, glyph) =>
+    el("button", { type: "button", class: "ic", "aria-label": title, title, disabled: !enabled, onclick: click }, glyph);
+  function sectionSettings() {
+    const picker = builderSelect({ "": "Pick a usual section", ...Object.fromEntries(state.sections.map((s) =>
+      [s.key, s.label_en || s.first || s.key])) }, "", () => {});
+    return el("div", { class: "stack" }, builderLabel("Usual sections", picker), builderBtn("Add usual section", () => commitAction(async () => {
+      const key = picker.value;
+      if (!key || form.sections.some((s) => s.set === key)) return;
+      const r = await adminApi("/api/admin/builder/section/" + encodeURIComponent(key));
+      if (!r.ok) return showErr(errorBox, r);
+      const existing = used();
+      if (r.data.section.concepts.some((q) => existing.has(q.id)))
+        return showErr(errorBox, { data: { errors: ["This section contains a question already on the form."] } });
+      form.sections.push(r.data.section);
+      active = { type: "section", section: key };
+      mark(); draw(); focusSelected();
+    })));
+  }
+
+  function questionOptions(q, earlier, fixed) {
+    const controls = [builderLabel("Help text", builderInput(q.note, bind(q, "note")))];
+    if (q.datatype === "Text") controls.push(builderTick("Long answer", q.long, bind(q, "long")));
+    if (!fixed && ["Coded", "Multi"].includes(q.datatype)) {
+      controls.push(builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
+        oninput: (event) => bind(q, "answers")(builderWords(event.target.value)) }, (q.answers || []).join("\n"))));
+      if (q.datatype === "Multi") controls.push(builderLabel("Exclusive choice (optional)", builderInput(q.none_choice, bind(q, "none_choice"),
+        { placeholder: "e.g. None of these" })));
+    }
+    if (["Numeric", "Calculated"].includes(q.datatype)) {
+      controls.push(builderLabel("Unit", builderInput(q.units, bind(q, "units"),
+        { readonly: state.concepts.some((concept) => concept.id === q.id) })));
+      for (const [key, title] of Object.entries({
+        absolute_low: "Lowest possible", absolute_high: "Highest possible", warning_low: "Warn below", warning_high: "Warn above",
+      })) controls.push(builderLabel(title, builderInput(q[key], bind(q, key), { type: "number", step: "any" })));
+    }
+    if (q.datatype === "Calculated") {
+      q.calculation ||= { operation: "sum", fields: [] };
+      const fields = earlier.filter((c) => ["Numeric", "Calculated"].includes(c.datatype));
+      const choices = { "": "Choose an earlier number", ...Object.fromEntries(fields.map((f) => [f.id, f.name_en])) };
+      controls.push(builderLabel("Operation", builderSelect(calculations, q.calculation.operation, bind(q.calculation, "operation"))));
+      controls.push(...Array.from({ length: 6 }, (_, i) => builderLabel("Input " + (i + 1) + (i > 1 ? " (optional)" : ""),
+        builderSelect(choices, q.calculation.fields[i] || "", (value) => { q.calculation.fields[i] = value; mark(); }))));
+    }
+    return el("div", { class: "grid" }, ...controls);
+  }
+
+  function questionPicker(section, before) {
+    const words = builderInput("", suggest, { "data-insert-question": "", placeholder: "e.g. Sleep quality", required: true });
+    const pick = builderSelect(Object.fromEntries(Object.entries(questionTypes).filter(([key]) => key !== "Boolean")), "Text", () => {});
+    const matches = el("div", { class: "row" });
+    function suggest(value) {
+      const query = builderFold(value);
+      const existing = used();
+      matches.replaceChildren(...(query.length < 2 ? [] : state.concepts.filter((q) => {
+        const aliases = Array.isArray(q.synonyms) ? q.synonyms : (q.synonyms || "").split("|");
+        return !existing.has(q.id) && [q.name_en, q.name_ne, ...aliases].some((term) => builderFold(term || "").includes(query));
+      }).slice(0, 5).map((q) => builderBtn("Use existing: " + q.name_en,
+        () => addQuestion(section, structuredClone(q), before)))));
+    }
+    return el("form", { class: "author-insert stack", onsubmit: (event) => {
+      event.preventDefault();
+      const name = words.value.trim();
+      if (!name) { words.focus(); return; }
+      addQuestion(section, { id: builderId("q_"), datatype: pick.value, name_en: name, name_ne: "", answers: [] }, before);
+    } }, builderLabel("Add a question", words), builderLabel("Answer type", pick),
+      el("div", { class: "row" },
+        el("button", { class: "btn primary", type: "submit" }, "Add new question"),
+        builderBtn("Cancel", () => { insertion = null; drawCanvas(); })), matches);
+  }
+
+  function ruleEditor(title, target, earlier) {
+    const rule = target.show_if;
+    const choices = { "": "Choose an earlier question", ...Object.fromEntries(earlier.map((q) => [q.id, q.name_en])) };
+    return el("details", { class: "builder-rules", open: Boolean(rule) }, el("summary", {}, title),
+      !rule ? builderBtn("Add rule", () => {
+        target.show_if = { join: "ALL", conditions: [{ field: earlier[0]?.id || "", op: "filled", value: null }] }; mark(); draw();
+      }) : el("div", { class: "stack" },
+        builderLabel("Match", builderSelect({ ALL: "All conditions", ANY: "Any condition" }, rule.join, bind(rule, "join"))),
+        ...rule.conditions.map((test, index) => el("div", { class: "grid" },
+          builderLabel("Earlier question", builderSelect(choices, test.field, bind(test, "field"))),
+          builderLabel("Comparison", builderSelect(operators, test.op, (op) => {
+            test.op = op; test.value = null; mark(); draw();
+          })),
+          !["filled", "empty"].includes(test.op) && builderLabel("Value", builderInput(
+            Array.isArray(test.value) ? test.value.join(", ") : test.value,
+            (value) => bind(test, "value")(["has_any", "has_none"].includes(test.op) ? value.split(",").map((v) => v.trim()) : value))),
+          builderBtn("Remove condition", () => {
+            rule.conditions.splice(index, 1); if (!rule.conditions.length) target.show_if = null; mark(); draw();
+          }))),
+        rule.conditions.length < 3 && builderBtn("Add condition", () => {
+          rule.conditions.push({ field: earlier[0]?.id || "", op: "filled", value: null }); mark(); draw();
+        })));
+  }
+
+  const publishNote = builderInput("", () => {}, { placeholder: "Optional change note" });
+  async function exported() {
+    if (!(await save())) return;
+    historyReplaceForm(form.name);
+    const r = await adminApi("/api/admin/builder/export/" + form.name + "?draft=1");
+    if (!r.ok) return showErr(errorBox, r);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" }));
+    el("a", { href: url, download: form.name + ".aangan.form.v1.json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }
+  function definitionForPreview() {
+    const copy = structuredClone(form);
+    for (const s of copy.sections) for (const q of s.concepts) {
+      if (q.calculation) q.calculation.fields = q.calculation.fields.filter(Boolean);
+    }
+    return { ...copy, managed: true };
+  }
+  function publishedHistory() {
+    const versions = [...(state.history || [])];
+    if (["first_visit", "follow_up", "vitals_only"].includes(form.name)) versions.push({ version: 0 });
+    if (!versions.length) return null;
+    return el("details", {}, el("summary", {}, "Published history"), ...versions.map((version) =>
+      el("div", { class: "item" }, el("div", { class: "grow" },
+        version.version ? "Version " + version.version : "As installed",
+        el("div", { class: "muted" }, [version.saved_by, version.saved_at, version.note].filter(Boolean).join(" · "))),
+        builderBtn("Put back", () => commitAction(async () => {
+          if (!confirm("Publish this earlier version again?")) return;
+          const r = await adminApi("/api/admin/builder/restore", { name: form.name, version: version.version, saved_by: who() });
+          if (!r.ok) return showErr(errorBox, r);
+          forgetForms(); await productionBuilder([form.name]);
+        })))));
+  }
+  const workspace = el("div", { class: "author-workspace" }, canvas, inspector);
+  let phone = false, previewHost = null, editorScroll = 0;
+  const phoneButton = builderBtn("Phone width", () => setWidth(true));
+  const pcButton = builderBtn("PC width", () => setWidth(false));
+  function setWidth(narrow) {
+    phone = narrow;
+    previewHost?.classList.toggle("form-preview-phone", phone);
+    phoneButton.setAttribute("aria-pressed", activeButton(phone));
+    pcButton.setAttribute("aria-pressed", activeButton(!phone));
+  }
+  async function openPreview() {
+    if (busy || previewing) return;
+    editorScroll = window.scrollY;
+    previewing = true;
+    const host = el("div", { class: "author-preview", "aria-label": "Visit preview" }, "Loading preview…");
+    previewHost = host;
+    workspace.hidden = actions.hidden = true;
+    previewSize.hidden = false;
+    workspace.after(host);
+    setWidth(phone);
+    window.scrollTo(0, 0);
+    try { await showForm(form.name, { preview: definitionForPreview(), previewHost: host }); }
+    catch { host.textContent = "The preview could not be loaded."; }
+  }
+  function closePreview() {
+    previewHost?.remove();
+    previewHost = null;
+    previewing = false;
+    workspace.hidden = actions.hidden = false;
+    previewSize.hidden = true;
+    previewButton.focus({ preventScroll: true });
+    window.scrollTo(0, editorScroll);
+  }
+  previewSize.append(builderBtn("Back to editor", closePreview), phoneButton, pcButton,
+    el("span", { class: "muted" }, "Preview answers are never saved"));
+  const previewButton = builderBtn("Preview", openPreview);
+  const actions = el("div", { class: "author-toolbar-actions" },
+    builderBtn("Form settings", () => {
+      choose("form");
+      inspector.querySelector("input")?.focus();
+    }),
+    builderBtn("Save draft", () => commitAction(async () => {
+      if (await save()) historyReplaceForm(form.name);
+    })), previewButton,
+    builderBtn("Publish", () => commitAction(async () => {
+      if (!confirm("Publish this version for new visits?") || !(await save())) return;
+      const r = await adminApi("/api/admin/builder/publish", {
+        name: form.name, revision: state.revision, published: state.published ?? -1, saved_by: who(), note: publishNote.value,
+      });
+      if (!r.ok) return showErr(errorBox, r);
+      forgetForms();
+      historyReplaceForm(form.name);
+      await productionBuilder([form.name]);
+    }), true));
+  adminPage(el("div", { class: "visual-author" },
+    el("div", { class: "author-toolbar" },
+      el("div", { class: "author-toolbar-main" },
+        el("a", { href: "#admin/builder", onclick: (event) => {
+          if (dirty && !confirm("Leave without saving the draft?")) event.preventDefault();
+        } }, "All forms"), status, actions, previewSize), errorBox),
+    workspace));
+  updateStatus();
+  draw();
+}
+
+function historyReplaceForm(name) {
+  window.history.replaceState(null, "", "#admin/builder/" + name);
+}
+
+const templateField = (id, datatype, name_en, name_ne, extra = {}) => ({ id, datatype, name_en, name_ne, ...extra });
+function builderTemplate(name, nameNe, repeat, questions) {
+  return { format: "aangan.form.v1", form: {
+    kind: "visit", label_en: name, label_ne: nameNe, sections: [
+      { set: builderId("s_"), en: name, ne: nameNe, repeating: repeat, concepts: questions },
+    ],
+  } };
+}
+const builderTemplates = {
+  "Family history": () => builderTemplate("Family history", "पारिवारिक इतिहास", true, [
+    templateField("q_relative", "Coded", "Relative", "नातेदार", { answers: ["Parent", "Sibling", "Child", "Other"] }),
+    templateField("q_relative_condition", "Text", "Health condition", "स्वास्थ्य समस्या"),
+  ]),
+  "Habits checklist": () => builderTemplate("Habits checklist", "बानीको सूची", false, [
+    templateField("q_habits_checklist", "Multi", "Habits discussed", "छलफल गरिएका बानी",
+      { answers: ["Tobacco", "Alcohol", "Physical activity", "Sleep", "None of these"], none_choice: "None of these" }),
+  ]),
+  "Diabetes symptoms checklist": () => builderTemplate("Diabetes symptoms checklist", "मधुमेहका लक्षणहरूको सूची", false, [
+    templateField("q_diabetes_symptoms", "Multi", "Symptoms reported", "बताइएका लक्षण",
+      { answers: ["Increased thirst", "Frequent urination", "Fatigue", "None of these"], none_choice: "None of these" }),
+  ]),
+};

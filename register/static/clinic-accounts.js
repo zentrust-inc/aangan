@@ -1,0 +1,157 @@
+/* Sign-in and account management for the offline clinic PC. */
+"use strict";
+
+const roles = { owner: "Owner", doctor: "Doctor", staff: "Staff", read_only: "Read-only" };
+let clinicSession = null;
+const clinicUser = () => clinicSession?.user || null;
+const clinician = () => !clinicUser() || ["owner", "doctor"].includes(clinicUser().role);
+const clinicOwner = () => !clinicUser() || clinicUser().role === "owner";
+const canRegister = () => clinicUser()?.role !== "read_only";
+const staffAccount = () => clinicUser()?.role === "staff";
+
+function updateClinicSession(session) {
+  clinicSession = session;
+  document.documentElement.classList.toggle("clinic-locked", session.required && !session.user);
+  document.documentElement.classList.toggle("clinic-non-owner", Boolean(session.user) && session.user.role !== "owner");
+  document.documentElement.classList.toggle("clinic-read-only", session.user?.role === "read_only");
+  document.documentElement.classList.toggle("clinic-has-account", Boolean(session.user));
+  const menu = document.getElementById("clinic-account-link");
+  if (menu) menu.textContent = session.user?.display_name || "Account";
+}
+
+async function clinicSessionInfo() {
+  const response = await fetch("/api/session", { cache: "no-store" });
+  if (!response.ok) throw Error("Could not check the clinic account.");
+  return response.json();
+}
+
+async function clinicStart() {
+  try {
+    if (!window.REMOTE) updateClinicSession(await clinicSessionInfo());
+    route();
+    if (!window.REMOTE && clinicSession?.required) setInterval(async () => {
+      if (!clinicUser()) return;
+      try {
+        const current = await clinicSessionInfo();
+        if (!current.user) { updateClinicSession(current); route(); }
+      } catch { /* the clinic server may have been closed */ }
+    }, 30_000);
+  } catch (error) {
+    document.getElementById("main").replaceChildren(el("div", { class: "errors" }, error.message));
+  }
+}
+
+async function clinicExpired() {
+  if (!clinicUser()) return;
+  try {
+    const current = await clinicSessionInfo();
+    if (!current.user) { updateClinicSession(current); route(); }
+  } catch { /* the clinic server may have been closed */ }
+}
+
+function clinicSignIn() {
+  const setup = !clinicSession.configured;
+  const errors = el("div", { role: "alert" });
+  const username = el("input", { class: "i", autocomplete: "username", required: true, maxlength: 40 });
+  const display = el("input", { class: "i", autocomplete: "name", required: true, maxlength: 80 });
+  const pass = (mode) => el("input", { class: "i", type: "password", autocomplete: mode, inputmode: "numeric", maxlength: 12, required: true });
+  const pin = pass(setup ? "new-password" : "current-password"), confirmation = pass("new-password"), old = pass("current-password");
+  const submit = el("button", { class: "btn primary", type: "submit" }, setup ? "Create owner account" : "Sign in");
+  const form = el("form", { class: "stack", onsubmit: async (event) => {
+    event.preventDefault();
+    if (setup && pin.value !== confirmation.value) {
+      return showErr(errors, { data: { errors: ["The PINs do not match."] } });
+    }
+    submit.disabled = true;
+    try {
+      const r = await api("/api/session/" + (setup ? "setup" : "login"), {
+        username: username.value, display_name: setup ? display.value : undefined,
+        pin: pin.value, old_pin: setup && clinicSession.legacy_pin ? old.value : undefined,
+      });
+      if (!r.ok) return showErr(errors, r);
+      updateClinicSession({ required: true, configured: true, user: r.data.user });
+      forgetForms();
+      route();
+    } catch {
+      showErr(errors, { data: { errors: ["The clinic server did not respond."] } });
+    } finally {
+      submit.disabled = false;
+    }
+  } },
+    setup ? builderLabel("Full name", display) : null, builderLabel("Username", username),
+    setup && clinicSession.legacy_pin ? builderLabel("Current superadmin PIN", old) : null,
+    builderLabel(setup ? "New PIN (6 to 12 digits)" : "PIN", pin),
+    setup ? builderLabel("Repeat PIN", confirmation) : null,
+    errors, el("div", {}, submit));
+  document.body.classList.remove("patient", "has-q");
+  $("#q").value = "";
+  $("#main").replaceChildren(el("section", { class: "clinic-sign-in" },
+    el("h2", {}, setup ? "Set up the clinic owner" : "Sign in to Aangan"),
+    setup ? el("p", { class: "muted" }, "The owner can add accounts for doctors, staff, and read-only users.") : null, form));
+  (setup ? display : username).focus();
+}
+
+async function clinicSignOut() {
+  const r = await api("/api/session/logout", {});
+  if (!r.ok) return;
+  updateClinicSession({ required: true, configured: true, user: null });
+  forgetForms();
+  location.hash = "";
+  clinicSignIn();
+}
+
+async function clinicAccounts() {
+  const user = clinicUser();
+  if (!user) return;
+  document.body.classList.add("patient");
+  const header = el("section", {}, el("h2", {}, user.display_name),
+    el("div", { class: "muted" }, roles[user.role]), builderBtn("Sign out", clinicSignOut));
+  $("#main").replaceChildren(header);
+  if (user.role !== "owner") return;
+  const users = await api("/api/accounts");
+  if (!users.ok) return;
+  $("#main").append(el("section", {}, el("h2", {}, "Clinic users"), ...users.data.map((account) => clinicUserEditor(account, user)),
+    el("details", {}, el("summary", {}, "Add an account"), clinicUserEditor(null, user))));
+  const backupMessage = el("div", { role: "status" });
+  const log = el("div", { class: "stack" });
+  async function auditPage(before) {
+    const r = await api("/api/accounts/audit" + (before ? "?before=" + before : ""));
+    if (!r.ok) return showErr(log, r);
+    const prior = log.querySelector("button");
+    prior?.remove();
+    log.append(...r.data.map((event) => el("div", { class: "audit-line" },
+      el("b", {}, event.actor), " · ", event.action.replaceAll(".", " ").replaceAll("_", " "),
+      event.record_key ? " · " + event.record_key : "",
+      el("div", { class: "muted" }, event.created_at.replace("T", " "), event.detail ? " · " + event.detail : ""))));
+    if (r.data.length === 100) log.append(builderBtn("Show older entries", () => auditPage(r.data.at(-1).id)));
+  }
+  $("#main").append(el("section", {}, el("h2", {}, "Backup"), builderBtn("Back up now", async () => {
+    const r = await api("/api/backup", {});
+    if (!r.ok || !r.data.ok) return showErr(backupMessage, r);
+    backupMessage.textContent = "Backup saved in the clinic’s backups folder.";
+  }), backupMessage), el("section", {}, el("h2", {}, "Audit trail"), log));
+  await auditPage();
+}
+
+function clinicUserEditor(account, owner) {
+  const errors = el("div", { role: "alert" });
+  const username = el("input", { class: "i", autocomplete: "off", maxlength: 40 });
+  const display = el("input", { class: "i", value: account?.display_name || "", maxlength: 80 });
+  const who = builderSelect(roles, account?.role || "staff", () => {});
+  if (account?.id === owner.id) who.disabled = true;
+  const pin = el("input", { class: "i", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 12 });
+  const disabled = el("input", { type: "checkbox", disabled: account?.id === owner.id, checked: Boolean(account?.disabled) });
+  return el("div", { class: "stack account-row" }, account ? el("b", {}, account.username) : builderLabel("Username", username),
+    el("div", { class: "grid" }, builderLabel("Full name", display), builderLabel("Role", who),
+      builderLabel(account ? "New PIN (only to reset it)" : "PIN (6 to 12 digits)", pin)),
+    account ? el("label", {}, disabled, " Disable account") : null,
+    errors, el("div", {}, builderBtn(account ? "Save account" : "Create account", async () => {
+      const r = await api("/api/accounts" + (account ? "/" + account.id : ""), {
+        display_name: display.value, role: who.value, disabled: disabled.checked,
+        username: account ? undefined : username.value, pin: !account || pin.value ? pin.value : undefined,
+      });
+      if (!r.ok) return showErr(errors, r);
+      if (account?.id === owner.id && pin.value) return clinicSignOut();
+      await clinicAccounts();
+    })));
+}

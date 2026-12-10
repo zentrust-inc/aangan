@@ -22,7 +22,7 @@ import json
 import re
 import sqlite3
 
-from . import mirror, saving
+from . import accounts, mirror, saving
 
 LABEL = "outbox/"
 
@@ -73,7 +73,7 @@ def _patient_key_of(con: sqlite3.Connection, path: str, body: dict) -> str | Non
     return None
 
 
-def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force: bool = False) -> dict:
+def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force: bool = False, actor=None) -> dict:
     """Apply one note. Returns {"status": "applied"|"held", "reason", "result", "patient_key"}."""
     path, body = note.get("path") or "", dict(note.get("body") or {})
     if not saving.PHONE_PATHS.match(path):
@@ -86,10 +86,12 @@ def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force:
             return {"status": "held", "reason": "the new patient this belongs to was not saved", "patient_key": None}
         body["patient_key"] = r[0]
     key = _patient_key_of(con, path, body)
+    if not actor and accounts.configured(con):
+        return {"status": "held", "reason": "A signed-in clinician must review this device’s change.", "patient_key": key}
     why = None if force else _clash(con, path, note.get("base"))
     if why:
         return {"status": "held", "reason": why, "patient_key": key}
-    res = saving.apply(con, path, body, docs_dir)
+    res = saving.apply(con, path, body, docs_dir, actor=actor)
     if res is None:
         return {"status": "held", "reason": "this cannot be saved here", "patient_key": key}
     if res.get("errors"):
@@ -143,22 +145,24 @@ def take_in(con: sqlite3.Connection, drive, key: bytes, folder: str, docs_dir: s
     return {"applied": applied, "held": held}
 
 
-def resolve(con: sqlite3.Connection, nid: str, action: str, docs_dir: str | None) -> dict:
+def resolve(con: sqlite3.Connection, nid: str, action: str, docs_dir: str | None, actor=None) -> dict:
     """From Review on the clinic PC: apply a held change anyway, or set it aside."""
     r = con.execute("SELECT * FROM outbox WHERE id=? AND status='held'", (nid,)).fetchone()
     if not r:
         return {"errors": ["this change is no longer waiting"]}
     if action == "dismiss":
         con.execute("UPDATE outbox SET status='dismissed', done_at=? WHERE id=?", (_now(), nid))
+        accounts.audit(con, actor, "outbox.dismissed", nid)
         con.commit()
         return {"ok": True}
     note = {"id": nid, "path": r["path"], "body": json.loads(r["body"]), "base": r["base"], "made_at": r["made_at"],
             "device": r["device"]}
-    out = apply_note(con, note, docs_dir, force=True)
+    out = apply_note(con, note, docs_dir, force=True, actor=actor)
     if out["status"] != "applied":
         return {"errors": [out["reason"]]}
     con.execute("UPDATE outbox SET status='applied', reason=NULL, result=?, patient_key=?, done_at=? WHERE id=?",
                 (json.dumps(out.get("result"), default=str), out.get("patient_key"), _now(), nid))
+    accounts.audit(con, actor, "outbox.applied", nid)
     con.commit()
     return {"ok": True}
 

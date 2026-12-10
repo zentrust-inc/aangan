@@ -70,24 +70,27 @@ kept), with the papers, and also into `backup_dir` if you set one.
   when it started, what changed, taking now; made from what was typed, and *Correct* saves only what changed),
   medication history, visits, values by visit (blank stays blank; no colours or labels), papers and corrections.
 
-## Changing the forms (superadmin)
+## Clinic accounts and forms
 
-Aangan comes with the usual clinic forms, borrowed in shape from Bahmni/OpenMRS:
-**New patient** (who, address, social details, vitals, main complaint, history, illnesses, allergies, medicines,
-examination, assessment and plan), **Follow-up visit**, **Vitals only** and **Lab report**.
+Set up the owner account when you first open the clinic PC app. An existing installation with a superadmin
+PIN asks for it when creating the owner. Use your name in the header to manage clinic accounts, run a local
+backup, or see the audit trail. The owner can reset users’ PINs, change roles, and disable access. To reset a
+forgotten owner PIN from the clinic PC, run `python -m register reset-owner-pin --user <username>`; the command
+prompts for the new PIN. Named accounts belong to the local clinic database.
 
-Tap **Forms** at the top of the page. The first time, set a superadmin PIN (6 to 12 digits); after that the PIN
-opens the Forms screen for 30 minutes. The first time the Forms screen opens it asks how to start: **the usual
-forms**, or **blank** (only a New patient form with the Who section; build the rest yourself). Either way, every
-form can be changed, taken out of use, or put back as installed. At least one form that registers a new patient
-(with the Who section) always stays in use. There you can make new forms, add, remove and reorder sections, add
-questions (text, long text, number, choice, date), and change the English and Nepali wording and the answer choices.
+Open **Forms** as the owner. Start with the usual forms or with the New patient form. Create a form, copy a
+published form, or import an `aangan.form.v1` file. Add bilingual sections and questions, reorder them, and
+preview the draft at phone or PC width. Question types include text, number, date, single choice, yes/no,
+checklist, labels, and calculated numbers. Visibility rules reference earlier fields. You can also add repeating
+sections. The Family history, Habits, and Diabetes symptoms templates can be imported as drafts.
 
-- Every save is a new version in `register.db`; earlier versions can be put back.
-  `forms.csv` and `concepts.csv` are never written, so updating Aangan keeps your changes.
-- Nothing is deleted: a question you take off is retired, so old visits still show it, and a choice you take off
-  still counts on the visits that used it.
-- Forgot the PIN? In this folder run `python -m register reset-pin`, then set a new one.
+- **Save draft** keeps work in the clinic database. **Publish** puts the version in use for new visits.
+  **Put back** republishes an earlier version. A visit made with a published form keeps the form it used.
+- Form files contain definitions only. Export an in-progress form from the editor, or reuse an imported
+  question with the same meaning. Use a new question when its meaning or unit changes.
+- Staff register patients and record vitals or lab reports. Doctors and owners can edit and sign clinical
+  notes. An edit to a signed visit requires a new signature. When named accounts are active, changes from the
+  remote viewer wait for a signed-in clinician to review and apply them on the clinic PC.
 
 ## Sync: the locked copy in the clinic's Google Drive (phone app and off-site backup)
 
