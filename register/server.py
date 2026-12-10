@@ -14,6 +14,7 @@ from http.cookies import CookieError, SimpleCookie
 
 import datetime as dt
 import glob
+from html import escape
 import secrets
 import shutil
 
@@ -25,6 +26,7 @@ from . import entries
 from . import formdefs
 from . import mirror
 from . import outbox
+from . import remote_access
 from . import reports
 from . import saving
 from . import clinic
@@ -189,6 +191,9 @@ READ_API = {
 def read_api_all(con: sqlite3.Connection) -> dict:
     """Every answer in READ_API, and every form, as the phone app's copy of the screens asks for them."""
     out = {f"/api/{k}": fn(con) for k, fn in READ_API.items()}
+    out["remote_grants"] = remote_access.grants(con)
+    out["/api/reports/questions"] = reports.questions(con)
+    out["report_data"] = reports.snapshot(con)
     names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report"}
     for n in sorted(names):
         f = dic.form(n)
@@ -402,7 +407,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                       "text/html; charset=utf-8")
                 if parts == ["enrol"] and data_dir:  # the QR code a phone scans, once, to receive the clinic key
                     key = mirror.load_key(data_dir)
-                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key))
+                    options = "".join(f'<option value="{u["id"]}">{escape(u["display_name"])} ({u["role"]})</option>'
+                                      for u in accounts.users(con) if not u["disabled"])
+                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key)).replace("{ACCOUNTS}", options)
                     return self._send(200, page.encode(), "text/html; charset=utf-8")
                 if parts == ["recovery-key"] and data_dir:  # printed once and kept at home
                     key = mirror.load_key(data_dir)
@@ -502,6 +509,13 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     with con:
                         accounts.audit(con, actor, "backup.created", "clinic")
                     res = {"ok": bool(made), "copies": len(made)}
+                elif parts == ["api", "mirror", "enrol"] and data_dir:
+                    try:
+                        grant = remote_access.issue(con, actor, int(body.get("user_id", "")))
+                        key = mirror.load_key(data_dir)
+                        res = {"code": mirror.device_code(key, grant), "qr": mirror.enrol_qr_svg(key, grant)}
+                    except (TypeError, ValueError):
+                        return self._json({"errors": ["Choose an active clinic account."]}, 400)
                 elif parts == ["api", "mirror", "sync"] and data_dir and db_path:
                     if mirror.STATUS.as_dict()["state"] == "running":
                         res = {"ok": True, "already": True}
@@ -639,6 +653,9 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 .qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
 #hide{font-size:15px;padding:6px 14px}</style></head><body>
 <h1>Add a phone or notebook</h1>
+<label>Clinic account <select id="account"><option value="">Read-only recovery key</option>{ACCOUNTS}</select></label>
+<button type="button" id="make">Make device code</button>
+<p id="message" role="status"></p><output id="code" style="overflow-wrap:anywhere"></output>
 <ol><li>On the phone, open clinic.abhilekh.org/remote/connect/ and tap <b>Scan the code on the clinic PC</b>.</li>
 <li>Point the phone at this code. Then choose a PIN on the phone.</li>
 <li>Close this page when done.</li></ol>
@@ -646,5 +663,19 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 <p><b>This code is the clinic key.</b> Show it only to your own phone, never photograph it with another camera,
 and close this page as soon as the phone has it. It closes by itself after 2 minutes.</p>
 <button id="hide" onclick="document.getElementById('qr').remove();this.remove()">Hide the code now</button>
-<script>setTimeout(function(){var q=document.getElementById('qr');if(q){q.remove();}document.body.insertAdjacentHTML('beforeend','<p><b>The code is hidden.</b> Open this page again to show it.</p>');},120000)</script>
+<script>
+const qr=document.getElementById('qr'), code=document.getElementById('code'), message=document.getElementById('message');
+document.getElementById('make').onclick=async function(){
+  const user_id=document.getElementById('account').value;
+  if(!user_id) return;
+  const r=await fetch('/api/mirror/enrol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id})});
+  const data=await r.json();
+  if(!r.ok){message.textContent=data.errors?.join(' ') || 'Could not make the code.';return;}
+  qr.innerHTML=data.qr; code.textContent=data.code;
+  message.textContent='Click Sync on the clinic PC to make this account available in the copy. Scan the code or type it on your device.';
+};
+function hide(){qr.replaceChildren();code.textContent='';message.textContent='The code is hidden.';}
+document.getElementById('hide').onclick=hide;
+setTimeout(hide,120000);
+</script>
 </body></html>"""

@@ -14,8 +14,8 @@ const REPORT_OPS = {
 const REPORT_MAX_CONDITIONS = 3;
 let REPORT_QUESTIONS = null;
 // The download is the owner's. In the demo the role is the demo account's (demo/bridge.js), not a clinic session.
-const reportOwner = () => document.documentElement.classList.contains("demo")
-  ? document.documentElement.classList.contains("role-owner") : clinicOwner();
+const reportOwner = () => !window.REMOTE && (document.documentElement.classList.contains("demo")
+  ? document.documentElement.classList.contains("role-owner") : clinicOwner());
 
 function reportDefaults(last12) {
   const t = today(), d = new Date(t);

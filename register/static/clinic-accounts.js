@@ -42,7 +42,7 @@ async function clinicSessionInfo() {
 
 async function clinicStart() {
   try {
-    if (!window.REMOTE) updateClinicSession(await clinicSessionInfo());
+    updateClinicSession(await clinicSessionInfo());
     route();
     if (!window.REMOTE && clinicSession?.required) setInterval(async () => {
       if (!clinicUser()) return;

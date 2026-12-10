@@ -98,7 +98,8 @@ if (window.DEMO) {
   .plus:hover, .btn:hover { border-color: var(--accent); }
   .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
   body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
-  body.patient .tabs, body:not(.has-q) .tabs, html.remote .tabs { display: none !important; }  /* tabs only after typing, never on a phone */
+  body.patient .tabs, body:not(.has-q) .tabs { display: none !important; }
+  @media (max-width: 760px) { html.remote .tabs { display: none !important; } }
   .tab { color: var(--muted); cursor: pointer; padding: 2px 0; border-bottom: 2px solid transparent; user-select: none; }
   .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
   .btn { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 8px;
@@ -260,6 +261,8 @@ if (window.DEMO) {
   [hidden] { display: none !important; }
   .vforms { display: flex; gap: 8px; flex-wrap: wrap; }
   html.remote .pc-only { display: none !important; }
+  html.remote:not(.clinic-has-account) .reportslink { display: none !important; }
+  html.remote:not(.clinic-has-account) .tabs { display: none !important; }
   /* the phone's few extras, in one menu in the corner */
   .rmenu { position: fixed; top: 10px; right: 10px; z-index: 20; text-align: right; }
   .rmenu-btn { font: inherit; font-size: 22px; line-height: 1; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
@@ -352,6 +355,7 @@ if (window.DEMO) {
       <a class="synclink owner-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
       <a class="formslink owner-only" href="#admin/builder" title="Change clinic forms">Forms</a>
     </nav>
+    <a class="reportslink clinician-only remote-only" href="#reports">Reports</a>
     <a class="clinic-account-link pc-only" id="clinic-account-link" href="#account">Account</a>
     <div class="qrow">
       <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus
@@ -520,7 +524,7 @@ async function route() {
   if (h === "account" && !window.REMOTE) return clinicAccounts();
   if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
-  if ((h === "reports" || h.startsWith("reports/")) && !window.REMOTE) return clinician() ? showReports(h.slice(8)) : location.replace("#");
+  if (h === "reports" || h.startsWith("reports/")) return clinician() ? showReports(h.slice(8)) : location.replace("#");
   if (h === "pending") return showPending();
   if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
   if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");
@@ -742,7 +746,7 @@ function documentsView(d, id) {
     el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
       el("span", { class: "muted" }, `${x.pages.length} page${x.pages.length > 1 ? "s" : ""} · added by ${x.entered_by}`),
       isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
-      isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
+      isOld || !clinician() || window.REMOTE ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
         const reason = prompt("Why remove this paper? (it is kept, only hidden)"); if (!reason) return;
         const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
         const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
@@ -750,7 +754,7 @@ function documentsView(d, id) {
       } }, "Remove")),
     x.note ? el("div", {}, x.note) : null,
     el("div", { class: "doc-pages" }, ...x.pages.map(page)));
-  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), clinician() ? addBtn : null),
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), clinician() && (!window.REMOTE || !clinicUser()) ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
     !current.length ? el("div", { class: "muted" }, "No papers yet.") : null);
@@ -813,6 +817,7 @@ function pendingWords(x) {
   if (x.path === "/api/document") return `Paper: ${x.doc_type}, ${x.pages} page${x.pages === 1 ? "" : "s"}${date}`;
   if (/\/document\/\d+\/void$/.test(x.path)) return "Removal of a paper" + (x.reason ? ` (${x.reason})` : "");
   if (/\/encounter\/\d+\/void$/.test(x.path)) return "Removal of a visit" + (x.reason ? ` (${x.reason})` : "");
+  if (/\/encounter\/\d+\/sign$/.test(x.path)) return "Signature for a visit note";
   if (/\/encounter\/\d+$/.test(x.path)) return "Correction of the visit" + (x.visit_date ? ` of ${fmtDate(x.visit_date)}` : "");
   if (x.form === "story") return "Story: a condition" + date;
   if (x.new_patient) return "New patient (first visit)" + date;
@@ -821,7 +826,7 @@ function pendingWords(x) {
 function waitingViews(d, id) {
   const out = [];
   if (d.pending && d.pending.length) out.push(el("div", { class: "waiting" },
-    el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this phone; goes into the register at the next Sync"),
+    el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this device and taken in at the next Sync"),
     el("ul", {}, ...d.pending.map((x) => el("li", {}, pendingWords(x), el("span", { class: "muted" },
       ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · not sent yet: sign in to Google"}`))))));
   if (d.phone_held && d.phone_held.length) out.push(el("div", { class: "held" },
@@ -919,7 +924,7 @@ function encounterView(e, pid) {
       mayFill(e.form)
         ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
       el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
-      clinician() ? voidBtn : null, sign),
+      clinician() && !window.REMOTE ? voidBtn : null, sign),
     e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,

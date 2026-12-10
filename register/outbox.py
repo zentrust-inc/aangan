@@ -22,7 +22,7 @@ import json
 import re
 import sqlite3
 
-from . import accounts, mirror, saving
+from . import accounts, entries, mirror, remote_access, saving
 
 LABEL = "outbox/"
 
@@ -37,7 +37,7 @@ def _later(a: str | None, base: str | None) -> bool:
 
 def _clash(con: sqlite3.Connection, path: str, base: str | None) -> str | None:
     """Why a correction or removal from the phone may not be applied, or None."""
-    m = re.match(r"^/api/encounter/(\d+)(/void)?$", path)
+    m = re.match(r"^/api/encounter/(\d+)(?:/void|/sign)?$", path)
     if m:
         eid = int(m.group(1))
         enc = con.execute("SELECT voided FROM encounters WHERE id=?", (eid,)).fetchone()
@@ -76,7 +76,8 @@ def _patient_key_of(con: sqlite3.Connection, path: str, body: dict) -> str | Non
 def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force: bool = False, actor=None) -> dict:
     """Apply one note. Returns {"status": "applied"|"held", "reason", "result", "patient_key"}."""
     path, body = note.get("path") or "", dict(note.get("body") or {})
-    if not saving.PHONE_PATHS.match(path):
+    if not (remote_access.WRITE.fullmatch(path) or
+            (not accounts.configured(con) and saving.PHONE_PATHS.fullmatch(path))):
         return {"status": "held", "reason": "this is done on the clinic PC only", "patient_key": None}
     # a patient made on the phone: the key the phone gave it ("pending:<id>") becomes the real one
     pk = body.get("patient_key") or ""
@@ -86,12 +87,19 @@ def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force:
             return {"status": "held", "reason": "the new patient this belongs to was not saved", "patient_key": None}
         body["patient_key"] = r[0]
     key = _patient_key_of(con, path, body)
+    if not actor:
+        actor = remote_access.actor_for(con, note.get("grant"))
     if not actor and accounts.configured(con):
         return {"status": "held", "reason": "A signed-in clinician must review this device’s change.", "patient_key": key}
     why = None if force else _clash(con, path, note.get("base"))
     if why:
         return {"status": "held", "reason": why, "patient_key": key}
-    res = saving.apply(con, path, body, docs_dir, actor=actor)
+    if path.endswith("/sign"):
+        res = entries.sign(con, int(path.split("/")[-2]), actor)
+    elif actor and not accounts.can_save(con, actor, path, body):
+        return {"status": "held", "reason": "The clinic account cannot use this form.", "patient_key": key}
+    else:
+        res = saving.apply(con, path, body, docs_dir, actor=actor)
     if res is None:
         return {"status": "held", "reason": "this cannot be saved here", "patient_key": key}
     if res.get("errors"):
