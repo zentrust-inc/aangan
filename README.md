@@ -197,3 +197,18 @@ must offer them its source code too.
 
 Aangan records and shows what the clinic enters. It gives no medical advice and makes no diagnosis.
 It comes with no warranty (sections 15 and 16 of the licence); each clinic is responsible for its own records.
+
+### Restore a backup
+
+Sign in as the owner on the clinic PC. Open **Sync → Backup copies → Restore a backup**.
+On a fresh install, set up a temporary owner account first. After restoring, sign in with
+an owner account from the restored register.
+
+- **Local backup.** Enter the full path to the dated register file in the backup folder.
+  Keep the folder's accompanying `documents` directory beside that file.
+- **Encrypted cloud copy.** Connect the same clinic Google account with its Google desktop
+  sign-in file, then enter the printed recovery key. Sync once from the old PC with this
+  release to prepare the cloud copy for restore.
+
+Aangan saves the current database as `register.db.before-restore-…` in the data folder
+and retains its paper files. Each successful restore appears in the owner audit log.
