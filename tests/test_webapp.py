@@ -761,6 +761,66 @@ def test_owner_chooses_who_fills_each_form_and_each_role_sees_only_those(tmp_pat
         formdefs.load(db.connect(":memory:"))
 
 
+def test_doctor_records_symptoms_across_body_regions(tmp_path):
+    from register import accounts, builder, db, formdefs
+    from test_symptom_picker import library_package
+
+    dbp = str(tmp_path / "register.db")
+    patient = seed_clinic(dbp)["sita"]
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "pin": "160285", "role": "doctor"})
+    formdefs.load(con)
+    draft = builder.import_form(con, library_package(), owner)
+    builder.publish(con, draft["definition"]["name"], draft["revision"], owner)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url + "/") else route.abort())
+            page.goto(f"{url}/#p/{patient['id']}")
+            page.get_by_label("Username", exact=True).fill("doctor")
+            page.get_by_label("PIN", exact=True).fill("160285")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_role("link", name="+ Symptoms by body region", exact=True).click()
+            region = page.get_by_label("Body region · शरीरको भाग", exact=True)
+            cough = page.get_by_role("checkbox", name="Cough · खोकी लाग्ने", exact=True)
+            headache = page.get_by_role("checkbox", name="Headache · टाउको दुख्ने", exact=True)
+            region.select_option(label="Chest and breathing · छाती र श्वासप्रश्वास")
+            cough.check()
+            assert headache.count() == 0
+            region.select_option(label="Head and neck · टाउको र घाँटी")
+            headache.check()
+            assert cough.count() == 0
+            assert page.get_by_text("Selected · छानिएका: Headache, Cough", exact=True).is_visible()
+            picker = page.locator(".form-checklist")
+            picker.screenshot(path=tmp_path / "symptom-picker-desktop.png")
+            page.set_viewport_size({"width": 390, "height": 844})
+            region.select_option(label="Chest and breathing · छाती र श्वासप्रश्वास")
+            assert cough.is_checked()
+            picker.screenshot(path=tmp_path / "symptom-picker-phone.png")
+            page.get_by_role("button", name="Save", exact=True).click()
+            saved = page.locator(".enc", has_text="Symptoms by body region · entered by Test Doctor")
+            saved.get_by_text("Headache, Cough", exact=True).wait_for()
+            saved.get_by_role("link", name="Edit", exact=True).click()
+            headache.wait_for()
+            assert headache.is_checked()
+            region.select_option(label="Chest and breathing · छाती र श्वासप्रश्वास")
+            assert cough.is_checked()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        with db.connect(":memory:") as empty:
+            formdefs.load(empty)
+        empty.close()
+
+
 def test_owner_changes_concept_codes_in_question_settings(tmp_path):
     from register import accounts, db, formdefs
 

@@ -483,7 +483,14 @@ function builderEditor(state) {
         }));
       };
       if (!fixed && q.datatype !== "YesNo") {
-        controls.push(builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
+        if (q.datatype === "Multi") {
+          controls.push(builderTick("Group choices by body region", q.regions != null, (enabled) => {
+            if (enabled) q.regions = [{ name_en: "", name_ne: "", answers: (q.answers || []).map((name_en) => ({ name_en })) }];
+            else delete q.regions;
+            mark(); draw();
+          }));
+        }
+        controls.push(q.regions ? regionOptions(q, drawCodes) : builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
           oninput: (event) => { bind(q, "answers")(builderWords(event.target.value)); drawCodes(); } }, (q.answers || []).join("\n"))));
         if (q.datatype === "Multi") controls.push(builderLabel("Exclusive choice (optional)", builderInput(q.none_choice, bind(q, "none_choice"),
           { placeholder: "e.g. None of these" })));
@@ -515,6 +522,30 @@ function builderEditor(state) {
         builderSelect(choices, q.calculation.fields[i] || "", (value) => { q.calculation.fields[i] = value; mark(); }))));
     }
     return el("div", { class: "grid" }, ...controls);
+  }
+
+  function regionOptions(q, drawCodes) {
+    const updateAnswers = () => {
+      bind(q, "answers")([...new Set(q.regions.flatMap((part) => part.answers.map((answer) => answer.name_en).filter(Boolean)))]);
+      drawCodes();
+    };
+    const updateGroups = () => { updateAnswers(); drawInspector(); };
+    return el("div", { class: "stack" },
+      el("p", { class: "muted" }, "One symptom per line. For a Nepali label, use English | नेपाली."),
+      ...q.regions.map((part, index) => el("fieldset", { class: "author-access" },
+        el("legend", {}, "Body region " + (index + 1)),
+        builderLabel("Region in English", builderInput(part.name_en, (value) => { part.name_en = value; bind(q, "regions")(q.regions); })),
+        builderLabel("Region in Nepali", builderInput(part.name_ne, (value) => { part.name_ne = value; bind(q, "regions")(q.regions); })),
+        builderLabel("Symptoms, one per line", el("textarea", { class: "i", rows: 4, oninput: (event) => {
+          part.answers = builderWords(event.target.value).map((line) => {
+            const split = line.indexOf("|");
+            return split < 0 ? { name_en: line, name_ne: "" }
+              : { name_en: line.slice(0, split).trim(), name_ne: line.slice(split + 1).trim() };
+          });
+          updateAnswers();
+        } }, part.answers.map((answer) => answer.name_en + (answer.name_ne ? " | " + answer.name_ne : "")).join("\n"))),
+        builderBtn("Remove region", () => { q.regions.splice(index, 1); updateGroups(); }))),
+      builderBtn("Add region", () => { q.regions.push({ name_en: "", name_ne: "", answers: [] }); updateGroups(); }));
   }
 
   // The owner writes question names in braces, {Weight}; the form stores their codes, so renaming a question
