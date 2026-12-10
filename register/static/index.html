@@ -375,13 +375,36 @@ if (window.DEMO) {
   <details class="muted app-about">
     <summary>About Aangan <span lang="ne">· आँगनबारे</span></summary>
     <p id="about-version"></p>
+    <p>
+Copyright © 2026 Zen Healthcare.
+      Aangan is licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL-3.0</a>.
+      See the <a href="https://github.com/zentrust-inc/aangan">source code</a>.
+    </p>
+    <p>Aangan records and shows what the clinic enters. It gives no medical advice and makes no diagnosis.
+      It comes with no warranty. The clinic is responsible for its records.</p>
+    <h2>Third-party parts and data</h2>
     <p>This material contains content from LOINC (<a href="https://loinc.org/">http://loinc.org</a>).
       LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)
       Committee and is available at no cost under the license at <a href="https://loinc.org/license">http://loinc.org/license</a>.
       LOINC® is a registered United States trademark of Regenstrief Institute, Inc.</p>
     <p>ICD-10 (2019) © World Health Organization.
       <a href="https://icd.who.int/browse10/2019/en">WHO ICD-10</a> ·
-      <a href="https://www.who.int/about/policies/publishing/copyright">WHO licensing and permissions</a>.</p>
+      <a href="https://www.who.int/about/policies/publishing/copyright">WHO licensing and permissions</a>.
+      Clinic owners can enter codes in their own forms.</p>
+    <ul>
+      <li>Information from the <a href="https://www.nhs.uk/medicines/">NHS website</a>.
+        Aangan displays excerpts under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
+        Each excerpt links to its page and shows the copy date.</li>
+      <li>jsQR 1.4.0 by Cozmo and contributors is used for QR scanning.
+        <a href="/licences/jsqr.txt">Apache License 2.0</a>.</li>
+      <li>Pyodide 314.0.8 runs Python in the sample demo.
+        <a href="/licences/pyodide.txt">Mozilla Public License 2.0</a> and
+        <a href="/licences/python.txt">Python licence and notices</a>.</li>
+      <li>The optional Nepal registered-drug list comes from the
+        <a href="https://dda.gov.np/">Department of Drug Administration</a> and its
+        <a href="https://dams.dda.gov.np/">Drug Administration Management System</a>.
+        The clinic supplies the export. A redistribution licence has yet to be verified.</li>
+    </ul>
   </details>
 </div>
 <script src="/clean.js"></script>
@@ -1323,7 +1346,7 @@ function storyView(st, d, id, reload) {
     const who = el("input", { class: "i", placeholder: "your name", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "",
       readonly: Boolean(clinicUser()) });
     const msg = el("div");
-    const names = { diabetes: "Type 2 diabetes", bp: "High blood pressure", lipid: "High cholesterol / triglycerides", thyroid: "Hypothyroidism" };
+    const names = { diabetes: "Type 2 diabetes", bp: "Hypertension", lipid: "Cholesterol / triglycerides", thyroid: "Hypothyroidism" };
     const save = el("button", { class: "btn primary small", type: "button", onclick: async () => {
       const condition = r ? (names[r.key] || r.label) : sel.value;
       if (!condition) return msg.replaceChildren(el("div", { class: "errors" }, "Choose the condition."));

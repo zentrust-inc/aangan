@@ -406,7 +406,7 @@ function builderEditor(state) {
       children = [el("div", { class: "muted" }, questionTypes[q.datatype]),
         known && el("p", { class: "muted author-meaning" },
           "Answers already saved under this question stay with it. Change the wording only to say the same thing better. " +
-          "If it should ask something else, remove it and add a new question; old visits keep their answers either way."),
+          "To ask something else, remove it and add a new question. Old visits keep their answers."),
         !["Label", "Calculated"].includes(q.datatype) && builderTick("Required", q.required, (value) => { bind(q, "required")(value); drawCanvas(); }),
         questionOptions(q, preceding(section, q), fixed(section)),
         !fixed(section) && ruleEditor("Show question when", q, preceding(section, q)),

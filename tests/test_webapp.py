@@ -1061,3 +1061,27 @@ def test_owner_opens_help_and_the_first_day_guide(tmp_path, width):
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_about_lists_licence_and_source_notices(tmp_path, width):
+    httpd = server.start(str(tmp_path / "register.db"), port=0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/")
+            about = page.locator(".app-about")
+            about.locator("summary").click()
+            assert about.get_by_text("GNU AGPL-3.0").is_visible()
+            assert about.get_by_text("It comes with no warranty.", exact=False).is_visible()
+            for name in ("NHS website", "Apache License 2.0", "Mozilla Public License 2.0",
+                         "Department of Drug Administration"):
+                assert about.get_by_role("link", name=name).is_visible()
+            for path in ("jsqr", "pyodide", "python"):
+                assert page.request.get(f"http://127.0.0.1:{httpd.server_port}/licences/{path}.txt").ok
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
