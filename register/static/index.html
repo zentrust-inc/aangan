@@ -194,6 +194,39 @@ if (window.DEMO) {
   .form-repeat-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
   .required-mark, .input-warning { color: #8a4519; }
   @media print { .input-warning { display: none !important; } }
+  /* the printed visit page (B1): answers only, in the order the visit's form asked them */
+  .vpage { background: #fff; color: #111; max-width: 760px; margin: 8px auto; padding: 18px 22px; border: 1px solid var(--line); border-radius: 8px;
+           font-size: 14px; line-height: 1.4; }
+  .vpage-bar { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .vpage .vp-head { border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 10px; }
+  .vpage .vp-clinic { font-size: 18px; font-weight: 700; }
+  .vpage .vp-form { font-size: 15px; margin-top: 2px; }
+  .vpage .vp-who { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; margin-top: 8px; }
+  .vpage .vp-who dt { color: #555; } .vpage .vp-who dd { margin: 0; font-weight: 600; }
+  .vpage h3 { font-size: 15px; margin: 14px 0 4px; border-bottom: 1px solid #999; padding-bottom: 2px; }
+  .vpage h4 { font-size: 14px; margin: 8px 0 2px; font-style: italic; font-weight: 600; }
+  .vpage .vp-ne { color: #555; font-weight: normal; font-size: .9em; }
+  .vpage .vp-answers { display: grid; grid-template-columns: minmax(140px, 38%) 1fr; gap: 3px 12px; margin: 0; }
+  .vpage .vp-answers dt { color: #333; } .vpage .vp-answers dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .vpage table { border-collapse: collapse; width: 100%; margin: 4px 0; }
+  .vpage th, .vpage td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .vpage th { background: #f1f1f1; }
+  .vpage .vp-row { border: 1px solid #999; padding: 4px 6px; margin: 4px 0; font-size: 13px; }
+  .vpage .vp-scroll { overflow-x: auto; }
+  @media (max-width: 560px) { .vpage { padding: 12px; } .vpage .vp-who { grid-template-columns: auto 1fr; }
+    .vpage .vp-answers { grid-template-columns: minmax(110px, 40%) 1fr; } }
+  .vpage .vp-foot { border-top: 1px solid #999; margin-top: 16px; padding-top: 6px; font-size: 12px; color: #333; }
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    body.printing { background: #fff; }
+    body.printing header, body.printing .vpage-bar, body.printing .rmenu, body.printing .waiting { display: none !important; }
+    body.printing .wrap { max-width: none; padding: 0; margin: 0; }
+    body.printing .vpage { border: 0; padding: 0; margin: 0; max-width: none; border-radius: 0; font-size: 11pt; }
+    .vpage th, .vpage td, .vpage .vp-row { font-size: 10.5pt; } .vpage .vp-foot { font-size: 9.5pt; }
+    .vpage .vp-who { grid-template-columns: auto 1fr auto 1fr; } .vpage .vp-scroll { overflow: visible; }
+    .vpage table { table-layout: fixed; }
+    .vpage h3, .vpage h4 { break-after: avoid; } .vpage tr, .vpage .vp-row { break-inside: avoid; }
+  }
   .form-preview-phone { max-width: 390px; margin-inline: auto; }
   .form-preview-phone .grid { grid-template-columns: 1fr; }
   .clinic-sign-in { max-width: 430px; margin: 16px auto; }
@@ -307,6 +340,7 @@ if (window.DEMO) {
 </div>
 <script src="/clean.js"></script>
 <script src="/visit-form.js"></script>
+<script src="/visit-page.js"></script>
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
 <script>
@@ -440,9 +474,10 @@ async function route() {
   await bsReady;
   const h = location.hash.slice(1);
   if (document.body.dataset.lang !== "both") setLang("both");
-  document.body.classList.remove("has-q", "patient");
+  document.body.classList.remove("has-q", "patient", "printing");
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
+  if (h.startsWith("print/")) { const [, pid, eid] = h.split("/"); return showVisitPage(pid, eid); }
   if (h === "account" && !window.REMOTE) return clinicAccounts();
   if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
@@ -827,12 +862,70 @@ function encounterView(e, pid) {
       `${e.form_schema?.label_en || formLabel(e.form)} · entered by ${e.entered_by}`),
       (clinician() || staffAccount() && ["vitals_only", "lab_report"].includes(e.form))
         ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
+      el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
       clinician() ? voidBtn : null, sign),
     e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
     ...blocks.filter(Boolean));
+}
+
+// ---------------- the printed visit page (B1) ----------------
+async function showVisitPage(pid, eid) {
+  document.body.classList.add("patient", "printing");
+  const r = await api("/api/patient/" + pid);
+  if (r.status === 401) return;
+  const enc = r.ok && r.data.encounters.find((e) => String(e.id) === String(eid));
+  if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found."));
+  await loadConcepts(); await getFormList();
+  const st = await getStatus().catch(() => ({}));
+  const d = r.data, p = d.patient;
+  const dateWords = (iso) => { const bs = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtBS(iso) : ""; return fmtDate(iso) + (bs ? ` (${bs} BS)` : ""); };
+  const form = enc.form_schema ? null : await getForm(enc.form).catch(() => null);
+  const m = visitPageModel(enc, { concepts: CONCEPTS, form, date: dateWords, formLabel });
+  const two = (x, tag = "span") => [x.en, x.ne ? el(tag, { class: "vp-ne" }, " · " + x.ne) : null];
+  const who = [["Name", p.name], ["Clinic number", d.clinic_id], ["Visit date", dateWords(m.date)],
+    ["Sex", p.sex], ["Date of birth", p.dob ? dateWords(p.dob) : ""]].filter(([, v]) => v);
+  const blocks = m.blocks.map((b) => {
+    const title = b.en ? el("h3", {}, ...two(b)) : null;
+    if (b.kind === "section") return el("div", {}, title, ...(() => {
+      const out = []; let list = null;
+      for (const it of b.items) {
+        if (it.kind === "heading") { out.push(el("h4", {}, ...two(it))); list = null; continue; }
+        if (!list) { list = el("dl", { class: "vp-answers" }); out.push(list); }
+        list.append(el("dt", {}, ...two(it)), el("dd", {}, it.text));
+      }
+      return out;
+    })());
+    if (b.kind === "medicines") return el("div", {}, title, el("div", { class: "vp-scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...[["Medicine", 22], ["How to take", 28], ["For", 14], ["Dates", 20], ["Stopped", 16]]
+        .map(([h, w]) => el("th", { style: `width:${w}%` }, h)))),
+      el("tbody", {}, ...b.rows.map((x) => el("tr", {},
+        el("td", {}, el("b", {}, x.medicine), x.detail ? el("div", {}, x.detail) : null, x.source ? el("div", { class: "vp-ne" }, x.source) : null),
+        el("td", {}, x.take), el("td", {}, x.for), el("td", {}, x.dates), el("td", {}, x.stopped)))))));
+    if (b.kind === "table") return el("div", {}, title, el("div", { class: "vp-scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...b.columns.map((c) => el("th", {}, ...two(c))))),
+      el("tbody", {}, ...b.rows.map((row) => el("tr", {}, ...row.map((v) => el("td", {}, v))))))));
+    return el("div", {}, title, ...b.rows.map((row) => el("div", { class: "vp-row" },
+      b.columns.map((c, i) => row[i] ? `${c.en}: ${row[i]}` : "").filter(Boolean).join(" · "))));
+  });
+  const signed = m.signed_at ? `Signed by ${m.signed_by}, ${m.signed_at.replace("T", " ").slice(0, 16)}.` : "Not signed.";
+  const page = el("article", { class: "vpage" },
+    el("div", { class: "vp-head" },
+      st.clinic_name ? el("div", { class: "vp-clinic" }, st.clinic_name) : null,
+      el("div", { class: "vp-form" }, ...two(m.form)),
+      el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
+    ...(blocks.length ? blocks : [el("p", {}, "Nothing was recorded on this visit.")]),
+    el("div", { class: "vp-foot" }, `Entered by ${m.entered_by}. ${signed} Printed ${dateWords(today())} from the clinic's record in Aangan.`));
+  const bar = el("div", { class: "vpage-bar" },
+    el("button", { class: "btn", type: "button", onclick: () => history.back() }, "← Back"),
+    el("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print or save as PDF"));
+  const before = document.title;  // the saved PDF is named after the page title
+  document.title = `${p.name} · ${m.form.en} · ${m.date}`;
+  window.addEventListener("hashchange", () => { document.title = before; }, { once: true });
+  $("#main").replaceChildren(bar, page);
+  window.scrollTo(0, 0);
 }
 
 // ---------------- forms ----------------
