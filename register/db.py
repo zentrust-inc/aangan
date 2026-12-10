@@ -86,6 +86,11 @@ CREATE TABLE IF NOT EXISTS clinic_audit (
     id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, user_id INTEGER,
     actor TEXT NOT NULL, action TEXT NOT NULL, record_key TEXT NOT NULL, detail TEXT
 );
+CREATE TABLE IF NOT EXISTS patient_shares (
+    id INTEGER PRIMARY KEY, patient_key TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    messages TEXT NOT NULL, saved_by TEXT NOT NULL, saved_at TEXT NOT NULL,
+    UNIQUE(patient_key, fingerprint)
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(
     patient_id UNINDEXED, field UNINDEXED, display UNINDEXED, weight UNINDEXED,
     raw, skel, tokenize = 'unicode61 remove_diacritics 2'

@@ -17,7 +17,7 @@ import glob
 import secrets
 import shutil
 
-from . import accounts, bs, builder
+from . import abhilekh_share, accounts, bs, builder
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -82,6 +82,7 @@ def patient(con: sqlite3.Connection, pid: int) -> dict | None:
             "medicines": meds,
             "story": story.build(con, p["key"], meds),
             "documents": documents.for_patient(con, p["key"]),
+            "shared_records": abhilekh_share.for_patient(con, p["key"]),
             "phone_held": outbox.held_for(con, p["key"])}
 
 
@@ -285,6 +286,31 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 data = f.read()
             self._send(200, data, mimetypes.guess_type(path)[0] or "application/octet-stream")
 
+        def _abhilekh(self, body):
+            parts = ["api", "abhilekh-share"]
+            with lock:
+                actor, allowed = self._authorize(parts)
+                if not allowed:
+                    return
+                if not actor or actor["role"] not in {"doctor", "owner"}:
+                    return self._json({"errors": ["Sign in as a doctor or owner to open an Abhilekh share."]}, 403)
+            action = body.get("action")
+            if action not in ("open", "check", "save"):
+                return self._json({"errors": ["Choose how to open the Abhilekh share."]}, 400)
+            try:
+                share = abhilekh_share.fetch_share(body.get("url"), check=action == "check")
+                if action == "save":
+                    with lock:
+                        actor, allowed = self._authorize(parts)
+                        if not allowed:
+                            return
+                        if not actor or actor["role"] not in {"doctor", "owner"}:
+                            return self._json({"errors": ["Only a doctor or owner can save an Abhilekh share."]}, 403)
+                        share = abhilekh_share.save_to_patient(con, body.get("patient_id"), share, body.get("fingerprint"), actor)
+            except ValueError as exc:
+                return self._json({"errors": [str(exc)]}, 400)
+            return self._json(share)
+
         def do_GET(self):
             # refuse requests that did not come to the loopback address (DNS-rebinding guard)
             host = (self.headers.get("Host") or "").split(":")[0]
@@ -449,6 +475,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if not isinstance(body, dict):
                 return self._json({"errors": ["Expected a JSON object."]}, 400)
             parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
+            if parts == ["api", "abhilekh-share"]:
+                return self._abhilekh(body)
             with lock:
                 if len(parts) == 3 and parts[:2] == ["api", "session"]:
                     return self._session_write(parts[2], body)

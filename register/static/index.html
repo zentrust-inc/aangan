@@ -191,6 +191,7 @@ if (window.DEMO) {
   .builder-question, .builder-rules, .builder-add { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
   .form-checklist { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 0; }
   .form-regional-checklist { grid-column: 1 / -1; max-width: 34rem; }
+  .abhilekh-camera { display: block; width: min(100%, 320px); }
   .form-repeat-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
   .required-mark, .input-warning { color: #8a4519; }
   @media print { .input-warning { display: none !important; } }
@@ -374,6 +375,8 @@ if (window.DEMO) {
 <script src="/visit-page.js"></script>
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
+<script src="/remote/jsQR.js"></script>
+<script src="/abhilekh-share.js"></script>
 <script src="/reports.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -769,6 +772,10 @@ async function showPatient(id) {
   const head = el("div", { class: "p-head" }, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
+  if (!window.REMOTE && clinicUser() && clinician()) {
+    secs.push(el("section", {}, abhilekhSharePanel(p.name, id, d.clinic_id)));
+  }
+  if (d.shared_records?.length) secs.push(archivedAbhilekhShares(d.shared_records));
   const sv = storyView(d.story, d, id, () => showPatient(id));
   if (sv) secs.push(sv);
   const mv = medicinesView(d.medicines, d);
