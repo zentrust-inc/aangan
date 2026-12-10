@@ -208,6 +208,11 @@
           }
         ]
       }
-    ]
+    ],
+    "metadata": {
+      "author": "Aangan project",
+      "licence": "CC BY 4.0",
+      "description": "Record illnesses among close relatives and when they first appeared."
+    }
   }
 }

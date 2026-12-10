@@ -1,7 +1,7 @@
 """A7: the three remaining usual forms (Family history, Habits checklist, Diabetes symptoms checklist).
 
-The owner builds each from nothing in the builder, with no code change, and records a visit with it. The same forms,
-exported from the builder, ship as data in register/dictionary/templates/ and open from "Add a usual form"."""
+The owner builds each from nothing in the builder, with no code change, and records a visit with it. The same forms
+ship as export files in forms/library/ and open from "Add from the library"."""
 import json
 import os
 import re
@@ -18,7 +18,9 @@ from fixtures import seed_clinic  # noqa: E402
 from register import builder, db, entries, formdefs, server  # noqa: E402
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
-TEMPLATES = {t["label_en"]: t["package"] for t in builder.templates()}
+USUAL_FORMS = {"New patient", "Follow-up visit", "Vitals only"}
+LIBRARY = {t["label_en"]: t["package"] for t in builder.templates()}
+TEMPLATES = {label: package for label, package in LIBRARY.items() if label not in USUAL_FORMS}
 
 
 @pytest.fixture
@@ -58,6 +60,45 @@ def test_the_three_usual_forms_ship_as_data_with_readable_codes():
                 assert q["name_en"] and q["name_ne"], q["id"]
     js = open(os.path.join(os.path.dirname(builder.__file__), "static", "form-builder.js"), encoding="utf-8").read()
     assert "builderTemplates" not in js  # the forms live in one place only: the data files
+
+
+def test_every_library_form_opens_as_a_draft_with_sharing_details(clinic):
+    assert set(LIBRARY) == USUAL_FORMS | {"Diabetes symptoms checklist", "Family history", "Habits checklist"}
+    for label, package in LIBRARY.items():
+        form = package["form"]
+        metadata = form["metadata"]
+        assert metadata["author"] == "Aangan project"
+        assert metadata["licence"] == "CC BY 4.0"
+        assert metadata["description"]
+        if label in USUAL_FORMS:
+            assert builder.export_form(clinic, form["name"]) == package
+        imported = builder.import_form(clinic, package, "Test Owner")
+        draft = imported["definition"]
+        assert draft["name"] != form["name"]
+        assert imported["revision"] == 1 and draft["metadata"] == metadata
+        workspace = builder.workspace(clinic, draft["name"])
+        assert workspace["published"] is None
+        assert builder.export_form(clinic, draft["name"], use_draft=True)["form"]["metadata"] == metadata
+
+
+def test_sharing_details_follow_published_versions_and_legacy_imports(clinic):
+    old_package = {"format": builder.FORMAT, "form": dict(TEMPLATES["Family history"]["form"])}
+    old_package["form"].pop("metadata")
+    imported = builder.import_form(clinic, old_package, "Test Owner")
+    draft = imported["definition"]
+    assert draft["metadata"] == {"author": "", "licence": "CC BY 4.0", "description": ""}
+    name = draft["name"]
+    original = {"author": "Test Author", "licence": "CC BY-SA 4.0", "description": "Description for sharing."}
+    draft["metadata"] = original.copy()
+    v1 = builder.save_draft(clinic, draft, imported["revision"], "Test Owner")
+    builder.publish(clinic, name, v1["revision"], "Test Owner")
+    assert builder.export_form(clinic, name)["form"]["metadata"] == original
+    draft["metadata"]["description"] = "A revised description."
+    v2 = builder.save_draft(clinic, draft, 0, "Test Owner")
+    builder.publish(clinic, name, v2["revision"], "Test Owner")
+    assert builder.export_form(clinic, name)["form"]["metadata"] == draft["metadata"]
+    builder.restore(clinic, name, 1, "Test Owner")
+    assert builder.export_form(clinic, name)["form"]["metadata"] == original
 
 
 def test_each_usual_form_imports_publishes_and_saves_a_visit(clinic):
@@ -363,7 +404,7 @@ def test_owner_builds_the_three_usual_forms_from_nothing_and_records_visits(tmp_
 
 
 @pytest.mark.skipif(not CHROME, reason="no browser here")
-def test_add_a_usual_form_opens_the_shipped_form_as_a_draft(tmp_path):
+def test_offline_library_and_shared_file_imports_open_drafts(tmp_path):
     from playwright.sync_api import sync_playwright
     dbp = str(tmp_path / "register.db")
     seed_clinic(dbp)
@@ -374,7 +415,8 @@ def test_add_a_usual_form_opens_the_shipped_form_as_a_draft(tmp_path):
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
-            page = browser.new_page()
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url + "/") else route.abort())
             page.set_default_timeout(10_000)
             page.on("dialog", lambda d: d.accept())
             page.goto(url)
@@ -385,8 +427,26 @@ def test_add_a_usual_form_opens_the_shipped_form_as_a_draft(tmp_path):
             page.get_by_role("button", name="Create owner account").click()
             page.get_by_role("link", name="Forms", exact=True).click()
             page.get_by_role("button", name="Use these", exact=True).click()
-            page.get_by_role("heading", name="Add a usual form").wait_for()
-            page.get_by_role("button", name="Habits checklist", exact=True).click()
+            library = page.get_by_role("region", name="Add from the library")
+            library.wait_for()
+            habits = library.locator(".item", has_text="Habits checklist")
+            assert library.get_by_role("button").count() == 6
+            assert "Aangan project · CC BY 4.0" in habits.inner_text()
+            assert "smoking pack-years" in habits.inner_text()
+            library.screenshot(path=tmp_path / "form-library-desktop.png")
+            page.set_viewport_size({"width": 390, "height": 844})
+            library.screenshot(path=tmp_path / "form-library-phone.png")
+            habits.get_by_role("button", name="Import Habits checklist as draft").click()
+            page.get_by_text("Sharing details", exact=True).click()
+            assert page.get_by_label("Author", exact=True).input_value() == "Aangan project"
+            assert page.get_by_label("Licence", exact=True).input_value() == "CC BY 4.0"
+            page.get_by_label("Description", exact=True).fill("Test description for export.")
+            with page.expect_download() as downloaded:
+                page.get_by_role("button", name="Export definition").click()
+            with downloaded.value.path().open(encoding="utf-8") as f:
+                package = json.load(f)
+            assert package["form"]["metadata"]["description"] == "Test description for export."
+            page.set_viewport_size({"width": 1280, "height": 900})
             page.get_by_label("Form canvas", exact=True).get_by_role("button", name="Question settings: Pack-years").click()
             assert page.get_by_label("Formula", exact=True).input_value() == \
                 "round({Cigarettes or bidis a day} / 20 * {Years of smoking}, 1)"
@@ -403,6 +463,18 @@ def test_add_a_usual_form_opens_the_shipped_form_as_a_draft(tmp_path):
             assert page.locator("output").inner_text() == "3"
             page.get_by_role("button", name="Save", exact=True).click()
             page.get_by_text("Habits checklist · entered by Test Owner").wait_for()
+            page.goto(url + "/#admin/builder")
+            upload = page.get_by_role("region", name="Import a form")
+            upload.get_by_label("Form definition file").set_input_files({
+                "name": "habits.aangan.form.v1.json", "mimeType": "application/json",
+                "buffer": json.dumps(package).encode(),
+            })
+            upload.get_by_text("Test description for export.", exact=True).wait_for()
+            assert "Aangan project · CC BY 4.0" in upload.inner_text()
+            assert not page.get_by_role("link", name="Edit Habits checklist (imported)", exact=True).count()
+            upload.get_by_role("button", name="Import as draft", exact=True).click()
+            page.get_by_label("Question in English", exact=True).first.wait_for()
+            assert page.get_by_label("Form name in English").input_value() == "Habits checklist (imported)"
             browser.close()
     finally:
         httpd.shutdown()

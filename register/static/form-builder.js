@@ -82,11 +82,42 @@ async function builderHome() {
   const err = errBox();
   const [whoEl, who] = whoField();
   const upload = el("input", { class: "i", type: "file", accept: ".json,application/json" });
+  const uploadReview = el("div", { class: "stack", "aria-live": "polite" });
+  const sharingDetails = (metadata) => {
+    const field = (key, limit) => typeof metadata?.[key] === "string" ? metadata[key].trim().slice(0, limit) : "";
+    return [el("div", { class: "muted" }, field("description", 300)),
+      el("div", { class: "muted" }, (field("author", 120) || "Author unknown") + " · " + (field("licence", 100) || "CC BY 4.0"))];
+  };
+  let importing = false;
   async function loadDraft(formPackage) {
-    const r = await adminApi("/api/admin/builder/import", { package: formPackage, saved_by: who() });
-    if (r.ok) location.hash = "admin/builder/" + r.data.definition.name;
-    else showErr(err, r);
+    if (importing) return;
+    importing = true;
+    try {
+      const r = await adminApi("/api/admin/builder/import", { package: formPackage, saved_by: who() });
+      if (r.ok) location.hash = "admin/builder/" + r.data.definition.name;
+      else showErr(err, r);
+    } finally {
+      importing = false;
+    }
   }
+  upload.addEventListener("change", async () => {
+    uploadReview.replaceChildren();
+    const file = upload.files[0];
+    if (!file) return;
+    if (file.size > 800000) {
+      return showErr(uploadReview, { data: { errors: ["Choose a form definition file under 800 KB."] } });
+    }
+    let formPackage;
+    try { formPackage = JSON.parse(await file.text()); }
+    catch { /* Invalid files are reported below. */ }
+    if (upload.files[0] !== file) return;
+    if (formPackage?.format !== "aangan.form.v1" || typeof formPackage.form?.label_en !== "string") {
+      return showErr(uploadReview, { data: { errors: ["Choose an aangan.form.v1 form definition."] } });
+    }
+    uploadReview.replaceChildren(el("div", {}, el("b", {}, formPackage.form.label_en.slice(0, 80)),
+      ...sharingDetails(formPackage.form.metadata)),
+      el("div", { class: "row" }, builderBtn("Import as draft", () => loadDraft(formPackage))));
+  });
   adminPage(el("div", { class: "builder-page" },
     el("h2", {}, "Form builder", el("span", { class: "ne" }, " फारम निर्माता")),
     err,
@@ -103,18 +134,14 @@ async function builderHome() {
         if (r.ok) builderEditor(r.data);
         else showErr(err, r);
       }, true)),
-    el("section", {}, el("h3", {}, "Add a usual form"),
-      el("p", { class: "muted" }, "Each opens as a draft to change as you like, then publish."),
-      el("div", { class: "row" }, ...(data.templates || []).map((t) =>
-        builderBtn(t.label_en, () => loadDraft(t.package))))),
-    el("section", {}, el("h3", {}, "Import a form"), whoEl, builderLabel("Form definition file", upload),
-      el("div", { class: "row" },
-        builderBtn("Import as draft", async () => {
-          if (!upload.files[0] || upload.files[0].size > 800000)
-            return showErr(err, { data: { errors: ["Choose a form definition file under 800 KB."] } });
-          try { await loadDraft(JSON.parse(await upload.files[0].text())); }
-          catch (e) { showErr(err, { data: { errors: ["The form definition file could not be read."] } }); }
-        })))));
+    el("section", { "aria-labelledby": "form-library-heading" }, el("h3", { id: "form-library-heading" }, "Add from the library"),
+      ...(data.templates || []).map((t) => el("div", { class: "item" },
+        el("div", { class: "grow" }, el("b", {}, t.label_en), t.label_ne && el("span", { class: "ne" }, " · " + t.label_ne),
+          ...sharingDetails(t.metadata)),
+        el("button", { type: "button", class: "btn small", "aria-label": "Import " + t.label_en + " as draft",
+          onclick: () => loadDraft(t.package) }, "Import as draft")))),
+    el("section", { "aria-labelledby": "form-upload-heading" }, el("h3", { id: "form-upload-heading" }, "Import a form"),
+      whoEl, builderLabel("Form definition file", upload), uploadReview)));
 }
 
 function builderEditor(state) {
@@ -404,6 +431,11 @@ function builderEditor(state) {
     } else {
       children = [builderTick("In use after publishing", !form.retired, (value) => bind(form, "retired")(!value)),
         accessSettings(), whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
+        el("details", {}, el("summary", {}, "Sharing details"),
+          builderLabel("Author", builderInput(form.metadata.author, bind(form.metadata, "author"), { maxlength: 120 })),
+          builderLabel("Licence", builderInput(form.metadata.licence, bind(form.metadata, "licence"), { maxlength: 100, placeholder: "CC BY 4.0" })),
+          builderLabel("Description", el("textarea", { class: "i", rows: 3, maxlength: 300,
+            oninput: (event) => bind(form.metadata, "description")(event.target.value) }, form.metadata.description))),
         builderBtn("Export definition", () => commitAction(exported)), publishedHistory()];
     }
     inspector.replaceChildren(el("div", { class: "author-block-head" }, el("span", { class: "author-kind" },
