@@ -102,15 +102,18 @@ async function builderHome() {
         if (r.ok) builderEditor(r.data);
         else showErr(err, r);
       }, true)),
-    el("section", {}, el("h3", {}, "Import or use a template"), whoEl, builderLabel("Form definition file", upload),
+    el("section", {}, el("h3", {}, "Add a usual form"),
+      el("p", { class: "muted" }, "Each opens as a draft to change as you like, then publish."),
+      el("div", { class: "row" }, ...(data.templates || []).map((t) =>
+        builderBtn(t.label_en, () => loadDraft(t.package))))),
+    el("section", {}, el("h3", {}, "Import a form"), whoEl, builderLabel("Form definition file", upload),
       el("div", { class: "row" },
         builderBtn("Import as draft", async () => {
           if (!upload.files[0] || upload.files[0].size > 800000)
             return showErr(err, { data: { errors: ["Choose a form definition file under 800 KB."] } });
           try { await loadDraft(JSON.parse(await upload.files[0].text())); }
           catch (e) { showErr(err, { data: { errors: ["The form definition file could not be read."] } }); }
-        }),
-        ...Object.keys(builderTemplates).map((name) => builderBtn(name, () => loadDraft(builderTemplates[name]())))))));
+        })))));
 }
 
 function builderEditor(state) {
@@ -665,25 +668,3 @@ function historyReplaceForm(name) {
   window.history.replaceState(null, "", "#admin/builder/" + name);
 }
 
-const templateField = (id, datatype, name_en, name_ne, extra = {}) => ({ id, datatype, name_en, name_ne, ...extra });
-function builderTemplate(name, nameNe, repeat, questions) {
-  return { format: "aangan.form.v1", form: {
-    kind: "visit", label_en: name, label_ne: nameNe, sections: [
-      { set: builderId("s_"), en: name, ne: nameNe, repeating: repeat, concepts: questions },
-    ],
-  } };
-}
-const builderTemplates = {
-  "Family history": () => builderTemplate("Family history", "पारिवारिक इतिहास", true, [
-    templateField("q_relative", "Coded", "Relative", "नातेदार", { answers: ["Parent", "Sibling", "Child", "Other"] }),
-    templateField("q_relative_condition", "Text", "Health condition", "स्वास्थ्य समस्या"),
-  ]),
-  "Habits checklist": () => builderTemplate("Habits checklist", "बानीको सूची", false, [
-    templateField("q_habits_checklist", "Multi", "Habits discussed", "छलफल गरिएका बानी",
-      { answers: ["Tobacco", "Alcohol", "Physical activity", "Sleep", "None of these"], none_choice: "None of these" }),
-  ]),
-  "Diabetes symptoms checklist": () => builderTemplate("Diabetes symptoms checklist", "मधुमेहका लक्षणहरूको सूची", false, [
-    templateField("q_diabetes_symptoms", "Multi", "Symptoms reported", "बताइएका लक्षण",
-      { answers: ["Increased thirst", "Frequent urination", "Fatigue", "None of these"], none_choice: "None of these" }),
-  ]),
-};

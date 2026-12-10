@@ -108,8 +108,11 @@ if (window.DEMO) {
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
-  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
-  label.f .ne { font-size: 12px; }
+  :is(label, div).f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+  :is(label, div).f .ne, .form-checklist legend .ne { font-size: 12px; }
+  div.f > b { font-size: 15px; color: var(--fg); }
+  .form-checklist legend { font-size: 13px; color: var(--muted); }
+  .form-checklist legend .ne { margin-left: 6px; }
   input.i, select.i, textarea.i, output.i { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
          border-radius: 6px; padding: 6px 8px; min-width: 0; }
   textarea.i { min-height: 54px; resize: vertical; }

@@ -5,6 +5,7 @@ from copy import deepcopy
 import datetime as dt
 import json
 import math
+import os
 import re
 import secrets
 
@@ -28,6 +29,20 @@ def _new_id(prefix):
 
 def _valid_code(code):
     return isinstance(code, str) and CODE.fullmatch(code) and code not in {"constructor", "prototype"}
+
+
+TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dictionary", "templates")
+
+
+def templates():
+    """The usual forms a clinic adds by choice: forms built in the builder and exported, kept as data files."""
+    found = []
+    for file in sorted(os.listdir(TEMPLATES)) if os.path.isdir(TEMPLATES) else []:
+        if file.endswith(".aangan.form.v1.json"):
+            with open(os.path.join(TEMPLATES, file), encoding="utf-8") as f:
+                package = json.load(f)
+            found.append({"label_en": package["form"]["label_en"], "label_ne": package["form"].get("label_ne", ""), "package": package})
+    return found
 
 
 def catalog():
@@ -60,7 +75,8 @@ def workspace(con, name=None):
         forms = [{**f, "draft": f["name"] in drafts, "published": True} for f in formdefs.forms_list()]
         forms += [{"name": key, "label_en": d["label_en"], "kind": d["kind"], "version": 0, "draft": True, "published": False}
                   for key, d in drafts.items() if not dic.form_info(key)]
-        return {"forms": forms, "concepts": catalog(), "sections": formdefs.library(), "first_start": formdefs.start_needed(con)}
+        return {"forms": forms, "concepts": catalog(), "sections": formdefs.library(), "first_start": formdefs.start_needed(con),
+                "templates": templates()}
     draft = con.execute("SELECT data, revision FROM form_drafts WHERE name=?", (name,)).fetchone()
     published = _public_definition(name)
     if not draft and not published:

@@ -1,0 +1,261 @@
+{
+  "format": "aangan.form.v1",
+  "form": {
+    "name": "habits_checklist",
+    "label_en": "Habits checklist",
+    "label_ne": "बानीको सूची",
+    "kind": "visit",
+    "retired": false,
+    "sections": [
+      {
+        "set": "s_habits",
+        "en": "Habits",
+        "ne": "बानी",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Multi",
+            "units": "",
+            "name_en": "Habits",
+            "name_ne": "बानीहरू",
+            "synonyms": [],
+            "answers": [
+              "Smoking",
+              "Chewing tobacco",
+              "Alcohol",
+              "Betel nut",
+              "None of these"
+            ],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "Cigarettes, bidi, hookah; khaini, surti, gutkha",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_habits",
+            "long": false,
+            "retired": false,
+            "answers_old": [],
+            "none_choice": "None of these",
+            "required": true,
+            "show_if": null
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Numeric",
+            "units": "",
+            "name_en": "Cigarettes or bidis a day",
+            "name_ne": "दिनको चुरोट वा बिँडी",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_smoking_per_day",
+            "long": false,
+            "retired": false,
+            "warning_low": null,
+            "warning_high": null,
+            "required": false,
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_habits",
+                  "op": "has_any",
+                  "value": [
+                    "Smoking"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Numeric",
+            "units": "years",
+            "name_en": "Years of smoking",
+            "name_ne": "धूम्रपान गरेको वर्ष",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_smoking_years",
+            "long": false,
+            "retired": false,
+            "warning_low": null,
+            "warning_high": null,
+            "required": false,
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_habits",
+                  "op": "has_any",
+                  "value": [
+                    "Smoking"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Calculated",
+            "units": "",
+            "name_en": "Pack-years",
+            "name_ne": "प्याक-वर्ष",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_pack_years",
+            "long": false,
+            "retired": false,
+            "warning_low": null,
+            "warning_high": null,
+            "required": false,
+            "calculation": {
+              "operation": "formula",
+              "expression": "round({q_smoking_per_day} / 20 * {q_smoking_years}, 1)",
+              "fields": [
+                "q_smoking_per_day",
+                "q_smoking_years"
+              ]
+            },
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_habits",
+                  "op": "has_any",
+                  "value": [
+                    "Smoking"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Chewing tobacco: what and how often",
+            "name_ne": "सुर्ती: के र कति पटक",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_chewing_tobacco_detail",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_habits",
+                  "op": "has_any",
+                  "value": [
+                    "Chewing tobacco"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Alcohol: what and how much",
+            "name_ne": "मदिरा: के र कति",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_alcohol_detail",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_habits",
+                  "op": "has_any",
+                  "value": [
+                    "Alcohol"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Stopped a habit",
+            "name_ne": "छोडेको बानी",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_habits",
+            "note": "Which, and when",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_habit_stopped",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": null
+          }
+        ]
+      }
+    ]
+  }
+}

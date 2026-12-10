@@ -1,0 +1,124 @@
+{
+  "format": "aangan.form.v1",
+  "form": {
+    "name": "diabetes_symptoms_checklist",
+    "label_en": "Diabetes symptoms checklist",
+    "label_ne": "मधुमेहका लक्षणहरूको सूची",
+    "kind": "visit",
+    "retired": false,
+    "sections": [
+      {
+        "set": "s_dm_symptoms",
+        "en": "Symptoms",
+        "ne": "लक्षणहरू",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Multi",
+            "units": "",
+            "name_en": "Symptoms reported",
+            "name_ne": "बताइएका लक्षण",
+            "synonyms": [],
+            "answers": [
+              "Increased thirst",
+              "Passing urine often",
+              "Passing urine at night",
+              "Weight loss without trying",
+              "Increased hunger",
+              "Tiredness",
+              "Blurred vision",
+              "Slow-healing wounds",
+              "Tingling or numbness in hands or feet",
+              "Itching or infections in the genital area",
+              "None of these"
+            ],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_dm_symptoms",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_dm_symptoms",
+            "long": false,
+            "retired": false,
+            "answers_old": [],
+            "none_choice": "None of these",
+            "required": true,
+            "show_if": null
+          },
+          {
+            "id": "complaint_duration",
+            "class": "History",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Since when",
+            "name_ne": "कहिलेदेखि",
+            "synonyms": [
+              "duration"
+            ],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "complaint",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": {
+              "join": "ALL",
+              "conditions": [
+                {
+                  "field": "q_dm_symptoms",
+                  "op": "filled",
+                  "value": null
+                },
+                {
+                  "field": "q_dm_symptoms",
+                  "op": "has_none",
+                  "value": [
+                    "None of these"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "class": "Question",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Other symptoms or details",
+            "name_ne": "अन्य लक्षण वा विवरण",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "s_dm_symptoms",
+            "note": "In the patient's words",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "id": "q_dm_symptoms_other",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": null
+          }
+        ]
+      }
+    ]
+  }
+}

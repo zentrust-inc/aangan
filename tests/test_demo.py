@@ -45,3 +45,12 @@ def test_every_demo_person_is_made_up_and_stamped():
 
 def test_python_pbkdf2_matches_openssl():
     assert demo._pbkdf2_hmac("sha256", b"123456", b"salt", 50).hex() == hashlib.pbkdf2_hmac("sha256", b"123456", b"salt", 50).hex()
+
+
+def test_demo_owner_sees_the_usual_forms_to_add(tmp_path):
+    s = demo.open_demo(str(tmp_path))
+    tok = json.loads(s.handle("POST", "/api/admin/login", json.dumps({"pin": demo.OWNER_PIN}))["body"])["token"]
+    r = s.handle("GET", "/api/admin/builder", headers={"X-Admin-Token": tok})
+    assert r["status"] == 200, r
+    labels = [t["label_en"] for t in json.loads(r["body"])["templates"]]
+    assert labels == ["Diabetes symptoms checklist", "Family history", "Habits checklist"]
