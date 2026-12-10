@@ -27,19 +27,24 @@ def test_no_clinic_is_named_in_the_code():
     """One core for every clinic: a clinic's name, number prefix, Google account and folders are settings."""
     words = re.compile(r"zen ?healthcare|zenmet|balaju|reliable lab|own_lab|status_sheet|[A-Za-z]:\\\\Aangan\\\\Health|"
                        r"\"Z-|'Z-|@zentrust\.", re.I)
-    roadmap = {
-        "- AGPL-3.0 with the copyright holder **Zen Healthcare** (decided 9 Dec 2026)",
-        "- **Then stop.** Real patient data goes into Aangan only when Dr. Shrestha says so, at Zen Healthcare first.",
-        "- **Rebuilding Four Pillars** in the builder is Zen Healthcare's own work. It never ships. Codex doesn't build it",
-    }
     hits = []
     for f in _files():
         if not f or f.startswith("tests/") or f.endswith((".png", ".ico", ".woff", ".woff2")) or "jsQR" in f:
             continue
         with open(os.path.join(REPO, f), encoding="utf-8", errors="ignore") as fh:
             for n, line in enumerate(fh, 1):
-                if f == "AGENTS.md" and line.strip() in roadmap:
-                    continue
                 if words.search(line) and not line.lstrip().startswith("Copyright"):
                     hits.append(f"{f}:{n}")
+    assert not hits, hits
+
+
+def test_no_team_member_is_named():
+    """The project names no people: the maintainer, testers and reviewers are roles, not names."""
+    words = re.compile(r"mritunjaya|dr\.? ?shrestha|srijana|rimsa|pranab", re.I)
+    hits = []
+    for f in _files():
+        if not f or f == "tests/test_repo.py" or f.endswith((".png", ".ico", ".woff", ".woff2")) or "jsQR" in f:
+            continue
+        with open(os.path.join(REPO, f), encoding="utf-8", errors="ignore") as fh:
+            hits += [f"{f}:{n}" for n, line in enumerate(fh, 1) if words.search(line)]
     assert not hits, hits
