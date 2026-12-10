@@ -1030,3 +1030,81 @@ def test_remote_doctor_sees_copy_time_and_can_queue_signature(synced, tmp_path):
             page.get_by_text("Patients seen", exact=True).first.wait_for()
             page.get_by_text("Sita Maharjan", exact=True).wait_for(timeout=45000)
         browser.close()
+
+
+def test_folder_and_shared_link_open_the_same_locked_copy(synced, tmp_path):
+    import base64
+    from register import mirror_folder
+
+    from pathlib import Path
+    path = Path(synced["dbp"]).parent / "cloud"
+    path.mkdir()
+    drive = mirror_folder.Folder(path)
+    assert not mirror.sync(synced["dbp"], drive, server.patient, lambda *_: [], mirror.Status(),
+                           api_fn=server.read_api_all, search_fn=server.search_rows).get("error")
+    sealed = (path / "Aangan mirror" / "index.aan").read_bytes()
+
+    def open_picker(page):
+        page.goto(synced["url"] + "remote/")
+        page.get_by_text("Type the recovery key", exact=True).click()
+        page.locator("textarea").fill(mirror.recovery_text(synced["key"]))
+        page.get_by_role("button", name="Next", exact=True).click()
+        pins = page.locator("input.pin")
+        for i in range(2):
+            pins.nth(i).fill("2468")
+        page.get_by_role("button", name="Keep the key on this device").click()
+        page.get_by_role("heading", name="Get the records").wait_for()
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        context.add_init_script(FAKE)
+        page = context.new_page()
+        open_picker(page)
+        page.evaluate("""async (encoded) => {
+          const root = await navigator.storage.getDirectory();
+          const dir = await root.getDirectoryHandle("Aangan mirror", {create: true});
+          await dir.getDirectoryHandle("outbox", {create: true});
+          const file = await dir.getFileHandle("index.aan", {create: true});
+          const stream = await file.createWritable();
+          await stream.write(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
+          await stream.close();
+          window.showDirectoryPicker = async () => dir;
+        }""", base64.b64encode(sealed).decode())
+        page.get_by_role("button", name="Choose mirror folder").click()
+        page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        page.locator("#q").fill("Sita Maharjan")
+        page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+        assert page.evaluate("""async () => {
+          const patient = await (await fetch('/api/patient/' + location.hash.slice(3))).json();
+          const result = await fetch('/api/encounter', {method:'POST', body: JSON.stringify({
+            patient_key: patient.patient.key, form:'vitals_only', entered_by:'Test Doctor', date:'2026-12-10',
+            values:{weight:63}})});
+          return result.ok;
+        }""")
+        page.wait_for_function("""async () => {
+          try {
+            const root = await navigator.storage.getDirectory();
+            const folder = await (await root.getDirectoryHandle('Aangan mirror')).getDirectoryHandle('outbox');
+            for await (const [, handle] of folder.entries()) {
+              const data = await (await handle.getFile()).arrayBuffer();
+              return new TextDecoder().decode(data.slice(0,4)) === 'AAN1';
+            }
+          } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+          return false;
+        }""")
+        page.screenshot(path=tmp_path / "folder-desktop.png")
+        context.close()
+
+        link = browser.new_context(viewport={"width": 390, "height": 844})
+        link.add_init_script(FAKE)
+        phone = link.new_page()
+        phone.route("https://mirror.example/index.aan", lambda route: route.fulfill(
+            body=sealed, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
+        open_picker(phone)
+        phone.get_by_label("Shared link", exact=True).fill("https://mirror.example/index.aan")
+        phone.get_by_role("button", name="Open shared copy").click()
+        phone.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        assert phone.evaluate("""async () => (await fetch('/api/encounter', {method:'POST', body:'{}'})).status""") == 403
+        phone.screenshot(path=tmp_path / "folder-phone.png")
+        browser.close()

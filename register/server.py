@@ -24,7 +24,7 @@ from . import dictionary as dic
 from . import documents
 from . import entries
 from . import formdefs
-from . import mirror
+from . import mirror, mirror_folder
 from . import outbox
 from . import remote_access
 from . import reports
@@ -219,6 +219,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
     pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
     formdefs.load(con)  # what the superadmin changed in the Forms screen
     class Handler(BaseHTTPRequestHandler):
+        def _mirror_destination(self):
+            folder = mirror_folder.selected(con)
+            return (mirror_folder.Folder(folder) if folder else mirror.Drive(data_dir)), folder
         def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
             pass
 
@@ -364,10 +367,11 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     data = patient(con, int(parts[2]))
                     return self._json(data) if data else self._json({"error": "not found"}, 404)
                 if parts == ["api", "mirror"] and data_dir:  # the Sync page
-                    dr = mirror.Drive(data_dir)
-                    return self._json({**mirror.STATUS.as_dict(), "has_client": dr.has_client, "connected": dr.connected,
+                    dr, folder = self._mirror_destination()
+                    return self._json({**mirror.STATUS.as_dict(), "has_client": getattr(dr, "has_client", False),
+                                       "connected": dr.connected, "folder": folder,
                                        "has_key": mirror.load_key(data_dir, make=False) is not None,
-                                       "synced_at": mirror.last_synced(con), "data_dir": data_dir})
+                                       "synced_at": mirror.last_synced(con, dr), "data_dir": data_dir})
                 if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
                     since = (qs.get("from") or ["0"])[0]
                     res = snap.received(parts[2], int(since) if since.isdigit() else 0)
@@ -516,13 +520,22 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         res = {"code": mirror.device_code(key, grant), "qr": mirror.enrol_qr_svg(key, grant)}
                     except (TypeError, ValueError):
                         return self._json({"errors": ["Choose an active clinic account."]}, 400)
+                elif parts == ["api", "mirror", "source"] and data_dir:
+                    if busy():
+                        return self._json({"errors": ["Wait for the current Sync to finish."]}, 409)
+                    try:
+                        folder = mirror_folder.select(con, body.get("folder"), data_dir)
+                    except (OSError, ValueError) as exc:
+                        return self._json({"errors": [str(exc)]}, 400)
+                    mirror.STATUS.set(state="idle", message="", error="", done=0, total=0)
+                    res = {"ok": True, "folder": folder}
                 elif parts == ["api", "mirror", "sync"] and data_dir and db_path:
                     if mirror.STATUS.as_dict()["state"] == "running":
                         res = {"ok": True, "already": True}
                     else:
-                        dr = mirror.Drive(data_dir)
+                        dr, folder = self._mirror_destination()
                         if not dr.connected:
-                            res = {"errors": ["connect Google Drive first"]}
+                            res = {"errors": ["Open the chosen folder first." if folder else "Connect Google Drive first."]}
                         else:
                             mirror.STATUS.set(state="running", message="Starting", error="", done=0, total=0)
                             threading.Thread(target=mirror.sync, daemon=True, args=(

@@ -33,6 +33,7 @@
     if (m.type === "flush") { reply({ ok: true }); return flush(); }
     if (m.type === "report") return report(m.args, reply);
     if (m.type === "fetch-file") {
+      if (AD.mode() === "link") return reply({ linkOnly: true });
       if (!AD.ready()) { showSignIn(true); return reply({ needSignIn: true }); }
       try {
         const name = await AD.drive.name(m.id), bytes = await AD.drive.file(m.id);
@@ -79,6 +80,7 @@
   const info = Object.assign(document.createElement("div"), { className: "rm-info" });
   const signBtn = Object.assign(document.createElement("button"), { textContent: "Sign in to Google" });
   const syncBtn = Object.assign(document.createElement("button"), { textContent: "Get the latest sync" });
+  const folderBtn = Object.assign(document.createElement("button"), { textContent: "Choose mirror folder", hidden: true });
   const lockBtn = Object.assign(document.createElement("button"), { textContent: "Lock" });
   // Aangan as an app on the home screen, with the tree icon, opening in its own window (like Edge/Chrome on the PC)
   const installBtn = Object.assign(document.createElement("button"), { textContent: "Add Aangan to the home screen" });
@@ -94,7 +96,7 @@
       : "In the browser menu (⋮): Add to Home screen, or Install app.";
   });
   showInstall();
-  list.append(info, syncBtn, signBtn, waitLink, installBtn, lockBtn);
+  list.append(info, syncBtn, folderBtn, signBtn, waitLink, installBtn, lockBtn);
   menu.append(menuBtn, list);
   menuBtn.addEventListener("click", (e) => { e.stopPropagation(); menu.classList.toggle("open"); });
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.classList.remove("open"); });
@@ -114,7 +116,8 @@
   }
   window.addEventListener("aangan-status", showInfo);
   function showSignIn(nudge) {
-    signBtn.style.display = AD.ready() ? "none" : "";
+    signBtn.style.display = AD.mode() !== "google" || AD.ready() ? "none" : "";
+    folderBtn.hidden = AD.mode() !== "folder" || !window.showDirectoryPicker;
     if (nudge && !AD.ready()) note.textContent = "Papers need Google sign-in.";
   }
   signBtn.addEventListener("click", async () => {
@@ -125,6 +128,12 @@
     menu.classList.remove("open");
     syncBtn.disabled = true; note.textContent = "Fetching the latest sync…";
     try {
+      if (AD.mode() === "link" && !AD.ready()) {
+        const url = prompt("Enter the direct HTTPS link to index.aan");
+        if (!url) { note.textContent = ""; syncBtn.disabled = false; return; }
+        await AD.chooseLink(url);
+      }
+      if (AD.mode() === "folder" && !AD.ready()) await AD.chooseFolder();
       await AD.signIn();
       await flush();  // what was saved here goes first, so the PC can take it in
       const sealed = await AD.drive.byName("index.aan");
@@ -134,6 +143,10 @@
       await tell({ type: "unlock", key: KEY });
       location.reload();
     } catch (x) { note.textContent = x.message; syncBtn.disabled = false; showSignIn(); }
+  });
+  folderBtn.addEventListener("click", async () => {
+    try { await AD.chooseFolder(); syncBtn.click(); }
+    catch (error) { if (error.name !== "AbortError") note.textContent = error.message; }
   });
   lockBtn.addEventListener("click", lock);
 
@@ -157,6 +170,7 @@
     });
     if (!st.key) return lock();
     KEY = st.key;
+    await AD.restoreSource();
     AD.loadGoogle().catch(() => {});
     showSignIn();
     flush();

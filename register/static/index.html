@@ -913,7 +913,7 @@ function encounterView(e, pid) {
     const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
   } }, "Remove");
-  const sign = clinicUser() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
+  const sign = clinicUser() && canRegister() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
     if (!confirm("Sign this visit note as " + clinicUser().display_name + "?")) return;
     const r = await api(`/api/encounter/${e.id}/sign`, {});
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not sign"]).join("\n"));
@@ -1540,9 +1540,20 @@ async function showSync() {
   const r = await api("/api/mirror");
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Sync is not available."));
   const d = r.data, secs = [];
+  const folder = el("input", { class: "i", value: d.folder || "", placeholder: "Full path to the cloud folder", "aria-label": "Cloud folder path" });
+  const sourceError = el("div", { role: "status" });
+  secs.push(el("section", {}, el("h2", {}, "Sync destination"),
+    el("p", {}, "Google Drive is the default. To use OneDrive or Dropbox, enter the path to the folder their desktop app syncs."),
+    folder, el("div", { class: "row" }, ...[["Use folder", () => folder.value.trim()], ["Use Google Drive", () => ""]].map(([label, value]) =>
+      el("button", { class: "btn", type: "button", disabled: d.state === "running", onclick: async () => {
+        const path = value();
+        if (label === "Use folder" && !path) { sourceError.textContent = "Enter the full folder path."; return; }
+        const result = await api("/api/mirror/source", { folder: path });
+        if (result.ok) showSync(); else sourceError.textContent = (result.data.errors || []).join(" ");
+      } }, label))), sourceError));
   const acct = (await getStatus()).google_account || "";
   const step = (n, title, body, done) => el("section", {}, el("h2", {}, (done ? "✓ " : `${n}. `) + title), ...body);
-  secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
+  if (!d.folder) secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
     : [el("div", {}, "Save the file you downloaded from Google Cloud (the Desktop app client) as ", el("b", {}, "google-client.json"), " in ", el("b", {}, d.data_dir), ", then open this page again."),
        el("div", { class: "muted" }, "Only on this PC: never in Google Drive, e-mail or any AI.")], d.has_client));
   if (d.has_client) secs.push(step(2, "Connect Google Drive", d.connected
@@ -1552,12 +1563,12 @@ async function showSync() {
          const c = await api("/api/mirror/connect"); if (c.ok) { window.open(c.data.url, "_blank"); setTimeout(showSync, 4000); } } }, "Connect Google Drive"),
        el("div", { class: "muted" }, "A Google tab opens; when it says “connected”, come back here.")], d.connected));
   if (d.connected) secs.push(step(3, "Recovery key", [
-    el("div", {}, "Print the recovery key once and keep the paper at home. If this PC is ever lost, it is the only way to open the copies in Google Drive."),
+    el("div", {}, "Print the recovery key once and keep it safe. It is needed to open the locked copy if this PC is lost."),
     el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
-  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Phones and notebooks"),
-    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org/remote/connect/"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
-    el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the code to add a phone"),
-    el("div", { class: "muted", style: "margin-top:6px" }, `A lost phone: in the clinic's Google Account${acct ? " (" + acct + ")" : ""} → Security → Your devices, sign that phone out. It cannot open Aangan without your PIN.`)));
+  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Devices away from the clinic"),
+    el("div", {}, "After Sync, open ", el("b", {}, "clinic.abhilekh.org/remote/"), " on the device and scan or type the code below."),
+    el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the device code"),
+    d.folder ? el("div", {}, "Choose the Aangan mirror folder in Chrome or Edge, or paste a direct read-only link to index.aan.") : null));
   if (d.connected) {
     const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
@@ -1576,8 +1587,8 @@ async function showSync() {
         " · ", pendingWords(x), el("span", { class: "muted" }, " · " + x.reason))))));
     if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
   }
-  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
-    el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),
+  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, d.folder ? "Sync to a folder" : "Sync to Google Drive"),
+    el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync makes a locked copy for working away and for off-site backup."),
     el("div", { class: "muted" }, "If you lose the recovery key, the cloud copy cannot be opened. The register on this PC stays intact."),
     ...secs.filter(Boolean));
   refreshSyncLink();
