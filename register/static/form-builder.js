@@ -28,6 +28,41 @@ const builderTick = (label, current, change) => el("label", { class: "builder-ti
 const builderWords = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const builderFold = (value) => value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
+// "Did you mean?": finds existing questions that sound like what the owner typed, allowing small misspellings,
+// so the clinic does not end up with two questions that mean the same thing.
+function builderEdits(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let before = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = prev; prev = row;
+  }
+  return prev[b.length];
+}
+function builderWordLike(typed, word) {
+  if (word.startsWith(typed) || (typed.length >= 3 && word.includes(typed))) return true;
+  const allowed = typed.length >= 7 ? 2 : typed.length >= 4 ? 1 : 0;
+  return allowed > 0 && builderEdits(typed, word) <= allowed;
+}
+function builderTerms(q) {
+  const synonyms = Array.isArray(q.synonyms) ? q.synonyms : String(q.synonyms || "").split(/[|,]/);
+  return [q.name_en, q.name_ne, ...synonyms].map((t) => builderFold(t || "")).filter(Boolean);
+}
+function builderLooksLike(typed, q) {
+  const query = builderFold(typed || "");
+  if (query.length < 2) return false;
+  const words = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return builderTerms(q).some((term) => {
+    if (term.includes(query)) return true;
+    const termWords = term.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return words.length > 0 && words.every((w) => termWords.some((t) => builderWordLike(w, t)));
+  });
+}
+
 async function productionBuilder(path) {
   if (!path.length) return builderHome();
   const r = await adminApi("/api/admin/builder/" + encodeURIComponent(path[0]));
@@ -323,7 +358,11 @@ function builderEditor(state) {
         step("Move question down", !fixed(section) && index + 1 < section.concepts.length,
           () => moveQuestion(section, q, section, section.concepts[index + 2]?.id || null), "↓"),
       ];
+      const known = state.concepts.some((concept) => concept.id === q.id);
       children = [el("div", { class: "muted" }, questionTypes[q.datatype]),
+        known && el("p", { class: "muted author-meaning" },
+          "Answers already saved under this question stay with it. Change the wording only to say the same thing better. " +
+          "If it should ask something else, remove it and add a new question; old visits keep their answers either way."),
         !["Label", "Calculated"].includes(q.datatype) && builderTick("Required", q.required, (value) => { bind(q, "required")(value); drawCanvas(); }),
         questionOptions(q, preceding(section, q), fixed(section)),
         !fixed(section) && ruleEditor("Show question when", q, preceding(section, q)),
@@ -406,20 +445,38 @@ function builderEditor(state) {
   function questionPicker(section, before) {
     const words = builderInput("", suggest, { "data-insert-question": "", placeholder: "e.g. Sleep quality", required: true });
     const pick = builderSelect(Object.fromEntries(Object.entries(questionTypes).filter(([key]) => key !== "Boolean")), "Text", () => {});
-    const matches = el("div", { class: "row" });
+    const matches = el("div", { class: "stack author-matches", role: "status" });
+    let shown = [], confirmed = "";
+    function onForm() {
+      const here = new Map();
+      for (const s of form.sections) for (const q of s.concepts) if (!q.retired) here.set(q.id, { q, s });
+      return here;
+    }
     function suggest(value) {
-      const query = builderFold(value);
-      const existing = used();
-      matches.replaceChildren(...(query.length < 2 ? [] : state.concepts.filter((q) => {
-        const aliases = Array.isArray(q.synonyms) ? q.synonyms : (q.synonyms || "").split("|");
-        return !existing.has(q.id) && [q.name_en, q.name_ne, ...aliases].some((term) => builderFold(term || "").includes(query));
-      }).slice(0, 5).map((q) => builderBtn("Use existing: " + q.name_en,
-        () => addQuestion(section, structuredClone(q), before)))));
+      confirmed = "";
+      const here = onForm();
+      const found = new Map();
+      for (const { q, s } of here.values()) if (builderLooksLike(value, q)) found.set(q.id, { q, s, here: true });
+      for (const q of state.concepts) if (!found.has(q.id) && !here.has(q.id) && builderLooksLike(value, q)) found.set(q.id, { q });
+      shown = [...found.values()].slice(0, 6);
+      matches.replaceChildren(...(shown.length ? [el("div", { class: "muted" }, "Did you mean?"), el("div", { class: "row" },
+        ...shown.map(({ q, s, here: already }) => already
+          ? builderBtn("Already on this form: " + q.name_en, () => {
+            insertion = null; active = { type: "question", section: s.set, id: q.id }; draw(); focusSelected();
+          })
+          : builderBtn("Use existing: " + q.name_en, () => addQuestion(section, structuredClone(q), before))))] : []));
     }
     return el("form", { class: "author-insert stack", onsubmit: (event) => {
       event.preventDefault();
       const name = words.value.trim();
       if (!name) { words.focus(); return; }
+      if (shown.length && confirmed !== name) {
+        confirmed = name;
+        matches.append(el("div", { class: "errors" },
+          "A question like this already exists. Use it, so answers from every visit stay together. " +
+          "If yours asks something different, press Add new question again."));
+        return;
+      }
       addQuestion(section, { id: builderId("q_"), datatype: pick.value, name_en: name, name_ne: "", answers: [] }, before);
     } }, builderLabel("Add a question", words), builderLabel("Answer type", pick),
       el("div", { class: "row" },

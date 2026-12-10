@@ -198,6 +198,59 @@ def test_production_owner_builds_and_publishes_a_clinic_form(tmp_path):
         formdefs.load(db.connect(":memory:"))
 
 
+def test_did_you_mean_finds_misspelt_and_already_used_questions(tmp_path):
+    """A1: the owner is pointed to an existing question before a second one with the same meaning is made."""
+    from register import db, formdefs
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page()
+            page.set_default_timeout(10_000)
+            page.goto(f"http://127.0.0.1:{httpd.server_port}")
+            page.get_by_label("Full name", exact=True).fill("Test Owner")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("New PIN (6 to 12 digits)", exact=True).fill("483027")
+            page.get_by_label("Repeat PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Create owner account").click()
+            page.get_by_role("link", name="Forms", exact=True).click()
+            page.get_by_role("button", name="Use these", exact=True).click()
+            page.get_by_role("button", name="Create form", exact=True).click()
+            page.get_by_label("Form name in English", exact=True).fill("Review")
+            page.get_by_role("button", name="+ Add question", exact=True).click()
+            box = page.get_by_label("Add a question", exact=True)
+            box.fill("wieght")  # Weight is already in the Vitals section of a new form
+            page.get_by_role("button", name="Already on this form: Weight", exact=True).wait_for()
+            box.fill("blood presure")
+            page.get_by_role("button", name="Already on this form: Systolic BP", exact=True).wait_for()
+            box.fill("cheif complaint")  # not on the form yet: offered from the clinic's questions
+            page.get_by_role("button", name="Use existing: Main complaint", exact=True).wait_for()
+            canvas = page.get_by_label("Form canvas", exact=True)
+            before = canvas.locator(".author-field").count()
+            page.get_by_role("button", name="Add new question", exact=True).click()
+            page.get_by_text("A question like this already exists.", exact=False).wait_for()
+            assert canvas.locator(".author-field").count() == before
+            page.get_by_role("button", name="Use existing: Main complaint", exact=True).click()
+            assert canvas.locator(".author-field.author-selected").get_attribute("data-question") == "chief_complaint"
+            page.get_by_text("Answers already saved under this question stay with it.", exact=False).wait_for()
+            page.get_by_role("button", name="+ Add question", exact=True).last.click()
+            box = page.get_by_label("Add a question", exact=True)
+            box.fill("Sleep quality")  # nothing like it: added at once
+            assert page.locator(".author-matches button").count() == 0
+            page.get_by_role("button", name="Add new question", exact=True).click()
+            assert canvas.locator(".author-field").count() == before + 2
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        formdefs.load(db.connect(":memory:"))
+
+
 def test_the_clinic_screens_on_a_phone(synced):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
