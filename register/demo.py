@@ -95,7 +95,7 @@ PATIENTS = [
      "visits": [], "labs": [("2025-01-20", {"lab_name": "Sample Lab", "creatinine": 1.4, "haemoglobin": 11.2})],
      "paper": ("Prescription / OPD note", "2025-01-22", "Exercises for the knee, twice a day")},
     {"first": ("2025-06-02", {
-        "name": "Ram Bahadur Gurung", "mobile": "9800000044", "sex": "Male", "dob": "1990-11-30", "address_text": "Balaju",
+        "name": "Ram Bahadur Gurung", "mobile": "9800000044", "sex": "Male", "dob": "1990-11-30", "address_text": "Kirtipur",
         "profession": "Shopkeeper", "weight": 74, "height": 168, "sbp": 122, "dbp": 80, "pulse": 72,
         "chief_complaint": "Routine check", "assessment": "SAMPLE note: no complaints."}, None),
      "visits": [], "labs": [], "paper": None},
