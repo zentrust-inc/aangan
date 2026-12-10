@@ -357,6 +357,57 @@ def test_the_clinic_screens_on_a_phone(synced):
         b.close()
 
 
+def test_doctor_can_read_repeating_answers_from_an_old_visit(tmp_path):
+    from register import accounts, db
+
+    dbp = str(tmp_path / "register.db")
+    patient = seed_clinic(dbp)["sita"]
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "pin": "160285", "role": "doctor"})
+    with con:
+        # A visit from before form snapshots, with answers whose original section is gone.
+        visit = con.execute(
+            "INSERT INTO encounters(patient_key, form, date, entered_by, created_at) VALUES (?, ?, ?, ?, ?)",
+            (patient["key"], "retired_form", "2019-06-01", "Archived Visit", "2019-06-01"),
+        ).lastrowid
+        con.executemany(
+            "INSERT INTO entries(encounter_id, concept, row, value, created_at) VALUES (?, ?, ?, ?, ?)",
+            [(visit, "legacy_answer", 1, "Sample first row", "2019-06-01"),
+             (visit, "legacy_answer", 2, "Sample second row", "2019-06-01"),
+             (visit, "legacy_note", 0, "Sample saved note", "2019-06-01")],
+        )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(f"{url}/#p/{patient['id']}")
+            page.get_by_label("Username", exact=True).fill("doctor")
+            page.get_by_label("PIN", exact=True).fill("160285")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            card = page.locator(".enc").filter(has_text="entered by Archived Visit")
+            card.get_by_text("Sample saved note", exact=True).wait_for()
+            assert card.get_by_role("listitem").all_text_contents() == [
+                "legacy_answer: Sample first row", "legacy_answer: Sample second row"
+            ]
+            card.screenshot(path=tmp_path / "legacy-visit-desktop.png")
+            page.set_viewport_size({"width": 390, "height": 844})
+            card.screenshot(path=tmp_path / "legacy-visit-phone.png")
+            card.get_by_role("link", name="Print").click()
+            printable = page.locator(".vpage")
+            for answer in ("Sample saved note", "Sample first row", "Sample second row"):
+                printable.get_by_text(answer, exact=True).wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
 def test_pc_serves_the_same_screens_without_the_phone_parts(tmp_path):
     """On the clinic PC nothing changes: no service worker, nothing hidden."""
     from playwright.sync_api import sync_playwright
