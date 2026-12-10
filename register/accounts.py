@@ -184,28 +184,45 @@ def recover_owner(con, username, pin):
 
 
 def staff_fields(definition, form):
+    """What staff may fill on a new-patient form they are not otherwise allowed: Who, address and vitals."""
     return {q["id"] for section in definition["sections"] for q in section["concepts"]
-            if form == "lab_report" or q.get("class") == "Demographic" or section["set"] in {"identity", "address", "vitals"}}
+            if q.get("class") == "Demographic" or section["set"] in {"identity", "address", "vitals"}}
+
+
+def may_fill(role, form):
+    """Whether this role may record visits with this form. The owner always may; read-only never does."""
+    if role == "owner":
+        return True
+    info = dic.form_info(form) if isinstance(form, str) else None
+    return bool(info and role in dic.ACCESS_ROLES and info["access"].get(role))
+
+
+def registers_only(actor, form):
+    """Staff who are not allowed a new-patient form may still use it to register someone: Who, address and vitals."""
+    return bool(actor and actor["role"] == "staff" and not may_fill("staff", form))
 
 
 def can_save(con, actor, path, body):
-    if not actor or actor["role"] in {"owner", "doctor"}:
+    if not actor or actor["role"] == "owner":
         return True
-    if actor["role"] != "staff":
+    role = actor["role"]
+    if role not in dic.ACCESS_ROLES:
         return False
     parts = path.strip("/").split("/")
     if parts[1] != "encounter" or len(parts) > 3:
-        return False
+        return role == "doctor"  # documents, and withdrawing a visit
     form = body.get("form")
     if len(parts) == 3:
         current = con.execute("SELECT form FROM encounters WHERE id=? AND voided=0", (parts[2],)).fetchone()
-        if not current or current["form"] not in {"lab_report", "vitals_only"}:
-            return False
+        if not current:
+            return role == "doctor"  # the save itself answers "visit not found"
         form = current["form"]
     definition = dic.form(form) if isinstance(form, str) else None
-    if not definition or body.get("rows"):
-        return False
-    if form not in {"lab_report", "vitals_only"} and not (definition.get("kind") == "first" and not body.get("patient_key")):
+    if not definition:
+        return role == "doctor"  # the save itself answers "unknown form"
+    if may_fill(role, form):
+        return True
+    if role != "staff" or len(parts) != 2 or definition.get("kind") != "first" or body.get("patient_key") or body.get("rows"):
         return False
     values = body.get("values") or {}
     return isinstance(values, dict) and set(values).issubset(staff_fields(definition, form))

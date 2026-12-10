@@ -860,7 +860,7 @@ function encounterView(e, pid) {
   return el("div", { class: "enc" },
     el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
       `${e.form_schema?.label_en || formLabel(e.form)} · entered by ${e.entered_by}`),
-      (clinician() || staffAccount() && ["vitals_only", "lab_report"].includes(e.form))
+      mayFill(e.form)
         ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
       el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
       clinician() ? voidBtn : null, sign),
@@ -1325,10 +1325,12 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
   }
   const form = preview || enc?.form_schema || await getForm(formName);
   if (!form || !form.sections) return $("#main").replaceChildren(el("div", { class: "empty" }, "Form not found."));
-  if (staffAccount() && formName !== "lab_report" && formName !== "vitals_only" && (enc || patient || form.kind !== "first"))
-    return $("#main").replaceChildren(el("div", { class: "empty" }, "Staff can register patients and enter vitals or lab reports."));
-  const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
   await getFormList();
+  if (!preview && !mayFill(formName) && !(staffAccount() && !enc && !patient && form.kind === "first"))
+    return $("#main").replaceChildren(el("div", { class: "empty" },
+      "Your account cannot fill in this form. The clinic owner chooses who can, in Forms."));
+  const limited = !preview && registersOnly(formName);
+  const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
   const fl = form.label_en && !["first_visit", "follow_up"].includes(formName) ? ` (${form.label_en})` : "";
   const isLab = formName === "lab_report";
   const title = preview ? `Preview · ${form.label_en || "New form"}` : isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
@@ -1341,7 +1343,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
   const secs = [], managed = [];
   for (const sec of form.sections) {
     const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null)
-      && (!staffAccount() || formName === "lab_report" || c.class === "Demographic" || ["identity", "address", "vitals"].includes(sec.set)));
+      && (!limited || c.class === "Demographic" || ["identity", "address", "vitals"].includes(sec.set)));
     if (!cs.length) continue;
     if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
     const [en, ne] = sec.en ? [sec.en, sec.ne] : sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);
@@ -1510,9 +1512,7 @@ async function showSync() {
 
 // ---------------- choosing a form ----------------
 function visitButtons(pid) {
-  const forms = (FORMLIST || []).filter((f) => f.kind === "visit");
-  if (staffAccount()) return forms.filter((f) => f.name === "vitals_only")
-    .map((f) => el("a", { class: "btn primary", href: `#visit/${pid}/${f.name}` }, "+ " + f.label_en));
+  const forms = (FORMLIST || []).filter((f) => f.kind === "visit" && mayFill(f.name));
   if (!forms.length) return [];
   if (forms.length === 1 && forms[0].name !== "follow_up")
     return [el("a", { class: "btn primary", href: `#visit/${pid}/${forms[0].name}` }, "+ " + forms[0].label_en)];
@@ -1522,7 +1522,7 @@ function visitButtons(pid) {
 }
 async function pickNewForm() {
   document.body.classList.add("patient");
-  const forms = (await getFormList()).filter((f) => f.kind === "first");
+  const forms = (await getFormList()).filter((f) => f.kind === "first" && (staffAccount() || mayFill(f.name)));
   if (forms.length <= 1) return showForm(forms.length ? forms[0].name : "first_visit", {});
   $("#main").replaceChildren(el("div", { class: "back", onclick: () => history.back() }, "← back"),
     el("h2", { class: "p-name", style: "margin-top:10px" }, "New patient"),

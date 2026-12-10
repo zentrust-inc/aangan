@@ -25,6 +25,7 @@ const builderSelect = (choices, current, change) =>
     ...Object.entries(choices).map(([value, title]) => option(value, title, current)));
 const builderTick = (label, current, change) => el("label", { class: "builder-tick" },
   el("input", { type: "checkbox", checked: current, onchange: (event) => change(event.target.checked) }), label);
+const whoFills = (access) => ["Owner", access.doctor && "Doctors", access.staff && "Staff"].filter(Boolean).join(", ");
 const builderWords = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const builderFold = (value) => value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
@@ -93,7 +94,7 @@ async function builderHome() {
       ...data.forms.map((form) => el("div", { class: "item" },
         el("div", { class: "grow" }, el("b", {}, form.label_en), el("div", { class: "muted" },
           [form.draft ? "Draft" : "", form.version ? "Published version " + form.version : (form.draft ? "" : "As installed"),
-            form.retired ? "Out of use" : ""].filter(Boolean).join(" · "))),
+            form.retired ? "Out of use" : "", form.access ? "Filled by: " + whoFills(form.access) : ""].filter(Boolean).join(" · "))),
         el("a", { class: "btn small", href: "#admin/builder/" + form.name, "aria-label": "Edit " + form.label_en }, "Edit")))),
     el("section", {}, el("h3", {}, "New form"), el("div", { class: "grid" },
       builderLabel("Visit type", kind), builderLabel("Start from", copy)),
@@ -286,6 +287,19 @@ function builderEditor(state) {
         "aria-label": "Question in Nepali", placeholder: "प्रश्न नेपालीमा", onfocus: setFocus }),
       face);
   }
+  // Who may record visits with this form. Saved with the form, so a change is a draft until published.
+  function accessSettings() {
+    form.access = form.access || { doctor: true, staff: false };
+    const tick = (role, label) => builderTick(label, Boolean(form.access[role]), (value) => {
+      form.access = { ...form.access, [role]: value }; mark();
+    });
+    return el("fieldset", { class: "author-access", "data-access": "" },
+      el("legend", {}, "Who can fill in this form"),
+      tick("doctor", "Doctors"), tick("staff", "Staff"),
+      el("p", { class: "muted" }, "The owner always can. Read-only accounts never can. Everyone who signs in can still read saved visits."),
+      form.kind === "first" ? el("p", { class: "muted" },
+        "Without Staff ticked, staff can still use this form to register a new patient: Who, address and vitals only.") : null);
+  }
   function formTitle() {
     return el("div", { class: "author-form-title" },
       builderInput(form.label_en, bind(form, "label_en"), { class: "author-inline author-title", "aria-label": "Form name in English",
@@ -389,7 +403,7 @@ function builderEditor(state) {
           }))];
     } else {
       children = [builderTick("In use after publishing", !form.retired, (value) => bind(form, "retired")(!value)),
-        whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
+        accessSettings(), whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
         builderBtn("Export definition", () => commitAction(exported)), publishedHistory()];
     }
     inspector.replaceChildren(el("div", { class: "author-block-head" }, el("span", { class: "author-kind" },

@@ -616,3 +616,94 @@ def test_owner_writes_a_bmi_formula_by_question_names_and_a_visit_shows_it(tmp_p
         httpd.server_close()
         con.close()
         formdefs.load(db.connect(":memory:"))
+
+
+def test_owner_chooses_who_fills_each_form_and_each_role_sees_only_those(tmp_path):
+    """B3: the owner gives Follow-up to staff and takes it from doctors; the screens and the server both follow."""
+    from register import db
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+
+    def sign_in(browser, username, pin):
+        page = browser.new_context().new_page()
+        page.set_default_timeout(10_000)
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    def open_patient(page):
+        page.locator("#q").fill("Sita Maharjan")
+        page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+        page.locator(".p-name").filter(has_text="Sita Maharjan").wait_for()
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            owner = browser.new_page()
+            owner.set_default_timeout(10_000)
+            owner.goto(url)
+            owner.get_by_label("Full name", exact=True).fill("Test Owner")
+            owner.get_by_label("Username", exact=True).fill("owner")
+            owner.get_by_label("New PIN (6 to 12 digits)", exact=True).fill("483027")
+            owner.get_by_label("Repeat PIN", exact=True).fill("483027")
+            owner.get_by_role("button", name="Create owner account").click()
+            owner.locator("#q").wait_for()
+            from register import accounts
+            first = accounts.users(con)[0]
+            for username, role, pin in (("staff", "staff", "105739"), ("doctor", "doctor", "160285")):
+                accounts.create(con, first, {"username": username, "display_name": "Test " + role.capitalize(),
+                                             "role": role, "pin": pin})
+            owner.get_by_role("link", name="Forms", exact=True).click()
+            owner.get_by_role("button", name="Use these", exact=True).click()
+            owner.get_by_role("link", name="Edit Follow-up visit", exact=True).click()
+            inspector = owner.get_by_label("Form properties", exact=True)
+            who = inspector.locator("[data-access]")
+            assert who.get_by_role("checkbox", name="Doctors", exact=True).is_checked()
+            assert not who.get_by_role("checkbox", name="Staff", exact=True).is_checked()
+            who.get_by_role("checkbox", name="Staff", exact=True).check()
+            who.get_by_role("checkbox", name="Doctors", exact=True).uncheck()
+            owner.get_by_role("button", name="Save draft", exact=True).click()
+            owner.get_by_text("Draft saved.", exact=True).wait_for()
+            # a draft changes nothing until it is published
+            assert {f["name"]: f["access"] for f in owner.request.get(url + "/api/forms").json()}["follow_up"]["staff"] is False
+            owner.once("dialog", lambda dialog: dialog.accept())
+            with owner.expect_response(lambda r: r.url.endswith("/api/admin/builder/publish")) as published:
+                owner.get_by_role("button", name="Publish", exact=True).click()
+            assert published.value.ok, published.value.json()
+            owner.goto(url + "/#admin/builder")
+            owner.get_by_text("Filled by: Owner, Staff", exact=False).first.wait_for()
+
+            staff = sign_in(browser, "staff", "105739")
+            open_patient(staff)
+            assert staff.get_by_role("link", name="+ Vitals only", exact=True).is_visible()
+            staff.get_by_role("link", name="+ Follow-up visit", exact=True).click()
+            staff.get_by_role("heading", name="New visit · Sita Maharjan", exact=False).wait_for()
+            staff.get_by_role("button", name="Save", exact=True).click()
+            entry = staff.locator(".enc").filter(has_text="Follow-up visit · entered by Test Staff")
+            entry.wait_for()
+            assert entry.get_by_role("link", name="Edit", exact=True).is_visible()
+
+            doctor = sign_in(browser, "doctor", "160285")
+            open_patient(doctor)
+            assert doctor.get_by_role("link", name="+ Follow-up visit", exact=True).count() == 0
+            entry = doctor.locator(".enc").filter(has_text="Follow-up visit · entered by Test Staff")
+            assert entry.get_by_role("link", name="Edit", exact=True).count() == 0
+            assert entry.get_by_role("button", name="Sign note", exact=True).is_visible()  # signing stays the doctor's
+            assert entry.get_by_role("link", name="Print", exact=True).is_visible()        # reading stays open to all
+            pid = doctor.evaluate("location.hash").split("/")[-1]
+            doctor.goto(url + f"/#visit/{pid}/follow_up")
+            doctor.get_by_text("Your account cannot fill in this form.", exact=False).wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        from register import formdefs
+        formdefs.load(db.connect(":memory:"))

@@ -66,7 +66,7 @@ def _public_definition(name):
     sections = info.get("schema")
     if sections is None:
         sections = [_library_section(k) for k in info["items"]]
-    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired")} | {"sections": sections}
+    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired", "access")} | {"sections": sections}
 
 
 def workspace(con, name=None):
@@ -93,7 +93,9 @@ def blank(kind="visit", copy_from=None, label=""):
     sections = deepcopy(source["sections"]) if source else [_library_section("identity" if kind == "first" else "vitals")]
     if kind == "first" and not any(s["set"] == "identity" for s in sections):
         sections.insert(0, _library_section("identity"))
-    return {"name": _new_id("f_"), "label_en": label, "label_ne": "", "kind": kind, "retired": False, "sections": sections}
+    access = dict(source["access"]) if source else dic.default_access("")
+    return {"name": _new_id("f_"), "label_en": label, "label_ne": "", "kind": kind, "retired": False, "access": access,
+            "sections": sections}
 
 
 def api_get(con, parts, query):
@@ -284,7 +286,8 @@ def normalize(definition):
     if kind == "first" and "identity" not in keys:
         raise ValueError("A new patient form needs the Who section.")
     return {"name": name, "label_en": label, "label_ne": _text(definition.get("label_ne"), 80),
-            "kind": kind, "retired": bool(definition.get("retired")), "sections": sections}
+            "kind": kind, "retired": bool(definition.get("retired")),
+            "access": dic.clean_access(name, definition.get("access")), "sections": sections}
 
 
 def _check_publication(name, expected):
@@ -313,7 +316,7 @@ def save_draft(con, definition, revision, actor, expected=None):
 def _publish(con, form, actor, note, discard_draft=True):
     form = normalize(form)
     name = form["name"]
-    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired")}
+    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired", "access")}
     payload.update(items=[s["set"] for s in form["sections"]], schema=form["sections"])
     if formdefs._leaves_no_new_patient_form(name, payload) and not (
         payload["kind"] == "first" and not payload["retired"] and "identity" in payload["items"]
@@ -352,13 +355,15 @@ def restore(con, name, version, actor):
     if version == 0 and name in dic.BASE_FORMS:
         en, ne, kind = dic.BASE_FORMS[name]
         items = dic._base_form_items(name)
-        form.update(label_en=en, label_ne=ne, kind=kind, retired=False, sections=[_library_section(k) for k in items])
+        form.update(label_en=en, label_ne=ne, kind=kind, retired=False, access=dic.default_access(name),
+                    sections=[_library_section(k) for k in items])
     else:
         row = con.execute("SELECT data FROM dict_versions WHERE kind='form' AND key=? AND version=?", (name, version)).fetchone()
         if not row:
             raise ValueError("Form version not found.")
         data = json.loads(row["data"])
         form.update({k: data[k] for k in ("label_en", "label_ne", "kind", "retired")})
+        form["access"] = dic.clean_access(name, data.get("access"))
         form["sections"] = data.get("schema") or [_library_section(k) for k in data["items"]]
     return _publish(con, form, actor, f"Restored version {version}", discard_draft=False)
 

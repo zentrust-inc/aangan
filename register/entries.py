@@ -88,7 +88,7 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
 
     clean, errors, hidden, fields = [], [], set(), {}
     if definition.get("managed"):
-        permitted = accounts.staff_fields(definition, form_name) if actor and actor["role"] == "staff" else None
+        permitted = accounts.staff_fields(definition, form_name) if accounts.registers_only(actor, form_name) else None
         values, rows, hidden, errors = builder.visit_values(definition["sections"], payload.get("values") or {},
                                                             payload.get("rows") or {}, permitted)
         if errors:
