@@ -16,11 +16,12 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import seed_clinic  # noqa: E402
+from register.app import browser as windows_browser
 from register import builder, db, entries, formdefs, server  # noqa: E402
 from register import dictionary as dic  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
+CHROME = windows_browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 NODE = shutil.which("node")
 TEMPLATES = {t["label_en"]: t["package"] for t in builder.templates()}
 
@@ -48,7 +49,7 @@ console.log(JSON.stringify(ctx.visitPageModel(enc, { concepts, form, date: (d) =
 """
     done = subprocess.run([NODE, "-e", script, str(ROOT / "register/static/visit-page.js")],
                           input=json.dumps([enc, dic.concepts(), form], ensure_ascii=False),
-                          capture_output=True, text=True, check=True)
+                          capture_output=True, encoding="utf-8", check=True)
     return json.loads(done.stdout)
 
 
