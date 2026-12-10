@@ -223,7 +223,7 @@ if (window.DEMO) {
   @media print {
     @page { size: A4; margin: 14mm; }
     body.printing { background: #fff; }
-    body.printing header, body.printing .vpage-bar, body.printing .rmenu, body.printing .waiting { display: none !important; }
+    body.printing #screen-help, body.printing header, body.printing .vpage-bar, body.printing .rmenu, body.printing .waiting { display: none !important; }
     body.printing .wrap { max-width: none; padding: 0; margin: 0; }
     body.printing .vpage { border: 0; padding: 0; margin: 0; max-width: none; border-radius: 0; font-size: 11pt; }
     .vpage th, .vpage td, .vpage .vp-row { font-size: 10.5pt; } .vpage .vp-foot { font-size: 9.5pt; }
@@ -235,6 +235,15 @@ if (window.DEMO) {
   .form-preview-phone .grid { grid-template-columns: 1fr; }
   .clinic-sign-in { max-width: 430px; margin: 16px auto; }
   .clinic-account-link { position: absolute; right: 0; top: 44px; color: var(--accent); font-size: 13px; }
+  #screen-help { color: var(--fg); margin: 8px 0; max-width: 680px; }
+  #screen-help summary { color: var(--accent); cursor: pointer; width: fit-content; }
+  #screen-help p { margin: 6px 0; }
+  #screen-help a { color: var(--accent); }
+  #screen-help small { color: var(--muted); }
+  .first-day-guide h1 { margin: 0 0 12px; }
+  .first-day-guide h2 { font-size: 1em; margin: 0; }
+  .first-day-guide li { margin-bottom: 10px; break-inside: avoid; }
+  .first-day-guide p { margin: 2px 0; }
   .app-about { margin: 24px 0 10px; font-size: 13px; }
   .app-about summary { cursor: pointer; }
   body.printing .app-about { display: none; }
@@ -361,6 +370,7 @@ if (window.DEMO) {
     <div class="tabs" id="tabs"></div>
     <div class="hint" id="hint"></div>
   </header>
+  <details id="screen-help" hidden></details>
   <main id="main"></main>
   <details class="muted app-about">
     <summary>About Aangan <span lang="ne">· आँगनबारे</span></summary>
@@ -379,6 +389,7 @@ if (window.DEMO) {
 <script src="/visit-page.js"></script>
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
+<script src="/screen-help.js"></script>
 <script src="/remote/jsQR.js"></script>
 <script src="/abhilekh-share.js"></script>
 <script src="/medicine-information.js"></script>
@@ -514,8 +525,10 @@ async function route() {
   getStatus();
   await bsReady;
   const h = location.hash.slice(1);
+  screenHelp(h);
   if (document.body.dataset.lang !== "both") setLang("both");
-  document.body.classList.remove("has-q", "patient", "printing");
+  document.body.classList.remove("has-q", "patient", "printing", "first-day");
+  if (h === "first-day") return showFirstDay();
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
   if (h.startsWith("print/")) { const [, pid, eid] = h.split("/"); return showVisitPage(pid, eid); }

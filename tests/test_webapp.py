@@ -1020,3 +1020,44 @@ def test_owner_sees_installed_version_after_signing_in(tmp_path, width):
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_owner_opens_help_and_the_first_day_guide(tmp_path, width):
+    from register import accounts, db
+
+    path = tmp_path / "register.db"
+    con = db.connect(path)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE Owner", "pin": "483027"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+        con, threading.Lock(), db_path=str(path), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/")
+            panel = page.locator("#screen-help")
+            panel.locator("summary").click()
+            panel.get_by_text("Sign in with your username and PIN.", exact=False).wait_for()
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#synclink").click()
+            page.get_by_role("heading", name="Backup copies").wait_for()
+            panel.locator("summary").click()
+            panel.get_by_text("Choose Sync now", exact=False).wait_for()
+            assert panel.locator("p[lang=ne][data-translation-review=pending]").is_visible()
+            panel.get_by_role("link", name="Your first day with Aangan").click()
+            page.get_by_role("heading", name="Your first day with Aangan").wait_for()
+            assert page.locator(".first-day-guide li").count() == 7
+            page.emulate_media(media="print")
+            assert not page.get_by_role("button", name="Print or save as PDF").is_visible()
+            pdf = page.pdf(prefer_css_page_size=True)
+            assert pdf.count(b"/Type /Page\n") == 1
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
