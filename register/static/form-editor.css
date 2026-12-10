@@ -1,7 +1,7 @@
 /* The clinic owner edits on the canvas and uses the inspector for field settings. */
 .visual-author { --author-sticky: 78px; }
 body:has(.visual-author) .wrap { max-width: 1320px; }
-body.patient:has(.visual-author) > .wrap > header { position: relative; top: auto; }
+body.patient:has(.visual-author, .builder-page) > .wrap > header { position: relative; top: auto; }
 .visual-author [hidden] { display: none !important; }
 .author-toolbar {
   position: sticky;

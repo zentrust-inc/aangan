@@ -53,7 +53,7 @@ def test_demo_owner_sees_the_usual_forms_to_add(tmp_path):
     r = s.handle("GET", "/api/admin/builder", headers={"X-Admin-Token": tok})
     assert r["status"] == 200, r
     labels = [t["label_en"] for t in json.loads(r["body"])["templates"]]
-    assert labels == ["Diabetes symptoms checklist", "Family history", "Habits checklist"]
+    assert labels == ["Diabetes symptoms checklist", "Family history", "Follow-up visit", "Habits checklist", "New patient", "Vitals only"]
 
 
 def test_demo_reports_count_the_made_up_clinic(tmp_path):

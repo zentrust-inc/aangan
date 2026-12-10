@@ -94,12 +94,16 @@ Open **Forms** as the owner. Start with the usual forms or with the New patient 
 published form, or import an `aangan.form.v1` file. Add bilingual sections and questions, reorder them, and
 preview the draft at phone or PC width. Question types include text, number, date, single choice, yes/no,
 checklist, labels, and calculated numbers. Visibility rules reference earlier fields. You can also add repeating
-sections. The Family history, Habits, and Diabetes symptoms templates can be imported as drafts.
+sections.
+
+- **Add from the library** shows the six forms bundled with the app. Review the author, licence and
+  description before opening a form as a draft. The library works offline and updates with Aangan.
 
 - **Save draft** keeps work in the clinic database. **Publish** puts the version in use for new visits.
   **Put back** republishes an earlier version. A visit made with a published form keeps the form it used.
 - Form files contain definitions only. Export an in-progress form from the editor, or reuse an imported
-  question with the same meaning. Use a new question when its meaning or unit changes.
+  question with the same meaning. Use **Sharing details** to set the author, licence and description before export.
+  The default for the form definition is CC BY 4.0. Standard codes carry their own terms.
 - Set or clear a question’s LOINC code and a choice’s optional ICD-10 code in **Question settings**.
   ICD-10 fields start blank. The codes travel with exported forms and stay with the version used to record a visit.
 - Staff register patients and record vitals or lab reports. Doctors and owners can edit and sign clinical

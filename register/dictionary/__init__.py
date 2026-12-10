@@ -128,7 +128,7 @@ def form_info(name: str) -> dict | None:
     en, ne, kind = BASE_FORMS.get(name, (name.replace("_", " ").capitalize(), "", "internal" if name in INTERNAL_FORMS else "visit"))
     info = {"name": name, "label_en": en, "label_ne": ne, "kind": kind, "version": 0, "retired": False, "items": base}
     if o:
-        info.update({k: o[k] for k in ("label_en", "label_ne", "kind", "retired", "items") if k in o})
+        info.update({k: o[k] for k in ("label_en", "label_ne", "kind", "retired", "items", "metadata") if k in o})
     # the lab report is filled by the app for doctors and staff alike; it has no setting
     info["access"] = default_access(name) if name in INTERNAL_FORMS else clean_access(name, (o or {}).get("access"))
     if o:

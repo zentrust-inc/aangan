@@ -256,6 +256,11 @@
           }
         ]
       }
-    ]
+    ],
+    "metadata": {
+      "author": "Aangan project",
+      "licence": "CC BY 4.0",
+      "description": "Record tobacco, alcohol and betel nut use, including smoking pack-years."
+    }
   }
 }

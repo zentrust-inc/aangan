@@ -119,6 +119,11 @@
           }
         ]
       }
-    ]
+    ],
+    "metadata": {
+      "author": "Aangan project",
+      "licence": "CC BY 4.0",
+      "description": "Record symptoms as reported and when they started."
+    }
   }
 }

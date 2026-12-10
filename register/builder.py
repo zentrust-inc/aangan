@@ -5,7 +5,7 @@ from copy import deepcopy
 import datetime as dt
 import json
 import math
-import os
+from pathlib import Path
 import re
 import secrets
 
@@ -33,18 +33,31 @@ def _valid_code(code):
     return isinstance(code, str) and CODE.fullmatch(code) and code not in {"constructor", "prototype"}
 
 
-TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dictionary", "templates")
+FORM_LIBRARY = Path(__file__).resolve().parents[1] / "forms" / "library"
+FORM_SUFFIX = ".aangan.form.v1.json"
+
+
+def _metadata(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    return {"author": _text(raw.get("author"), 120),
+            "licence": _text(raw.get("licence"), 100) or "CC BY 4.0",
+            "description": _text(raw.get("description"), 300)}
+
+
+def _installed_metadata(name):
+    path = FORM_LIBRARY / (name + FORM_SUFFIX)
+    return _metadata(json.loads(path.read_text(encoding="utf-8"))["form"].get("metadata") if path.is_file() else None)
 
 
 def templates():
-    """The usual forms a clinic adds by choice: forms built in the builder and exported, kept as data files."""
+    """The bundled form library, available without a network connection."""
     found = []
-    for file in sorted(os.listdir(TEMPLATES)) if os.path.isdir(TEMPLATES) else []:
-        if file.endswith(".aangan.form.v1.json"):
-            with open(os.path.join(TEMPLATES, file), encoding="utf-8") as f:
-                package = json.load(f)
-            found.append({"label_en": package["form"]["label_en"], "label_ne": package["form"].get("label_ne", ""), "package": package})
-    return found
+    for path in sorted(FORM_LIBRARY.glob("*" + FORM_SUFFIX)):
+        package = json.loads(path.read_text(encoding="utf-8"))
+        form = package["form"]
+        found.append({"label_en": form["label_en"], "label_ne": form.get("label_ne", ""),
+                      "metadata": _metadata(form.get("metadata")), "package": package})
+    return sorted(found, key=lambda item: item["label_en"].casefold())
 
 
 def catalog():
@@ -69,7 +82,9 @@ def _public_definition(name):
     sections = info.get("schema")
     if sections is None:
         sections = [_library_section(k) for k in info["items"]]
-    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired", "access")} | {"sections": sections}
+    metadata = _installed_metadata(name) if info["version"] == 0 and name in dic.BASE_FORMS else _metadata(info.get("metadata"))
+    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired", "access")} | {
+        "sections": sections, "metadata": metadata}
 
 
 def workspace(con, name=None):
@@ -84,7 +99,9 @@ def workspace(con, name=None):
     published = _public_definition(name)
     if not draft and not published:
         return {"errors": ["Form not found."]}
-    return {"definition": json.loads(draft["data"]) if draft else published, "revision": draft["revision"] if draft else 0,
+    definition = json.loads(draft["data"]) if draft else published
+    definition["metadata"] = _metadata(definition.get("metadata"))
+    return {"definition": definition, "revision": draft["revision"] if draft else 0,
             "published": dic.form_info(name)["version"] if published else None,
             "history": [{k: v for k, v in h.items() if k != "data"} for h in formdefs.history(con, "form", name)],
             "concepts": catalog(), "sections": formdefs.library()}
@@ -98,7 +115,7 @@ def blank(kind="visit", copy_from=None, label=""):
         sections.insert(0, _library_section("identity"))
     access = dict(source["access"]) if source else dic.default_access("")
     return {"name": _new_id("f_"), "label_en": label, "label_ne": "", "kind": kind, "retired": False, "access": access,
-            "sections": sections}
+            "sections": sections, "metadata": source["metadata"] if source else _metadata(None)}
 
 
 def api_get(con, parts, query):
@@ -311,7 +328,8 @@ def normalize(definition):
         raise ValueError("A new patient form needs the Who section.")
     return {"name": name, "label_en": label, "label_ne": _text(definition.get("label_ne"), 80),
             "kind": kind, "retired": bool(definition.get("retired")),
-            "access": dic.clean_access(name, definition.get("access")), "sections": sections}
+            "access": dic.clean_access(name, definition.get("access")), "sections": sections,
+            "metadata": _metadata(definition.get("metadata"))}
 
 
 def _check_publication(name, expected):
@@ -340,7 +358,7 @@ def save_draft(con, definition, revision, actor, expected=None):
 def _publish(con, form, actor, note, discard_draft=True):
     form = normalize(form)
     name = form["name"]
-    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired", "access")}
+    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired", "access", "metadata")}
     payload.update(items=[s["set"] for s in form["sections"]], schema=form["sections"])
     if formdefs._leaves_no_new_patient_form(name, payload) and not (
         payload["kind"] == "first" and not payload["retired"] and "identity" in payload["items"]
@@ -380,7 +398,7 @@ def restore(con, name, version, actor):
         en, ne, kind = dic.BASE_FORMS[name]
         items = dic._base_form_items(name)
         form.update(label_en=en, label_ne=ne, kind=kind, retired=False, access=dic.default_access(name),
-                    sections=[_library_section(k) for k in items])
+                    sections=[_library_section(k) for k in items], metadata=_installed_metadata(name))
     else:
         row = con.execute("SELECT data FROM dict_versions WHERE kind='form' AND key=? AND version=?", (name, version)).fetchone()
         if not row:
@@ -389,6 +407,7 @@ def restore(con, name, version, actor):
         form.update({k: data[k] for k in ("label_en", "label_ne", "kind", "retired")})
         form["access"] = dic.clean_access(name, data.get("access"))
         form["sections"] = data.get("schema") or [_library_section(k) for k in data["items"]]
+        form["metadata"] = _metadata(data.get("metadata"))
     return _publish(con, form, actor, f"Restored version {version}", discard_draft=False)
 
 
