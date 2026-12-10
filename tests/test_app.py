@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import seed_clinic  # noqa: E402
 from register import app, mirror, server  # noqa: E402
 
-CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
+CHROME = app.browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 
 
 @pytest.fixture()

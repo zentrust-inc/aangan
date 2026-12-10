@@ -100,7 +100,7 @@ const out = JSON.parse(fs.readFileSync(0, "utf8")).map(([text, values]) => {
 console.log(JSON.stringify(out));
 """
     done = subprocess.run(["node", "-e", script, str(ROOT / "register/static/visit-form.js")],
-                          input=json.dumps(CASES), capture_output=True, text=True, check=True)
+                          input=json.dumps(CASES), capture_output=True, encoding="utf-8", check=True)
     assert json.loads(done.stdout) == [python(text, values) for text, values in CASES]
 
 

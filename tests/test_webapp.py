@@ -12,12 +12,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fixtures import make_jpg, seed_clinic  # noqa: E402
+from register.app import browser as windows_browser
 from register import mirror, server  # noqa: E402
 from register import outbox as outbox_mod  # noqa: E402
 from test_mirror import FakeDrive  # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "register", "static")
-CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
+CHROME = windows_browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 playwright = pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.skipif(not CHROME, reason="no browser here")
 
