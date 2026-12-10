@@ -34,16 +34,21 @@ window.AANGAN_DRIVE = {
 
 
 @pytest.fixture()
-def synced(tmp_path):
+def synced(tmp_path, request):
     import base64
 
-    from register import db as dbm
+    from register import accounts, db as dbm, remote_access
     from register import documents
     dbp = str(tmp_path / "Register" / "register.db")
     os.makedirs(os.path.dirname(dbp))
     info = seed_clinic(dbp)
     docs_dir = os.path.join(os.path.dirname(dbp), "documents")
     con = dbm.connect(dbp)
+    grant = None
+    if role := getattr(request, "param", None):
+        owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+        user = accounts.create(con, owner, {"username": "remote", "display_name": "Test Clinician", "pin": "160285", "role": role})
+        grant = remote_access.issue(con, owner, user["id"])
     jpg = open(make_jpg(str(tmp_path / "p.jpg")), "rb").read()
     assert not documents.add(con, docs_dir, {"patient_key": info["sita"]["key"], "doc_type": "Lab report", "date_written": "2022-03-09",
                                              "entered_by": "Test Nurse", "pages": [{"name": "p.jpg", "data": base64.b64encode(jpg).decode()}]}).get("errors")
@@ -101,7 +106,8 @@ def synced(tmp_path):
 
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    yield {"url": f"http://localhost:{httpd.server_port}/", "key": key, "drive": drive, "dbp": dbp, "by_name": by_name}
+    yield {"url": f"http://localhost:{httpd.server_port}/", "key": key, "drive": drive, "dbp": dbp,
+           "by_name": by_name, "code": mirror.device_code(key, grant) if grant else None}
     httpd.shutdown()
 
 
@@ -110,10 +116,10 @@ def menu(pg, item):
     pg.click(f".rmenu >> text={item}")
 
 
-def enrol(pg, url, key):
+def enrol(pg, url, key, code=None):
     pg.goto(url + "remote/")
     pg.click("text=Type the recovery key")
-    pg.fill("textarea", mirror.recovery_text(key))
+    pg.fill("textarea", code or mirror.recovery_text(key))
     pg.click("text=Next")
     pins = pg.locator("input.pin")
     pins.nth(0).fill("2468")
@@ -986,3 +992,41 @@ def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("synced", ["doctor"], indirect=True)
+def test_remote_doctor_sees_copy_time_and_can_queue_signature(synced, tmp_path):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        ctx.add_init_script(FAKE)
+        page = ctx.new_page()
+        enrol(page, synced["url"], synced["key"], synced["code"])
+        page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        page.locator("#q").fill("Sita Maharjan")
+        page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+        assert page.get_by_role("link", name="Reports", exact=True).is_visible()
+        assert page.get_by_role("button", name="Remove", exact=True).count() == 0
+        page.once("dialog", lambda d: d.accept())
+        page.get_by_role("button", name="Sign note", exact=True).first.click()
+        page.get_by_text("Signature for a visit note", exact=False).wait_for()
+        envelope = page.evaluate("""async () => {
+          const key = await AL.unlock('2468');
+          const name = (await AL.store.keys()).find((k) => k.startsWith('out:'));
+          return AL.openJson(key, (await AL.store.get(name)).sealed, 'outbox/' + name.slice(4));
+        }""")
+        from register import db, remote_access
+        with db.connect(synced["dbp"]) as con:
+            note, signed_by = remote_access.verified_note(con, envelope)
+        assert note["path"].endswith("/sign") and signed_by["display_name"] == "Test Clinician"
+        assert page.evaluate("""async () => (await fetch('/api/encounter/1/void', {method:'POST', body:'{}'})).status""") == 400
+        for width in (1280, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.screenshot(path=tmp_path / f"remote-{width}.png")
+        if os.path.isfile(os.path.join(STATIC, "demo", "build", "register.json")):
+            page.get_by_role("link", name="Reports", exact=True).click()
+            page.get_by_role("button", name="All time", exact=True).click()
+            page.get_by_role("button", name="Show", exact=True).click()
+            page.get_by_text("Patients seen", exact=True).first.wait_for()
+            page.get_by_text("Sita Maharjan", exact=True).wait_for(timeout=45000)
+        browser.close()

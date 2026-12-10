@@ -7,6 +7,19 @@
 (function () {
   const LOCK_AFTER_MS = 10 * 60 * 1000;
   let KEY = null;
+  let reportWorker;
+  let reportId = 0;
+  function report(args, reply) {
+    reportWorker ||= new Worker("/remote/report-worker.js", { type: "module" });
+    const id = ++reportId;
+    const done = ({ data }) => {
+      if (data.id !== id) return;
+      reportWorker.removeEventListener("message", done);
+      reply(data);
+    };
+    reportWorker.addEventListener("message", done);
+    reportWorker.postMessage({ id, args });
+  }
   const sw = navigator.serviceWorker;
   const tell = (msg) => new Promise((res) => {
     if (!sw.controller) return res({});
@@ -18,6 +31,7 @@
     if (m.type === "ping") return reply({ bridge: true });
     if (m.type === "need-key") return reply({ key: KEY });
     if (m.type === "flush") { reply({ ok: true }); return flush(); }
+    if (m.type === "report") return report(m.args, reply);
     if (m.type === "fetch-file") {
       if (!AD.ready()) { showSignIn(true); return reply({ needSignIn: true }); }
       try {
@@ -55,7 +69,7 @@
     waitLink.textContent = words;
     waitNote.textContent = words;
   }
-  function lock() { tell({ type: "lock" }).finally(() => location.replace("/remote/")); }
+  function lock() { reportWorker?.terminate(); tell({ type: "lock" }).finally(() => location.replace("/remote/")); }
 
   // the phone's few extras, in one ⋯ menu in the corner; a line under the search box only when something needs doing
   const menu = Object.assign(document.createElement("div"), { className: "rmenu" });
@@ -87,11 +101,16 @@
   list.addEventListener("click", (e) => { if (e.target.closest("button, a") && e.target !== syncBtn) menu.classList.remove("open"); });
   const noteLine = Object.assign(document.createElement("div"), { className: "rnote" });
   const note = Object.assign(document.createElement("span"), {});
+  const copyLine = Object.assign(document.createElement("span"), {});
   const waitNote = Object.assign(document.createElement("a"), { href: "#pending" });
-  noteLine.append(note, waitNote);
+  noteLine.append(copyLine, note, waitNote);
   function showInfo() {
     const s = window.AANGAN_STATUS;
-    if (s && s.synced_copy) info.textContent = `${s.patients} patients · records as of ${typeof fmtDate === "function" ? fmtDate(s.synced_copy.slice(0, 10)) : s.synced_copy.slice(0, 10)}, ${s.synced_copy.slice(11, 16)}`;
+    if (s && s.synced_copy) {
+      const date = typeof fmtDate === "function" ? fmtDate(s.synced_copy.slice(0, 10)) : s.synced_copy.slice(0, 10);
+      copyLine.textContent = `Copy from the clinic PC, ${date}, ${s.synced_copy.slice(11, 16)}`;
+      info.textContent = `${s.patients} patients · records as of ${date}, ${s.synced_copy.slice(11, 16)}`;
+    }
   }
   window.addEventListener("aangan-status", showInfo);
   function showSignIn(nudge) {

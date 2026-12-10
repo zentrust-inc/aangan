@@ -65,10 +65,15 @@ def enrol_text(key: bytes) -> str:
     return "aangan:1:" + base64.urlsafe_b64encode(key).decode().rstrip("=")
 
 
-def enrol_qr_svg(key: bytes) -> str:
+def enrol_qr_svg(key: bytes, grant: str | None = None) -> str:
     from .snap import qr_svg
 
-    return qr_svg(enrol_text(key))
+    return qr_svg(device_code(key, grant))
+
+
+def device_code(key: bytes, grant: str | None = None) -> str:
+    code = enrol_text(key)
+    return "aangan:2:" + code[9:] + ":" + grant if grant else code
 
 
 def key_from_recovery(text: str) -> bytes:
