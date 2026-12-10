@@ -9,7 +9,7 @@ const operators = {
   is: "is", is_not: "is not", has_any: "has any of", has_none: "has none of",
   filled: "is filled", empty: "is empty", gt: "greater than", lt: "less than",
 };
-const calculations = { sum: "Add", difference: "Subtract", product: "Multiply", quotient: "Divide" };
+const calculations = { sum: "Add", difference: "Subtract", product: "Multiply", quotient: "Divide", formula: "Formula" };
 const builderId = (prefix) => prefix + crypto.randomUUID().replaceAll("-", "");
 const option = (value, name, selected) => el("option", { value, selected: value === selected }, name);
 function builderLabel(name, control) {
@@ -390,7 +390,7 @@ function builderEditor(state) {
         builderBtn("Export definition", () => commitAction(exported)), publishedHistory()];
     }
     inspector.replaceChildren(el("div", { class: "author-block-head" }, el("span", { class: "author-kind" },
-      q ? "Question settings" : section ? "Section settings" : "Form settings")), selectionTitle, ...children.flat());
+      q ? "Question settings" : section ? "Section settings" : "Form settings")), selectionTitle, ...children.flat().filter((child) => child != null && child !== false));
   }
   function draw() {
     drawCanvas();
@@ -435,11 +435,66 @@ function builderEditor(state) {
       q.calculation ||= { operation: "sum", fields: [] };
       const fields = earlier.filter((c) => ["Numeric", "Calculated"].includes(c.datatype));
       const choices = { "": "Choose an earlier number", ...Object.fromEntries(fields.map((f) => [f.id, f.name_en])) };
-      controls.push(builderLabel("Operation", builderSelect(calculations, q.calculation.operation, bind(q.calculation, "operation"))));
-      controls.push(...Array.from({ length: 6 }, (_, i) => builderLabel("Input " + (i + 1) + (i > 1 ? " (optional)" : ""),
+      q.calculation.fields ||= [];
+      controls.push(builderLabel("Operation", builderSelect(calculations, q.calculation.operation, (value) => {
+        const sign = { sum: " + ", difference: " - ", product: " * ", quotient: " / " }[q.calculation.operation];
+        if (value === "formula" && !q.calculation.expression && sign)
+          q.calculation.expression = q.calculation.fields.filter(Boolean).map((f) => "{" + f + "}").join(sign);
+        q.calculation.operation = value; mark(); drawInspector();
+      })));
+      if (q.calculation.operation === "formula") controls.push(formulaEditor(q, fields));
+      else controls.push(...Array.from({ length: 6 }, (_, i) => builderLabel("Input " + (i + 1) + (i > 1 ? " (optional)" : ""),
         builderSelect(choices, q.calculation.fields[i] || "", (value) => { q.calculation.fields[i] = value; mark(); }))));
     }
     return el("div", { class: "grid" }, ...controls);
+  }
+
+  // The owner writes question names in braces, {Weight}; the form stores their codes, so renaming a question
+  // later does not break the formula. A name used by two earlier questions is shown by its code instead.
+  function formulaEditor(q, fields) {
+    const usable = (f) => f.name_en && !/[{}]/.test(f.name_en) && f.name_en.length <= 80 &&
+      fields.filter((g) => builderFold(g.name_en || "") === builderFold(f.name_en)).length === 1;
+    const shown = (expr) => (expr || "").replace(/\{\s*([^{}]+?)\s*\}/g, (all, key) => {
+      const f = fields.find((g) => g.id === key);
+      return "{" + (f && usable(f) ? f.name_en : key) + "}";
+    });
+    const stored = (text) => text.replace(/\{\s*([^{}]+?)\s*\}/g, (all, key) => {
+      if (fields.some((g) => g.id === key)) return "{" + key + "}";
+      const hits = fields.filter((g) => usable(g) && builderFold(g.name_en) === builderFold(key));
+      return "{" + (hits.length === 1 ? hits[0].id : key) + "}";
+    });
+    const check = el("p", { class: "muted", role: "status", "aria-live": "polite" });
+    const area = el("textarea", { class: "i", rows: 3, spellcheck: false,
+      placeholder: "e.g. round({Weight} / ({Height} / 100) ^ 2, 1)",
+      oninput: () => { q.calculation.expression = stored(area.value); mark(); verify(); } }, shown(q.calculation.expression));
+    function verify() {
+      try {
+        const { fields: used } = formulaParse(q.calculation.expression || "");
+        const unknown = used.filter((key) => !fields.some((g) => g.id === key));
+        if (unknown.length) throw new FormulaError(`{${unknown[0]}} is not an earlier number question on this form.`);
+        check.className = "muted";
+        check.textContent = "Uses " + used.map((key) => fields.find((g) => g.id === key).name_en || key).join(", ") +
+          ". Blank if any of them is blank.";
+      } catch (error) {
+        if (!(error instanceof FormulaError)) throw error;
+        check.className = "errors";
+        check.textContent = error.message;
+      }
+    }
+    const insert = builderSelect({ "": "Insert an earlier number", ...Object.fromEntries(fields.map((f) => [f.id, f.name_en || f.id])) }, "",
+      (key) => {
+        if (!key) return;
+        const f = fields.find((g) => g.id === key), word = "{" + (usable(f) ? f.name_en : key) + "}";
+        const at = area.selectionStart ?? area.value.length;
+        area.value = area.value.slice(0, at) + word + area.value.slice(area.selectionEnd ?? at);
+        area.dispatchEvent(new Event("input"));
+        insert.value = ""; area.focus();
+      });
+    verify();
+    return el("div", { class: "stack", style: "grid-column: 1 / -1" },
+      builderLabel("Formula", area), check, builderLabel("Insert an earlier number", insert),
+      el("p", { class: "muted" }, "Use + − × ÷ (or * /), ^ for power, brackets, and round(x, 1), min(a, b), max(a, b), ln(x), sqrt(x), abs(x). " +
+        "Example, BMI from kg and cm: round({Weight} / ({Height} / 100) ^ 2, 1)"));
   }
 
   function questionPicker(section, before) {
@@ -522,7 +577,7 @@ function builderEditor(state) {
   function definitionForPreview() {
     const copy = structuredClone(form);
     for (const s of copy.sections) for (const q of s.concepts) {
-      if (q.calculation) q.calculation.fields = q.calculation.fields.filter(Boolean);
+      if (q.calculation) q.calculation.fields = (q.calculation.fields || []).filter(Boolean);
     }
     return { ...copy, managed: true };
   }
