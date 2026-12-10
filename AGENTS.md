@@ -130,6 +130,7 @@ something truly needs him (a sign-in, a decision), ask for exactly that one thin
 | B10 | #19 | Merged and checked live. Offline NHS medicine reference. |
 | B11, B12 | — | Skipped. |
 | Part C specification | #24 | Merged. C0–C6 may proceed. C7 requires the owner's decision. |
+| Part D (v1.0 operationally proven) | this PR | Approved 10 Dec 2026. Start with D0a, the restore-before-sync guard (section 6D). |
 
 ## 6. The next parts, in order
 
@@ -402,6 +403,162 @@ A backup is only real if it restores.
 - **Then stop.** Real patient data goes into Aangan only when Dr. Shrestha says so, at Zen Healthcare first.
 - **Rebuilding Four Pillars** in the builder is Zen Healthcare's own work. It never ships. Codex doesn't build it
   unless asked, and if asked, it is exported to a file outside the repository.
+
+## 6D. Part D: Aangan v1.0, operationally proven (approved 10 Dec 2026)
+
+**Stabilize. Prove. Then expand.** This is completion and reliability work, not a redesign. Success is measured by
+whether a clinic can depend on Aangan when the developer is unavailable, not by how much code is rewritten. The full
+roadmap is in Drive (Kakani-3 › ZenHealth APPS › Aangan › "Aangan v1.0 Operationally Proven – final roadmap
+(10 Dec 2026)"). This section is the part Codex needs.
+
+**Owner decisions (Dr. Shrestha, 10 Dec 2026). Don't reopen them:**
+
+| Question | Decision |
+|---|---|
+| Release authority | Dr. Shrestha reviews and merges every PR and release. Srijana is the backup. Agents never merge. |
+| Independent assurance | The written threat model is done now, in the repo, at no cost. A paid outside review and penetration test come after the pilot, with a scope and a price for his yes. Never spend money. |
+| B12 encryption | Stays skipped. Data at rest is protected by BitLocker and NTFS permissions (D5). |
+
+**Protected invariants. Never break them:**
+1. `saving.apply` is the only write path.
+2. `READ_API` is the read definition.
+3. Historical records are never destructively overwritten.
+4. Projections stay rebuildable.
+5. Original documents are preserved.
+6. Phone changes go through the outbox.
+7. The cloud copy never becomes the master database.
+8. No clinical interpretation or advice.
+
+**Order:** D0 to D6. One PR per item where an item is large. Each PR body ends with "Status log entry", as section 3
+says.
+
+### D0. Unblock. The restore-before-sync guard comes first.
+
+**Why:** on a fresh install, `mirror.sync` calls `load_key(data_dir)`, which silently makes a new clinic key. Then
+`drive.folder(ROOT_NAME)` finds the clinic's existing cloud folder, and the register is uploaded into it under the new
+key. The printed recovery key may then no longer open the cloud copy. The clinic loses its off-site backup.
+
+**D0a (its own PR, before anything else in Part D):**
+- `mirror.sync` refuses to run when the install has no `clinic-key.json` and no manifest, but a matching Aangan folder
+  already exists in the connected Drive. The check runs **before** `load_key` could make a key.
+- Message: "This installation has no clinic key. Restore the existing clinic first. Sync is disabled to protect your
+  cloud backup."
+- Tests: the refusal; a successful restore followed by an incremental Sync; the original recovery key still opening
+  the cloud copy after that Sync. Use the fake Drive.
+- README: restore-before-sync, stated prominently in the restore section.
+- A hard, tested rule, not a warning.
+
+**D0b, then:**
+- Tag and publish the v1.0 release.
+- Clean up stale branches. List them in the PR; Dr. Shrestha deletes them, or approves deletion.
+- Add `ARCHITECTURE.md` (the eight invariants), `SECURITY.md`, `CONTRIBUTING.md` (with the release authority above)
+  and Dependabot configuration.
+
+### D1. See
+
+- Structured logging with rotation in every launch mode. Today `register/__main__.py` opens `aangan.log` only when
+  `sys.stdout` is None, so `Start Aangan.bat` writes no log to disk.
+- Log access, sign-in, backup, sync and restore events. Logs live in `data_dir` and are clinical data: access limits,
+  rotation, retention, and how backups treat them.
+- A Content Security Policy that fits a local app.
+- Extract only the backup, sync and admin route groups from `do_POST`. No wider split yet.
+- Server-side tests that every route refuses the wrong role (Staff and Read-only can't reach owner or doctor actions).
+- Document and deprecate the legacy superadmin PIN path in `formdefs.py`. It's a migration path, not a second
+  sign-in system; the four roles become the only way in.
+
+### D2. Survive
+
+- **Backup execution:** move the daily backup out of the global request lock. Keep SQLite snapshots consistent and
+  coordinate with writes and restores.
+- **Backup destinations:** one destination policy for manual and scheduled backups. Report internal and external
+  status separately. Never show an external backup as current unless it completed. Show external failures.
+- **Real documents:** realistic photographs and PDFs, made up and stamped SAMPLE, not just metadata. Test backup,
+  restore and Sync with real files. Add an opt-in real-storage integration test alongside the hermetic CI tests.
+- **First Sync:** publish a duration target. Show progress and time remaining. Keep checkpointing and resume. Define
+  what happens to an interrupted upload. If large archives should be seeded separately, propose it with numbers
+  from D3. Don't build it unasked.
+- Sync stays manual (B2b). Add no timers or background runs.
+
+### D3. Prove
+
+- **Keep the CI drill small.** The 20 patients / 41 encounters / 1 paper drill (`tools/pilot_drill.py`,
+  `tests/test_pilot_drill.py`, `Pilot drill.bat --fake-drive`) stays the fast smoke test. Don't enlarge it.
+- **Add acceptance options** `--patients` and `--papers` for a scaled run: at least 500 made-up patients and 2,000
+  actual paper files.
+- **Use the real restore path.** Today the drill restores with `isolated_root`, so `register/restore.py` never writes
+  `clinic-key.json` or `mirror-manifest.json` (see the `isolated_root is None` check). The acceptance run must
+  restore the way a fresh install does.
+- **Write the acceptance procedure** into the README or `docs/`, for a tester who is not the developer (Srijana or
+  Rimsa). They use a spare PC or a fresh Windows user account, never the PC with a real register. The steps:
+  1. Install from the release zip using only the README.
+  2. Make the scaled clinic.
+  3. Run the first Sync and record how long it takes.
+  4. Keep the recovery key.
+  5. Wipe the register.
+  6. Confirm Sync refuses on the fresh install.
+  7. Restore from the cloud.
+  8. Check that the key and manifest files exist, and that the key matches the printed one.
+  9. Compare every patient, visit, account, form version and paper with the original.
+  10. Sync again and confirm it is incremental.
+  11. Attach the report, and sign off by name.
+- Codex builds the tooling and the procedure. The run itself is done by the tester.
+
+### D4. Assure
+
+- Write `docs/threat-model.md` covering:
+  - the plaintext `register.db`
+  - the shared Google OAuth client ID
+  - the clinic key on disk
+  - sign-in and role boundaries
+  - Sync and recovery
+  - the public deployment at clinic.abhilekh.org
+- Name the files an outside reviewer should start with: `mirror.py`, `accounts.py`, `formdefs.py`, `snap.py`,
+  `static/remote/lock.js`, and the sign-in paths in `server.py`.
+- The outside review and the penetration test are not Codex's work. They wait for Dr. Shrestha (see the owner
+  decisions above).
+
+### D5. Protect
+
+Write a short clinic guide covering:
+- **Disk encryption.** BitLocker needs Windows Pro, Enterprise or Education. On Windows Home, use Device encryption
+  where the hardware supports it; otherwise say plainly that this clinic has a gap.
+- **NTFS permissions** on the data folder.
+- **The key files:** protect `clinic-key.json` and `google-token.json`.
+- **Encrypted external backup drives.**
+- **A tested recovery procedure.**
+
+Add code only where the app can help, for example by checking and reporting the data folder's permissions. B12 stays
+skipped.
+
+### D6. Improve, only after D0–D5 pass
+
+- `AppContext`
+- the wider `server.py` split
+- frontend module boundaries
+- streaming uploads where justified
+- faster materialization behind the existing interfaces
+
+Never rewrite the record model for speed: `entries.materialize` is a cost behind a protected seam.
+
+### Also in Part D
+
+- **No-advice wording, in About and the README:** "Aangan adds no clinical interpretation or medical advice. It records
+  and presents clinical information, including content authored by clinics and information supplied by patients or
+  third parties." The source of each item must be distinguishable in printed reports, the report CSV and the phone's
+  `index.aan`.
+- **PRD change to paste** (in the D0a PR's "Status log entry"): section 8.8's honest-limit line becomes "A login stops
+  casual access to the app. The database file is protected by disk encryption and folder permissions on the clinic PC
+  (Part D5). B12 stays skipped."
+- **Out of scope:**
+  - B8, B11 and B12
+  - any framework, router or ORM
+  - a wholesale `server.py` split before the D1 route extraction
+  - an outside penetration test before the threat model
+  - replacing the real demo with a mock
+  - rewriting the record model
+  - claiming CVE status without an actual check
+  - automatic Sync
+  - hosting clinic data on our side
 
 ## 7. Open questions for Dr. Shrestha (don't decide these yourself)
 
