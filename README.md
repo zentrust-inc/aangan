@@ -86,6 +86,8 @@ kept), with the papers, and also into `backup_dir` if you set one.
 
 Open **Medicine information** under a drug name during a visit or in the patient's medication history. The optional panel shows an unchanged introduction from NHS Medicines A to Z for a matched medicine. It works offline and the source link opens the full NHS article when internet is available. Medicines without a matching article can still be recorded normally.
 
+The expanded bundle includes matches verified against the DDA public ingredient search. When an NHS article has a narrower formulation scope, Aangan requires a matching recorded form. The full clinic DDA export is needed to audit brand and formulation coverage across the register.
+
 Information from the NHS website is licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Section 3 of the [NHS terms and conditions](https://www.nhs.uk/our-policies/terms-and-conditions/) covers reuse. Each excerpt links to its source and shows the copy date. To refresh the bundle in `register/static/nhs-medicines.json`, check the current reuse terms and exclusions, verify the medicine match, and copy complete introductory paragraphs verbatim. Update the copy date after reviewing the entire bundle. App updates carry the refreshed text to offline clinics.
 
 ## Open an Abhilekh share

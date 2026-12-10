@@ -1200,7 +1200,7 @@ function medicineCards(section, existing, patientMeds, visitDate, firstVisit) {
   const info = el("div", { class: "muted med-info" });
   const reference = el("div");
   const drawReference = () => {
-    const panel = medicineInformation(st.generic || med.value);
+    const panel = medicineInformation(st.generic || med.value, st.form);
     reference.replaceChildren(...(panel ? [panel] : []));
   };
   const med = medicineBox(el("input", { class: "i", placeholder: "brand or generic name" }), (d) => {
@@ -1353,7 +1353,7 @@ function storyView(st, d, id, reload) {
 // act(name) gives buttons (Change / Stop) for medicines still going on, used in the visit form.
 function medList(m, act, showReference = false) {
   const rows = [];
-  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, generic: h.generic, info: [h.generic, h.class].filter(Boolean).join(" · ") });
+  for (const h of m.history) for (const e of h.events) rows.push({ ...e, name: h.name, generic: h.generic, form: h.form, info: [h.generic, h.class].filter(Boolean).join(" · ") });
   const key = (r) => r.date || "9999";
   rows.sort((x, y) => key(x).localeCompare(key(y)));
   const going = new Set((m.now || []).map((x) => x.medicine.toLowerCase()));
@@ -1369,7 +1369,7 @@ function medList(m, act, showReference = false) {
     return el("div", { class: "med-ev" }, head,
       el("div", { class: r.kind === "stopped" ? "muted" : "" }, `${r.kind} `, el("b", {}, r.name), r.dose ? ` ${r.dose}` : "", r.info ? el("span", { class: "muted" }, ` · ${r.info}`) : "",
         r.note ? el("span", { class: "muted" }, ` · ${r.note}`) : "", buttons),
-      showReference && lastEvent ? medicineInformation(r.generic || r.name) : null);
+      showReference && lastEvent ? medicineInformation(r.generic || r.name, r.form) : null);
   });
   return list.length ? el("div", { class: "med-list" }, ...list) : el("div", { class: "muted" }, "No medicine written yet.");
 }

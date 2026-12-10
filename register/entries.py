@@ -243,7 +243,7 @@ def medicine_timeline(con: sqlite3.Connection, key: str) -> dict:
             k = _med_key(r)
             info = dic.drug_info(r.get("medicine", ""), r.get("medicine_generic", ""))
             h = history.setdefault(k, {"name": r["medicine"], "generic": info["generic"], "class": info["class"],
-                                       "intent": info["intent"], "events": []})
+                                       "intent": info["intent"], "form": r.get("medicine_form") or "", "events": []})
             dose = _dose_text(r)
             last = h["events"][-1] if h["events"] else None
             src = r.get("medicine_source") or ""
@@ -263,6 +263,7 @@ def medicine_timeline(con: sqlite3.Connection, key: str) -> dict:
             elif dose and dose != last["dose"]:
                 h["events"].append({"date": r.get("medicine_start") or e["date"], "kind": "changed", "dose": dose, "note": "", "source": "app"})
             h["name"] = r["medicine"]
+            h["form"] = r.get("medicine_form") or ""
             cur[k] = {**r, "generic": info["generic"], "class": info["class"], "intent": info["intent"], "dose": dose,
                         "since": next((x["date"] for x in reversed(h["events"]) if x["kind"] == "started"), "")}
     for h in history.values():

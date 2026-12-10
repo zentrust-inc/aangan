@@ -25,9 +25,10 @@ def test_bundled_medicine_articles_have_source_paths_dates_and_valid_aliases():
     for alias, key in catalog["aliases"].items():
         assert alias == alias.strip().lower() and alias not in articles and key in articles
     for article in articles.values():
-        assert re.fullmatch(r"[a-z0-9-]+/(?:about-[a-z0-9-]+/)?", article["path"])
+        assert re.fullmatch(r"[a-z0-9-]+/(?:[a-z0-9-]+/)?(?:about-[a-z0-9-]+/)?", article["path"])
         assert article["title"].strip()
         assert article["paragraphs"] and all(p.strip() for p in article["paragraphs"])
+        assert all(form.strip().lower() == form for form in article.get("forms", []))
 
 
 def test_doctor_opens_medicine_reference_with_network_blocked(tmp_path):
@@ -90,6 +91,12 @@ def test_doctor_opens_medicine_reference_with_network_blocked(tmp_path):
             assert panel.get_attribute("open") is None
             panel.locator("summary").click()
             panel.get_by_role("heading", name="Metformin", exact=True).wait_for()
+            drug.fill("folic acid 5 mg tablet")
+            panel.locator("summary").click()
+            panel.get_by_role("heading", name="Folic acid", exact=True).wait_for()
+            drug.fill("nystatin")
+            panel.locator("summary").click()
+            panel.get_by_text("No NHS article is bundled for this form of the medicine.").wait_for()
             assert page.get_by_placeholder("1-0-1-0-0").input_value() == ""
             assert len(server.patient(con, person["id"])["medicines"]["history"]) == 1
             assert not outside
