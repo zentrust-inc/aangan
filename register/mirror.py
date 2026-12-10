@@ -213,6 +213,9 @@ class Drive:
         found = self.find_folder(name, parent)
         if found:
             return found
+        return self.create_folder(name, parent)
+
+    def create_folder(self, name: str, parent: str | None = None) -> str:
         meta = {"name": name, "mimeType": FOLDER, **({"parents": [parent]} if parent else {})}
         return self._call("POST", "https://www.googleapis.com/drive/v3/files?fields=id", json.dumps(meta).encode(),
                           "application/json")["id"]
@@ -261,11 +264,13 @@ class Drive:
         _, body = self._call("GET", f"https://www.googleapis.com/drive/v3/files/{file_id}?alt=media", raw=True)
         return body
 
-    def delete(self, file_id: str) -> None:
+    def delete(self, file_id: str, *, strict=False) -> None:
         try:
             self._call("DELETE", f"https://www.googleapis.com/drive/v3/files/{file_id}")
         except DriveError:
-            pass  # already gone; it is listed as applied, so it is only removed again next time
+            if strict:
+                raise
+            # Phone notes are listed as applied, so a failed deletion can be retried.
 
     def exists(self, file_id: str) -> bool:
         try:
@@ -332,22 +337,37 @@ def _read_paper(path):
 
 
 def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, search_fn=None,
-         api_fn=None, take_in_fn=None) -> dict:
+         api_fn=None, take_in_fn=None, *, isolated_root=None, key=None) -> dict:
     """patient_fn(con, pid) -> the patient page's data; files_fn(con, pid, data) -> [(ref, identity, loader)], where
     ref is how the page names the file ("page:12"), identity changes when the file changes, loader() -> bytes.
     search_fn(con) -> {pid: [[field, display, weight, raw, skel], ...]}: the desktop's search lines for the app.
     api_fn(con) -> {"/api/forms": ..., ...}: the PC's own answers to the screens' read requests, so the app's copy of
     the same screens gets the same answers.
-    take_in_fn(drive, outbox_folder) -> {"applied", "held"}: first, the changes saved on phones (outbox.py)."""
+    take_in_fn(drive, outbox_folder) -> {"applied", "held"}: first, the changes saved on phones (outbox.py).
+    An isolated run uses a caller-created root and memory-only key, with a new manifest for each copy."""
     data_dir = os.path.dirname(os.path.abspath(db_path))
-    key = load_key(data_dir)
+    isolated = isolated_root is not None
+    if isolated:
+        if not isolated_root or not isinstance(key, bytes) or len(key) != 32 or take_in_fn is not None:
+            raise ValueError("An isolated copy requires its own root and recovery key.")
+    elif key is not None:
+        raise ValueError("A supplied key requires an isolated root.")
+    else:
+        key = load_key(data_dir)
     status.set(state="running", done=0, total=0, message="Starting", error="")
     con = sqlite3.connect(db_path, check_same_thread=False)
     con.row_factory = sqlite3.Row
-    m = _manifest(data_dir)
+    m = {"folders": {"root": isolated_root}, "files": {}} if isolated else _manifest(data_dir)
+
+    def remember():
+        if not isolated:
+            _save_manifest(data_dir, m)
+
     try:
         root = m["folders"].get("root")
         if not root or not drive.exists(root):
+            if isolated:
+                raise DriveError("The isolated copy folder is missing.")
             root = drive.folder(ROOT_NAME)
             m["folders"] = {"root": root}
             m["files"] = {}  # a new folder: everything goes up again
@@ -356,7 +376,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         files_dir = m["folders"]["files"]
         if "outbox" not in m["folders"]:
             m["folders"]["outbox"] = drive.folder("outbox", root)
-        _save_manifest(data_dir, m)
+        remember()
 
         # 0. what was saved on phones since the last sync, so it goes into the backup and the new index
         took = {"applied": 0, "held": 0}
@@ -420,8 +440,8 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             sent += 1
             status.set(done=i)
             if i % 25 == 0:
-                _save_manifest(data_dir, m)
-        _save_manifest(data_dir, m)
+                remember()
+        remember()
 
         missing = [sha for sha, _ in papers if f"backup:{sha}" not in refs]
         if missing:
@@ -439,7 +459,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
         m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
         m["folders"]["db"] = new_db
-        _save_manifest(data_dir, m)
+        remember()
         if old_db:
             drive.delete(old_db)
         con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
@@ -451,7 +471,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         status.set(state="done", message=f"Synced at {now[11:16]}.{phone} You can shut down now.", done=len(new), total=len(new))
         return {"patients": len(pages), "files_sent": sent, "synced_at": now, "phone": took}
     except Exception as e:  # shown on the Sync page; the next Sync carries on where this one stopped
-        _save_manifest(data_dir, m)
+        remember()
         status.set(state="error", error=str(e), message="Sync stopped. Nothing is lost: click Sync again to carry on.")
         return {"error": str(e)}
     finally:

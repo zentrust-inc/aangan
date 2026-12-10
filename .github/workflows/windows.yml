@@ -34,6 +34,26 @@ jobs:
           } finally {
             taskkill /PID $app.Id /T /F
           }
+  pilot-drill:
+    name: Pilot drill with fake Drive
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: |
+          python -m pip install -r requirements.txt
+          & ".\Pilot drill.bat" --fake-drive
+          if ($LASTEXITCODE -ne 0) { throw "The pilot drill failed" }
+          Get-Content -Encoding UTF8 'Aangan pilot drill report.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aangan-pilot-drill-fake-drive
+          path: Aangan pilot drill report.txt
+          if-no-files-found: ignore
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test

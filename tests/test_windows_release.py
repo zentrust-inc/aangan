@@ -31,4 +31,6 @@ def test_release_package_excludes_live_settings_and_records(tmp_path):
     with ZipFile(archive) as z:
         names = z.namelist()
         assert any(name.endswith("/Start Aangan.bat") for name in names)
+        assert any(name.endswith("/Pilot drill.bat") for name in names)
+        assert any(name.endswith("/tools/pilot_drill.py") for name in names)
         assert not any(name.endswith(("/config.ini", "/register.db", "/clinic-key.json")) for name in names)

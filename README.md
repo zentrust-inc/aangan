@@ -212,3 +212,22 @@ an owner account from the restored register.
 
 Aangan saves the current database as `register.db.before-restore-…` in the data folder
 and retains its paper files. Each successful restore appears in the owner audit log.
+
+### Run the sample pilot drill on Windows
+
+Double-click **Pilot drill.bat** from the extracted app folder. Windows needs Python 3.10 or
+newer, Chrome or Edge, internet access for setup and Google Drive, and a Google Desktop OAuth
+client JSON file. Have paper and a pen ready. Copy the key when the drill shows it, enter
+the path to the client file, and choose the clinic's Google account in the browser. Return
+to the drill window and type the key from paper when asked. The app folder needs write
+access for the report.
+
+The drill installs its dependencies in a temporary Python environment. It makes two temporary
+registers, uses SAMPLE records and sends the encrypted copy to a newly created **Aangan pilot
+drill** Drive folder. It also checks the B2d folder transport in a temporary local folder. The
+normal clinic settings, register and Drive mirror stay outside the drill.
+
+**Aangan pilot drill report.txt** appears beside the launcher. It shows the counts, results,
+timings and cleanup status. Share only that report file. If Drive cleanup fails, review the
+failure before rerunning. The owner reviews the sample drill result before approving real
+patient entry.

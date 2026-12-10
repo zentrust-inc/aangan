@@ -25,3 +25,6 @@ mirror-manifest.json
 # the live demo's generated files (tools/demo_build.mjs) and its build tools
 register/static/demo/build/
 node_modules/
+
+# Sample pilot drill output stays on the clinic PC
+/Aangan pilot drill report.txt
