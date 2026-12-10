@@ -221,17 +221,30 @@ function managedField(q, value) {
   } else if (q.datatype === "Multi") {
     const boxes = (q.answers || []).map((answer) => ({ answer,
       input: el("input", { type: "checkbox", checked: Array.isArray(value) && value.includes(answer) }) }));
-    const exclusive = boxes.find((item) => item.answer === q.none_choice);
+    // Choices that clear the others ("Prefer to skip"), and an optional limit on how many may be ticked.
+    const clearing = new Set(q.exclusive?.length ? q.exclusive : [q.none_choice].filter(Boolean));
+    const limit = q.max_choices || 0;
+    const applyLimit = () => {
+      if (!limit) return;
+      const full = boxes.filter((item) => item.input.checked).length >= limit;
+      for (const item of boxes) item.input.disabled = full && !item.input.checked && !clearing.has(item.answer);
+    };
     for (const item of boxes) item.input.addEventListener("change", () => {
-      if (!item.input.checked || !exclusive) return;
-      if (item === exclusive) boxes.forEach((other) => { if (other !== item) other.input.checked = false; });
-      else exclusive.input.checked = false;
+      if (item.input.checked) {
+        if (clearing.has(item.answer)) boxes.forEach((other) => { if (other !== item) other.input.checked = false; });
+        else boxes.forEach((other) => { if (clearing.has(other.answer)) other.input.checked = false; });
+      }
+      applyLimit();
     });
+    applyLimit();
     const grouped = Boolean(q.regions?.length);
     const options = grouped ? [regionalChecklist(q.regions, boxes)]
-      : boxes.map(({ answer, input }) => el("label", { class: "builder-tick" }, input, answer));
+      : boxes.map(({ answer, input }) => el("label", { class: "builder-tick" }, input,
+        el("span", {}, answer, q.answers_ne?.[answer] && el("span", { class: "ne" }, " · " + q.answers_ne[answer]))));
     element = el("fieldset", { class: "f form-checklist" + (grouped ? " form-regional-checklist" : "") },
-      el("legend", {}, title, nepali || null), ...options);
+      el("legend", {}, title, nepali || null),
+      limit ? el("span", { class: "muted" }, `Choose up to ${limit} · बढीमा ${String(limit).replace(/\d/g, (d) => "०१२३४५६७८९"[d])} वटा`) : null,
+      ...options);
     get = () => boxes.filter((item) => item.input.checked).map((item) => item.answer);
   } else if (q.datatype === "Calculated") {
     output = el("output", { class: "i" }, "");

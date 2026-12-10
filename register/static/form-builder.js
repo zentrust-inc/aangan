@@ -26,6 +26,12 @@ const builderSelect = (choices, current, change) =>
 const builderTick = (label, current, change) => el("label", { class: "builder-tick" },
   el("input", { type: "checkbox", checked: current, onchange: (event) => change(event.target.checked) }), label);
 const whoFills = (access) => ["Owner", access.doctor && "Doctors", access.staff && "Staff"].filter(Boolean).join(", ");
+// "English | नेपाली" on one line: the English part is the saved answer, the Nepali part is shown beside it.
+function builderPair(line) {
+  const split = line.indexOf("|");
+  return split < 0 ? { name_en: line.trim(), name_ne: "" }
+    : { name_en: line.slice(0, split).trim(), name_ne: line.slice(split + 1).trim() };
+}
 const builderWords = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const builderFold = (value) => value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 
@@ -490,10 +496,23 @@ function builderEditor(state) {
             mark(); draw();
           }));
         }
-        controls.push(q.regions ? regionOptions(q, drawCodes) : builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 4,
-          oninput: (event) => { bind(q, "answers")(builderWords(event.target.value)); drawCodes(); } }, (q.answers || []).join("\n"))));
-        if (q.datatype === "Multi") controls.push(builderLabel("Exclusive choice (optional)", builderInput(q.none_choice, bind(q, "none_choice"),
-          { placeholder: "e.g. None of these" })));
+        if (!q.regions) controls.push(el("p", { class: "muted", style: "grid-column: 1 / -1" },
+          "One choice per line. For Nepali, write English | नेपाली. The English words are what is saved."));
+        controls.push(q.regions ? regionOptions(q, drawCodes) : builderLabel("Choices, one per line", el("textarea", { class: "i", rows: 6,
+          oninput: (event) => {
+            const lines = builderWords(event.target.value).map(builderPair);
+            q.answers_ne = Object.fromEntries(lines.filter((l) => l.name_ne).map((l) => [l.name_en, l.name_ne]));
+            bind(q, "answers")([...new Set(lines.map((l) => l.name_en).filter(Boolean))]);
+            drawCodes();
+          } }, (q.answers || []).map((a) => a + (q.answers_ne?.[a] ? " | " + q.answers_ne[a] : "")).join("\n"))));
+        if (q.datatype === "Multi") {
+          q.exclusive ||= q.none_choice ? [q.none_choice] : [];
+          controls.push(builderLabel("Choices that clear the others (optional), one per line", el("textarea", { class: "i", rows: 2,
+            placeholder: "e.g. None of these",
+            oninput: (event) => { q.none_choice = ""; bind(q, "exclusive")(builderWords(event.target.value)); } }, q.exclusive.join("\n"))));
+          controls.push(builderLabel("Most choices allowed (optional)", builderInput(q.max_choices ?? "", (value) =>
+            bind(q, "max_choices")(value === "" ? null : Number(value)), { type: "number", min: 1, step: 1, placeholder: "No limit" })));
+        }
       }
       drawCodes();
       controls.push(el("details", { class: "author-answer-codes" },
@@ -537,11 +556,7 @@ function builderEditor(state) {
         builderLabel("Region in English", builderInput(part.name_en, (value) => { part.name_en = value; bind(q, "regions")(q.regions); })),
         builderLabel("Region in Nepali", builderInput(part.name_ne, (value) => { part.name_ne = value; bind(q, "regions")(q.regions); })),
         builderLabel("Symptoms, one per line", el("textarea", { class: "i", rows: 4, oninput: (event) => {
-          part.answers = builderWords(event.target.value).map((line) => {
-            const split = line.indexOf("|");
-            return split < 0 ? { name_en: line, name_ne: "" }
-              : { name_en: line.slice(0, split).trim(), name_ne: line.slice(split + 1).trim() };
-          });
+          part.answers = builderWords(event.target.value).map(builderPair);
           updateAnswers();
         } }, part.answers.map((answer) => answer.name_en + (answer.name_ne ? " | " + answer.name_ne : "")).join("\n"))),
         builderBtn("Remove region", () => { q.regions.splice(index, 1); updateGroups(); }))),

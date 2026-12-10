@@ -63,7 +63,7 @@ def templates():
 def catalog():
     return [
         {k: c[k] for k in ("id", "name_en", "name_ne", "datatype", "units", "answers")}
-        | {k: c[k] for k in ("loinc", "icd10", "regions") if k in c}
+        | {k: c[k] for k in ("loinc", "icd10", "regions", "answers_ne", "exclusive", "max_choices", "none_choice") if k in c}
         | {"synonyms": c.get("synonyms", [])}
         for c in dic.concepts().values() if not c.get("retired") and not c.get("replaced_by")
     ]
@@ -259,8 +259,8 @@ def _question(raw, key, earlier, fixed):
         question["synonyms"] = [s.strip() for s in old["synonyms"].split("|") if s.strip()]
     if "loinc" in raw or "loinc" in question:
         question["loinc"] = _standard_code(raw.get("loinc", ""), LOINC, f"{name} (LOINC)", "29463-7")
-    question.pop("icd10", None)
-    question.pop("regions", None)
+    for key in ("icd10", "regions", "answers_ne", "exclusive", "max_choices"):
+        question.pop(key, None)
     if datatype in {"Coded", "Multi"}:
         if datatype == "Multi" and not fixed and "regions" in raw:
             question["regions"], question["answers"] = _regions(raw["regions"], name)
@@ -270,9 +270,33 @@ def _question(raw, key, earlier, fixed):
                 raise ValueError(f"{name}: list at least two choices.")
         gone = (old or {}).get("answers", []) + (old or {}).get("answers_old", [])
         question["answers_old"] = [a for a in dict.fromkeys(gone) if a not in question["answers"]]
-        question["none_choice"] = _text(raw.get("none_choice"), 80) if datatype == "Multi" else ""
-        if question["none_choice"] and question["none_choice"] not in question["answers"]:
-            raise ValueError(f"{name}: the exclusive choice must be in its choices.")
+        # Nepali wording for each choice. The saved answer is always the English choice, so it stays stable.
+        names_ne = raw["answers_ne"] if "answers_ne" in raw else (old or {}).get("answers_ne")
+        names_ne = names_ne if isinstance(names_ne, dict) else {}
+        names_ne = {a: t for a in question["answers"] if (t := _text(names_ne.get(a), 120))}
+        if names_ne:
+            question["answers_ne"] = names_ne
+        if datatype == "Multi":
+            # Choices that clear the others ("I'm not sure", "Prefer to skip"); none_choice is the older single form.
+            exclusive = raw["exclusive"] if "exclusive" in raw else (old or {}).get("exclusive")
+            exclusive = exclusive if isinstance(exclusive, list) else []
+            exclusive = list(dict.fromkeys(e for e in [_text(raw.get("none_choice"), 80), *(_text(v, 80) for v in exclusive)] if e))
+            if any(e not in question["answers"] for e in exclusive):
+                raise ValueError(f"{name}: a choice that clears the others must be one of its choices.")
+            question["none_choice"] = exclusive[0] if exclusive else ""
+            if len(exclusive) > 1:  # one clearing choice keeps the older single none_choice form
+                question["exclusive"] = exclusive
+            limit = raw["max_choices"] if "max_choices" in raw else (old or {}).get("max_choices")
+            if limit not in (None, ""):
+                try:
+                    limit = int(limit)
+                except (TypeError, ValueError):
+                    raise ValueError(f"{name}: the most choices allowed must be a whole number.") from None
+                if not 1 <= limit < len(question["answers"]):
+                    raise ValueError(f"{name}: the most choices allowed must be between 1 and {len(question['answers']) - 1}.")
+                question["max_choices"] = limit
+        else:
+            question["none_choice"] = ""
     if datatype in {"Coded", "Multi", "YesNo"} and "icd10" in raw:
         codes = raw["icd10"]
         if not isinstance(codes, dict):
@@ -599,8 +623,12 @@ def validate_answer(q, raw, unit):
         if not isinstance(raw, list) or any(not isinstance(a, str) or a not in q["answers"] for a in raw):
             return None, f"{q['name_en']}: choose listed options."
         values = list(dict.fromkeys(raw))
-        if q.get("none_choice") in values and len(values) > 1:
-            return None, f"{q['name_en']}: the exclusive choice cannot be combined with others."
+        exclusive = q.get("exclusive") or ([q["none_choice"]] if q.get("none_choice") else [])
+        picked = [e for e in exclusive if e in values]
+        if picked and len(values) > 1:
+            return None, f"{q['name_en']}: \"{picked[0]}\" is an exclusive choice and cannot be combined with others."
+        if q.get("max_choices") and len(values) > q["max_choices"]:
+            return None, f"{q['name_en']}: choose at most {q['max_choices']}."
         return json.dumps(values, ensure_ascii=False), None
     if kind == "YesNo":
         return (raw, None) if raw in ("Yes", "No") else (None, f"{q['name_en']}: choose Yes or No.")

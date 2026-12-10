@@ -207,3 +207,39 @@ def test_form_access_rejects_odd_values_and_survives_the_older_editor(clinic):
     assert builder.normalize(form)["access"] == {"doctor": True, "staff": False}
     # the older Forms screen (usual or blank start) keeps whatever was set
     assert all("access" in f for f in formdefs.forms_list())
+
+
+def test_choices_carry_nepali_a_limit_and_several_clearing_choices(clinic):
+    """Choices can have Nepali wording; a checklist can allow at most N ticks and have more than one choice that clears
+    the others. The saved answer is always the English choice."""
+    c = clinic
+    person = entries.save(c, {"form": "first_visit", "date": "2026-11-01", "entered_by": "Test user",
+                              "values": {"name": "Fictional patient"}})
+    form = builder.blank(label="Choice test")
+    form["sections"] = [{"set": "s_choice", "en": "Choices", "concepts": [
+        question("q_scale", "Coded", "How often?", answers=["1 Never", "2 Rarely"], answers_ne={"1 Never": "१ कहिल्यै", "Gone": "x"}),
+        question("q_pick", "Multi", "What helped?", answers=["Tea", "Coffee", "Milk", "Not sure", "Skip"],
+                 answers_ne={"Tea": "चिया"}, exclusive=["Not sure", "Skip"], max_choices=2),
+    ]}]
+    saved = builder.normalize(form)["sections"][0]["concepts"]
+    assert saved[0]["answers_ne"] == {"1 Never": "१ कहिल्यै"}  # Nepali for a choice that is not listed is dropped
+    assert saved[1]["exclusive"] == ["Not sure", "Skip"] and saved[1]["max_choices"] == 2
+    for bad, match in ((dict(exclusive=["Juice"]), "clears the others"), (dict(max_choices=5), "between 1 and 4"),
+                       (dict(max_choices="two"), "whole number")):
+        broken = json.loads(json.dumps(form))
+        broken["sections"][0]["concepts"][1].update(bad)
+        with pytest.raises(ValueError, match=match):
+            builder.normalize(broken)
+    name = form["name"]
+    v1 = builder.publish(c, name, builder.save_draft(c, form, 0, "Test owner")["revision"], "Test owner")
+    payload = {"form": name, "form_version": v1["version"], "patient_key": person["patient_key"],
+               "entered_by": "Test doctor", "date": "2026-12-01"}
+    assert "at most 2" in entries.save(c, {**payload, "values": {"q_pick": ["Tea", "Coffee", "Milk"]}})["errors"][0]
+    assert "exclusive" in entries.save(c, {**payload, "values": {"q_pick": ["Tea", "Skip"]}})["errors"][0]
+    assert "exclusive" in entries.save(c, {**payload, "values": {"q_pick": ["Not sure", "Skip"]}})["errors"][0]
+    assert "errors" not in entries.save(c, {**payload, "values": {"q_scale": "1 Never", "q_pick": ["Tea", "Coffee"]}})
+    chart = entries.encounters_for(c, person["patient_key"])[0]
+    assert chart["values"]["q_scale"] == "1 Never" and chart["values"]["q_pick"] == ["Tea", "Coffee"]
+    # "Use existing" copies the Nepali, the limit and the clearing choices with the question
+    reused = next(q for q in builder.catalog() if q["id"] == "q_pick")
+    assert reused["answers_ne"] == {"Tea": "चिया"} and reused["max_choices"] == 2 and reused["exclusive"] == ["Not sure", "Skip"]
