@@ -8,13 +8,13 @@ import math
 import re
 import secrets
 
-from . import accounts, dictionary as dic, formdefs
+from . import accounts, dictionary as dic, formdefs, formula
 
 FORMAT = "aangan.form.v1"
 CODE = re.compile(r"[a-z][a-z0-9_]{0,59}")
 TYPES = {"Text", "Numeric", "Coded", "Date", "Boolean", "YesNo", "Multi", "Label", "Calculated"}
 COMPARISONS = {"is", "is_not", "has_any", "has_none", "filled", "empty", "gt", "lt"}
-OPERATIONS = {"sum", "difference", "product", "quotient"}
+OPERATIONS = {"sum", "difference", "product", "quotient", "formula"}
 MAX_SECTIONS, MAX_QUESTIONS = 40, 250
 
 
@@ -195,6 +195,18 @@ def _question(raw, key, earlier, fixed):
                 raise ValueError(f"{name}: the lower limit must be below the upper limit.")
     if datatype == "Calculated":
         calc = raw.get("calculation")
+        if isinstance(calc, dict) and calc.get("operation") == "formula":
+            expression = calc.get("expression")
+            try:
+                _, fields = formula.parse(expression)
+            except formula.FormulaError as error:
+                raise ValueError(f"{name}: {error}") from None
+            for f in fields:
+                if f not in earlier or earlier[f] not in {"Numeric", "Calculated"}:
+                    raise ValueError(f"{name}: the formula uses {{{f}}}, which is not an earlier number question on this form.")
+            question["calculation"] = {"operation": "formula", "expression": expression.strip(), "fields": fields}
+            question["show_if"] = _rule(raw.get("show_if"), earlier)
+            return {k: v for k, v in question.items() if not k.startswith("_")}
         fields = calc.get("fields") if isinstance(calc, dict) else None
         if (not isinstance(fields, list) or not 2 <= len(fields) <= 6 or calc.get("operation") not in OPERATIONS
                 or any(f not in earlier or earlier[f] not in {"Numeric", "Calculated"} for f in fields)):
@@ -378,6 +390,10 @@ def import_form(con, package, actor):
             rewrite(q.get("show_if"))
             if q.get("calculation"):
                 q["calculation"]["fields"] = [identifiers.get(x, x) for x in q["calculation"]["fields"]]
+                if isinstance(q["calculation"].get("expression"), str):
+                    q["calculation"]["expression"] = re.sub(
+                        r"\{\s*([^{}]+?)\s*\}", lambda m: "{" + identifiers.get(m.group(1), m.group(1)) + "}",
+                        q["calculation"]["expression"])
     return save_draft(con, form, 0, actor)
 
 
@@ -413,6 +429,13 @@ def visible(rule, context):
 
 
 def _calculate(calc, context):
+    if calc.get("operation") == "formula":
+        try:
+            tree, fields = formula.parse(calc["expression"])
+            result = formula.evaluate(tree, {f: _number(context.get(f)) for f in fields})
+        except (TypeError, ValueError):
+            return None
+        return None if result is None else formula.round_half_away(result, 3)
     try:
         values = [_number(context.get(key)) for key in calc["fields"]]
         if None in values:
@@ -420,7 +443,7 @@ def _calculate(calc, context):
         op = calc["operation"]
         result = (sum(values) if op == "sum" else math.prod(values) if op == "product" else
                   values[0] - values[1] if op == "difference" else values[0] / values[1])
-        return round(result, 3) if math.isfinite(result) else None
+        return formula.round_half_away(result, 3) if math.isfinite(result) else None
     except (TypeError, ValueError, ZeroDivisionError):
         return None
 

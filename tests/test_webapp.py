@@ -554,3 +554,65 @@ def test_clinic_form_visit_shows_calculation_rows_and_answers_in_form_order(tmp_
         con.close()
         from register import formdefs
         formdefs.load(db.connect(":memory:"))
+
+
+def test_owner_writes_a_bmi_formula_by_question_names_and_a_visit_shows_it(tmp_path):
+    from register import accounts, builder, db, formdefs
+    from test_formula import bmi_form
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    formdefs.load(con)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    form = bmi_form("{q_w} + {q_h}")
+    builder.save_draft(con, form, 0, "Test Owner")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page()
+            page.set_default_timeout(10_000)
+            page.on("dialog", lambda d: d.accept())
+            url = f"http://127.0.0.1:{httpd.server_port}"
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in").click()
+            page.wait_for_selector("#q")
+            page.goto(url + "/#admin/builder/" + form["name"])
+            page.get_by_role("button", name="Question settings: BMI").click()
+            insp = page.get_by_label("Form properties", exact=True)
+            assert "false" not in insp.inner_text().split("\n")[:4] and "falsefalse" not in insp.inner_text()
+            area = insp.get_by_label("Formula", exact=True)
+            assert area.input_value() == "{Weight} + {Height}"  # stored codes are shown as names
+            area.fill("round({weight} / ({Height} / 100) ^ 2, 1")
+            insp.get_by_text("Close the bracket after round(….").wait_for()
+            area.fill("round({weight} / ({Height} / 100) ^ 2, 1)")
+            insp.get_by_text("Uses Weight, Height. Blank if any of them is blank.").wait_for()
+            page.get_by_role("button", name="Preview", exact=True).click()
+            preview = page.locator(".author-preview")
+            preview.locator("label", has_text="Weight").locator("input").fill("70")
+            preview.locator("label", has_text="Height").locator("input").fill("175")
+            assert preview.locator("output").inner_text() == "22.9"
+            page.get_by_role("button", name="Back to editor", exact=True).click()
+            page.get_by_role("button", name="Publish", exact=True).click()
+            page.wait_for_function("() => document.body.innerText.includes('Published v1')")
+            page.goto(url)
+            page.locator("#q").fill("Sita Maharjan")
+            page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+            page.get_by_role("link", name="+ BMI check", exact=True).click()
+            page.locator("label", has_text="Weight").locator("input").fill("63.4")
+            assert page.locator("output").inner_text() == ""
+            page.locator("label", has_text="Height").locator("input").fill("158.2")
+            assert page.locator("output").inner_text() == "25.3"
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_text("BMI check · entered by Test Owner").wait_for()
+            visit = page.locator(".enc", has_text="BMI check · entered by").inner_text()
+            assert "BMI\n25.3 kg/m²" in visit
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        formdefs.load(db.connect(":memory:"))
