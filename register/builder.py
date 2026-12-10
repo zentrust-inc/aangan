@@ -63,7 +63,7 @@ def templates():
 def catalog():
     return [
         {k: c[k] for k in ("id", "name_en", "name_ne", "datatype", "units", "answers")}
-        | {k: c[k] for k in ("loinc", "icd10") if k in c}
+        | {k: c[k] for k in ("loinc", "icd10", "regions") if k in c}
         | {"synonyms": c.get("synonyms", [])}
         for c in dic.concepts().values() if not c.get("retired") and not c.get("replaced_by")
     ]
@@ -203,6 +203,33 @@ def _standard_code(raw, pattern, label, example):
     raise ValueError(f"{label}: enter a code like {example} or leave it blank.")
 
 
+def _regions(raw, question):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 24:
+        raise ValueError(f"{question}: add one to 24 body regions.")
+    regions, names, choices = [], set(), {}
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError(f"{question}: choose a name and symptoms for each body region.")
+        name = _text(item.get("name_en"), 80)
+        if not name or name.casefold() in names:
+            raise ValueError(f"{question}: give each body region a different English name.")
+        names.add(name.casefold())
+        if not isinstance(item.get("answers"), list) or not 1 <= len(item["answers"]) <= 80:
+            raise ValueError(f"{question}, {name}: list one to 80 symptoms.")
+        answers, listed = [], set()
+        for answer in item["answers"]:
+            en = _text(answer.get("name_en"), 80) if isinstance(answer, dict) else ""
+            if not en or en in listed:
+                raise ValueError(f"{question}, {name}: give each symptom a different English name within the region.")
+            listed.add(en)
+            choices[en] = None
+            answers.append({"name_en": en, "name_ne": _text(answer.get("name_ne"), 120)})
+        regions.append({"name_en": name, "name_ne": _text(item.get("name_ne"), 120), "answers": answers})
+    if len(choices) > 80:
+        raise ValueError(f"{question}: a checklist can have up to 80 different symptoms.")
+    return regions, list(choices)
+
+
 def _question(raw, key, earlier, fixed):
     code, datatype = raw.get("id"), raw.get("datatype")
     if not _valid_code(code) or datatype not in TYPES:
@@ -228,10 +255,14 @@ def _question(raw, key, earlier, fixed):
     if "loinc" in raw or "loinc" in question:
         question["loinc"] = _standard_code(raw.get("loinc", ""), LOINC, f"{name} (LOINC)", "29463-7")
     question.pop("icd10", None)
+    question.pop("regions", None)
     if datatype in {"Coded", "Multi"}:
-        question["answers"] = _choices((old or {}).get("answers", []) if fixed else raw.get("answers", []))
-        if len(question["answers"]) < 2 and not (fixed or code in {"condition", "medicine"}):
-            raise ValueError(f"{name}: list at least two choices.")
+        if datatype == "Multi" and not fixed and "regions" in raw:
+            question["regions"], question["answers"] = _regions(raw["regions"], name)
+        else:
+            question["answers"] = _choices((old or {}).get("answers", []) if fixed else raw.get("answers", []))
+            if len(question["answers"]) < 2 and not (fixed or code in {"condition", "medicine"}):
+                raise ValueError(f"{name}: list at least two choices.")
         gone = (old or {}).get("answers", []) + (old or {}).get("answers_old", [])
         question["answers_old"] = [a for a in dict.fromkeys(gone) if a not in question["answers"]]
         question["none_choice"] = _text(raw.get("none_choice"), 80) if datatype == "Multi" else ""

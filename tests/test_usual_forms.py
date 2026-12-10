@@ -19,8 +19,9 @@ from register import builder, db, entries, formdefs, server  # noqa: E402
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")
 USUAL_FORMS = {"New patient", "Follow-up visit", "Vitals only"}
+TEMPLATE_LABELS = {"Diabetes symptoms checklist", "Family history", "Habits checklist"}
 LIBRARY = {t["label_en"]: t["package"] for t in builder.templates()}
-TEMPLATES = {label: package for label, package in LIBRARY.items() if label not in USUAL_FORMS}
+TEMPLATES = {label: package for label, package in LIBRARY.items() if label in TEMPLATE_LABELS}
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def test_the_three_usual_forms_ship_as_data_with_readable_codes():
 
 
 def test_every_library_form_opens_as_a_draft_with_sharing_details(clinic):
-    assert set(LIBRARY) == USUAL_FORMS | {"Diabetes symptoms checklist", "Family history", "Habits checklist"}
+    assert set(LIBRARY) == USUAL_FORMS | TEMPLATE_LABELS | {"Symptoms by body region"}
     for label, package in LIBRARY.items():
         form = package["form"]
         metadata = form["metadata"]
@@ -430,7 +431,7 @@ def test_offline_library_and_shared_file_imports_open_drafts(tmp_path):
             library = page.get_by_role("region", name="Add from the library")
             library.wait_for()
             habits = library.locator(".item", has_text="Habits checklist")
-            assert library.get_by_role("button").count() == 6
+            assert library.get_by_role("button").count() == 7
             assert "Aangan project · CC BY 4.0" in habits.inner_text()
             assert "smoking pack-years" in habits.inner_text()
             library.screenshot(path=tmp_path / "form-library-desktop.png")

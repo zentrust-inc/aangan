@@ -96,8 +96,12 @@ preview the draft at phone or PC width. Question types include text, number, dat
 checklist, labels, and calculated numbers. Visibility rules reference earlier fields. You can also add repeating
 sections.
 
-- **Add from the library** shows the six forms bundled with the app. Review the author, licence and
+- **Add from the library** shows the forms bundled with the app. Review the author, licence and
   description before opening a form as a draft. The library works offline and updates with Aangan.
+- Import **Symptoms by body region** from the library and publish it to use it on visits. Choose a
+  region and tick the symptoms the patient reports. The checklist keeps selections as you move
+  between regions. Owners can also group the choices in a checklist they add to another form.
+  [Symptom sources](forms/symptom-sources.md)
 
 - **Save draft** keeps work in the clinic database. **Publish** puts the version in use for new visits.
   **Put back** republishes an earlier version. A visit made with a published form keeps the form it used.

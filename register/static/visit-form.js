@@ -179,6 +179,37 @@ function formContextValue(question, raw) {
   return raw.unit === "mmol/L" && equivalent[question.id] ? value * equivalent[question.id] : raw.value;
 }
 
+function regionalChecklist(regions, boxes) {
+  const inputs = new Map(boxes.map(({ answer, input }) => [answer, input]));
+  const region = el("select", { class: "i", "aria-label": "Body region · शरीरको भाग" },
+    el("option", { value: "" }, "Choose a body region · शरीरको भाग छान्नुहोस्"),
+    ...regions.map((part, i) => el("option", { value: String(i) },
+      part.name_en + (part.name_ne ? " · " + part.name_ne : ""))));
+  const selected = el("div", { class: "muted", "aria-live": "polite" });
+  const symptoms = el("div", { class: "stack" });
+  const showSelected = () => {
+    const checked = boxes.filter(({ input }) => input.checked).map(({ answer }) => answer);
+    selected.textContent = checked.length ? "Selected · छानिएका: " + checked.join(", ") : "";
+  };
+  const showRegion = () => {
+    const answers = region.value === "" ? [] : regions[Number(region.value)].answers;
+    symptoms.replaceChildren(...answers.map(({ name_en, name_ne }) => {
+      const input = inputs.get(name_en);
+      return input && el("label", { class: "builder-tick" },
+        input, el("span", {}, name_en, name_ne && el("span", { class: "ne" }, " · " + name_ne)));
+    }).filter(Boolean));
+  };
+  const firstChecked = regions.findIndex((part) => part.answers.some(({ name_en }) => inputs.get(name_en)?.checked));
+  if (firstChecked >= 0) region.value = String(firstChecked);
+  region.addEventListener("change", showRegion);
+  for (const { input } of boxes) input.addEventListener("change", showSelected);
+  showRegion();
+  showSelected();
+  return el("div", { class: "stack" },
+    el("label", { class: "f" }, el("span", {}, "Body region", el("span", { class: "ne" }, " · शरीरको भाग")), region),
+    selected, symptoms);
+}
+
 function managedField(q, value) {
   const title = el("span", { class: q.name_ne ? "en" : "" }, q.name_en, q.units ? " (" + q.units + ")" : "",
     q.required ? el("span", { class: "required-mark", title: "Required" }, " *") : null);
@@ -196,8 +227,11 @@ function managedField(q, value) {
       if (item === exclusive) boxes.forEach((other) => { if (other !== item) other.input.checked = false; });
       else exclusive.input.checked = false;
     });
-    element = el("fieldset", { class: "f form-checklist" },
-      el("legend", {}, title, nepali || null), ...boxes.map(({ answer, input }) => el("label", { class: "builder-tick" }, input, answer)));
+    const grouped = Boolean(q.regions?.length);
+    const options = grouped ? [regionalChecklist(q.regions, boxes)]
+      : boxes.map(({ answer, input }) => el("label", { class: "builder-tick" }, input, answer));
+    element = el("fieldset", { class: "f form-checklist" + (grouped ? " form-regional-checklist" : "") },
+      el("legend", {}, title, nepali || null), ...options);
     get = () => boxes.filter((item) => item.input.checked).map((item) => item.answer);
   } else if (q.datatype === "Calculated") {
     output = el("output", { class: "i" }, "");

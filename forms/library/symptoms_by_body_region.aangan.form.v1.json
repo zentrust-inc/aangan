@@ -1,0 +1,394 @@
+{
+  "format": "aangan.form.v1",
+  "form": {
+    "name": "symptoms_by_body_region",
+    "label_en": "Symptoms by body region",
+    "label_ne": "शरीरको भागअनुसार लक्षण",
+    "kind": "visit",
+    "retired": false,
+    "access": {
+      "doctor": true,
+      "staff": false
+    },
+    "sections": [
+      {
+        "set": "s_body_regions",
+        "en": "Symptoms",
+        "ne": "लक्षणहरू",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "id": "q_symptoms_by_region",
+            "set": "s_body_regions",
+            "class": "Question",
+            "datatype": "Multi",
+            "name_en": "Symptoms reported",
+            "name_ne": "बताइएका लक्षणहरू",
+            "note": "",
+            "units": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "synonyms": [],
+            "answers": [
+              "Headache",
+              "Neck pain",
+              "Stiff neck",
+              "Blurred vision",
+              "Double vision",
+              "Loss of vision",
+              "Eye discharge",
+              "Light sensitivity",
+              "Earache",
+              "Ringing in the ears",
+              "Runny nose",
+              "Nosebleed",
+              "Dry mouth",
+              "Mouth sore",
+              "Sore throat",
+              "Difficulty swallowing",
+              "Hoarseness",
+              "Cough",
+              "Chest pain",
+              "Chest tightness",
+              "Shortness of breath",
+              "Wheezing",
+              "Coughing up blood",
+              "Abdominal pain",
+              "Abdominal cramp",
+              "Bloating",
+              "Nausea",
+              "Vomiting",
+              "Diarrhea",
+              "Constipation",
+              "Bloody stool",
+              "Back pain",
+              "Joint pain",
+              "Muscle cramp",
+              "Muscle soreness",
+              "Muscle weakness",
+              "Leg swelling",
+              "Rash",
+              "Itching",
+              "Blister",
+              "Bruising",
+              "Hair loss",
+              "Pain when urinating",
+              "Frequent urination",
+              "Visible blood in urine",
+              "Urinary incontinence",
+              "Urinary urgency",
+              "Fever",
+              "Chills",
+              "Fatigue",
+              "Dizziness",
+              "Night sweats",
+              "Weight loss"
+            ],
+            "regions": [
+              {
+                "name_en": "Head and neck",
+                "name_ne": "टाउको र घाँटी",
+                "answers": [
+                  {
+                    "name_en": "Headache",
+                    "name_ne": "टाउको दुख्ने"
+                  },
+                  {
+                    "name_en": "Neck pain",
+                    "name_ne": "घाँटी दुख्ने"
+                  },
+                  {
+                    "name_en": "Stiff neck",
+                    "name_ne": "घाँटी अररो हुने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Eyes",
+                "name_ne": "आँखा",
+                "answers": [
+                  {
+                    "name_en": "Blurred vision",
+                    "name_ne": "धमिलो देखिने"
+                  },
+                  {
+                    "name_en": "Double vision",
+                    "name_ne": "एउटै वस्तु दुईवटा देखिने"
+                  },
+                  {
+                    "name_en": "Loss of vision",
+                    "name_ne": "दृष्टि हराउने"
+                  },
+                  {
+                    "name_en": "Eye discharge",
+                    "name_ne": "आँखाबाट स्राव आउने"
+                  },
+                  {
+                    "name_en": "Light sensitivity",
+                    "name_ne": "उज्यालो सहन गाह्रो हुने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Ears",
+                "name_ne": "कान",
+                "answers": [
+                  {
+                    "name_en": "Earache",
+                    "name_ne": "कान दुख्ने"
+                  },
+                  {
+                    "name_en": "Ringing in the ears",
+                    "name_ne": "कान बज्ने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Nose, mouth and throat",
+                "name_ne": "नाक, मुख र घाँटी",
+                "answers": [
+                  {
+                    "name_en": "Runny nose",
+                    "name_ne": "नाक बग्ने"
+                  },
+                  {
+                    "name_en": "Nosebleed",
+                    "name_ne": "नाकबाट रगत आउने"
+                  },
+                  {
+                    "name_en": "Dry mouth",
+                    "name_ne": "मुख सुक्ने"
+                  },
+                  {
+                    "name_en": "Mouth sore",
+                    "name_ne": "मुखमा घाउ आउने"
+                  },
+                  {
+                    "name_en": "Sore throat",
+                    "name_ne": "गला दुख्ने"
+                  },
+                  {
+                    "name_en": "Difficulty swallowing",
+                    "name_ne": "निल्न गाह्रो हुने"
+                  },
+                  {
+                    "name_en": "Hoarseness",
+                    "name_ne": "स्वर बस्ने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Chest and breathing",
+                "name_ne": "छाती र श्वासप्रश्वास",
+                "answers": [
+                  {
+                    "name_en": "Cough",
+                    "name_ne": "खोकी लाग्ने"
+                  },
+                  {
+                    "name_en": "Chest pain",
+                    "name_ne": "छाती दुख्ने"
+                  },
+                  {
+                    "name_en": "Chest tightness",
+                    "name_ne": "छाती कसिएको जस्तो हुने"
+                  },
+                  {
+                    "name_en": "Shortness of breath",
+                    "name_ne": "सास फेर्न गाह्रो हुने"
+                  },
+                  {
+                    "name_en": "Wheezing",
+                    "name_ne": "सास फेर्दा सिठीजस्तो आवाज आउने"
+                  },
+                  {
+                    "name_en": "Coughing up blood",
+                    "name_ne": "खोक्दा रगत आउने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Abdomen and digestion",
+                "name_ne": "पेट र पाचन",
+                "answers": [
+                  {
+                    "name_en": "Abdominal pain",
+                    "name_ne": "पेट दुख्ने"
+                  },
+                  {
+                    "name_en": "Abdominal cramp",
+                    "name_ne": "पेट बटारिने"
+                  },
+                  {
+                    "name_en": "Bloating",
+                    "name_ne": "पेट फुल्ने"
+                  },
+                  {
+                    "name_en": "Nausea",
+                    "name_ne": "वाकवाकी लाग्ने"
+                  },
+                  {
+                    "name_en": "Vomiting",
+                    "name_ne": "बान्ता हुने"
+                  },
+                  {
+                    "name_en": "Diarrhea",
+                    "name_ne": "पखाला लाग्ने"
+                  },
+                  {
+                    "name_en": "Constipation",
+                    "name_ne": "कब्जियत हुने"
+                  },
+                  {
+                    "name_en": "Bloody stool",
+                    "name_ne": "दिसामा रगत देखिने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Back, muscles and joints",
+                "name_ne": "ढाड, मांसपेशी र जोर्नी",
+                "answers": [
+                  {
+                    "name_en": "Back pain",
+                    "name_ne": "ढाड दुख्ने"
+                  },
+                  {
+                    "name_en": "Joint pain",
+                    "name_ne": "जोर्नी दुख्ने"
+                  },
+                  {
+                    "name_en": "Muscle cramp",
+                    "name_ne": "मांसपेशी बाउँडिने"
+                  },
+                  {
+                    "name_en": "Muscle soreness",
+                    "name_ne": "मांसपेशी दुख्ने"
+                  },
+                  {
+                    "name_en": "Muscle weakness",
+                    "name_ne": "मांसपेशी कमजोर हुने"
+                  },
+                  {
+                    "name_en": "Leg swelling",
+                    "name_ne": "खुट्टा सुन्निने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Skin and hair",
+                "name_ne": "छाला र कपाल",
+                "answers": [
+                  {
+                    "name_en": "Rash",
+                    "name_ne": "छालामा दाना आउने"
+                  },
+                  {
+                    "name_en": "Itching",
+                    "name_ne": "चिलाउने"
+                  },
+                  {
+                    "name_en": "Blister",
+                    "name_ne": "फोका आउने"
+                  },
+                  {
+                    "name_en": "Bruising",
+                    "name_ne": "नीलडाम पर्ने"
+                  },
+                  {
+                    "name_en": "Hair loss",
+                    "name_ne": "कपाल झर्ने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Urinary",
+                "name_ne": "पिसाबसम्बन्धी",
+                "answers": [
+                  {
+                    "name_en": "Pain when urinating",
+                    "name_ne": "पिसाब फेर्दा दुख्ने"
+                  },
+                  {
+                    "name_en": "Frequent urination",
+                    "name_ne": "बारम्बार पिसाब लाग्ने"
+                  },
+                  {
+                    "name_en": "Visible blood in urine",
+                    "name_ne": "पिसाबमा रगत देखिने"
+                  },
+                  {
+                    "name_en": "Urinary incontinence",
+                    "name_ne": "पिसाब चुहिने"
+                  },
+                  {
+                    "name_en": "Urinary urgency",
+                    "name_ne": "अचानक पिसाब फेर्न हतार हुने"
+                  }
+                ]
+              },
+              {
+                "name_en": "Whole body and general",
+                "name_ne": "शरीरभरि वा सामान्य लक्षण",
+                "answers": [
+                  {
+                    "name_en": "Fever",
+                    "name_ne": "ज्वरो आउने"
+                  },
+                  {
+                    "name_en": "Chills",
+                    "name_ne": "जाडो लागेर काँप्ने"
+                  },
+                  {
+                    "name_en": "Fatigue",
+                    "name_ne": "थकाइ लाग्ने"
+                  },
+                  {
+                    "name_en": "Dizziness",
+                    "name_ne": "चक्कर लाग्ने"
+                  },
+                  {
+                    "name_en": "Night sweats",
+                    "name_ne": "राति पसिना आउने"
+                  },
+                  {
+                    "name_en": "Weight loss",
+                    "name_ne": "तौल घट्ने"
+                  }
+                ]
+              }
+            ],
+            "answers_old": [],
+            "none_choice": "",
+            "show_if": null
+          },
+          {
+            "id": "q_other_region_symptoms",
+            "set": "s_body_regions",
+            "class": "Question",
+            "datatype": "Text",
+            "name_en": "Other symptoms or details",
+            "name_ne": "अन्य लक्षण वा विवरण",
+            "note": "",
+            "units": "",
+            "long": true,
+            "retired": false,
+            "required": false,
+            "synonyms": [],
+            "answers": [],
+            "show_if": null
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "author": "Aangan project",
+      "licence": "CC BY 4.0",
+      "description": "Record symptoms reported by the patient. English labels are from the CC0 Symptom Ontology release of 30 July 2026."
+    }
+  }
+}
