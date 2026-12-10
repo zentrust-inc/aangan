@@ -24,6 +24,10 @@ def test_bundled_medicine_articles_have_source_paths_dates_and_valid_aliases():
     assert "s-amlodipine" not in articles and "s-amlodipine" not in catalog["aliases"]
     for alias, key in catalog["aliases"].items():
         assert alias == alias.strip().lower() and alias not in articles and key in articles
+    for name, match_by_form in catalog["form_articles"].items():
+        assert name == name.strip().lower()
+        for form, key in match_by_form.items():
+            assert form in articles[key]["forms"]
     for article in articles.values():
         assert re.fullmatch(r"[a-z0-9-]+/(?:[a-z0-9-]+/)?(?:about-[a-z0-9-]+/)?", article["path"])
         assert article["title"].strip()

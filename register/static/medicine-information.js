@@ -26,13 +26,15 @@ function medicineInformation(name, form) {
     if (!details.open || loaded) return;
     body.textContent = "Opening the medicine reference…";
     try {
-      const { articles, aliases, copied_on } = await loadNhsMedicineCatalog();
+      const { articles, aliases, form_articles = {}, copied_on } = await loadNhsMedicineCatalog();
       // Earlier visits sometimes stored a generic, strength and form in the same field.
       const generic = key.replace(/ \d+(?:\.\d+)?\s*(?:mcg|mg|g|iu)(?: (?:tablets?|capsules?))?$/, "");
-      const nameKey = Object.hasOwn(articles, key) || Object.hasOwn(aliases, key) ? key : generic;
-      const slug = Object.hasOwn(aliases, nameKey) ? aliases[nameKey] : nameKey.replaceAll(" ", "-");
-      const article = Object.hasOwn(articles, slug) ? articles[slug] : null;
       const listedForm = (form || key.match(/ (tablet|capsule)s?$/)?.[1] || "").trim().toLowerCase();
+      const nameKey = Object.hasOwn(articles, key) || Object.hasOwn(aliases, key) || Object.hasOwn(form_articles, key) ? key : generic;
+      const byForm = Object.hasOwn(form_articles, nameKey) ? form_articles[nameKey] : null;
+      const slug = byForm && Object.hasOwn(byForm, listedForm) ? byForm[listedForm]
+        : Object.hasOwn(aliases, nameKey) ? aliases[nameKey] : nameKey.replaceAll(" ", "-");
+      const article = Object.hasOwn(articles, slug) ? articles[slug] : null;
       if (article && (!article.forms || article.forms.includes(listedForm))) {
         const link = (href, label) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, label);
         const [year, month, day] = copied_on.split("-");
@@ -43,7 +45,7 @@ function medicineInformation(name, form) {
             "Information from the NHS website"), `, as at ${day}/${month}/${year.slice(-2)}`),
           el("p", { class: "med-src" }, "Information from the NHS website is licensed under the ",
             link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0"), "."));
-      } else if (article) {
+      } else if (article || byForm) {
         body.textContent = "No NHS article is bundled for this form of the medicine.";
       } else {
         body.textContent = "No NHS article is bundled for this medicine.";
