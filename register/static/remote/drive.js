@@ -135,7 +135,11 @@ var AD = (function () {
     shared = url.href;
     await selectSource("link");
   }
-  async function selectSource(value) { await AL.store.put("mirror-source", value); mode = value; }
+  async function selectSource(value) {
+    if (value === "google") await AL.store.del("mirror-source");
+    else await AL.store.put("mirror-source", value);
+    mode = value;
+  }
   const api = { loadGoogle, signIn, restoreSource, chooseFolder, chooseLink, selectSource, mode: () => mode,
     get drive() { return mode === "folder" ? local : mode === "link" ? link : window.AANGAN_DRIVE || real; },
     ready: () => api.drive.ready(),
