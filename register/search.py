@@ -84,16 +84,34 @@ def search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str |
     terms = _query_terms(q)
     if not terms:
         return []
+    # Start with the narrowest term so a common name never hides a match on another word.
+    # Keep each term's original position for tie-breaking in the result text.
+    expressions = [_match_expr(term) for term in terms]
+    ordered = range(len(terms))
+    if len(terms) > 1:
+        def hit_count(i):
+            expr = expressions[i]
+            if not expr:
+                return 0
+            try:
+                return con.execute("SELECT count(*) FROM search WHERE search MATCH ?", (expr,)).fetchone()[0]
+            except sqlite3.OperationalError:
+                return 0
+        ordered = sorted(ordered, key=hit_count)
     per_patient: dict[int, dict] = {}
-    for idx, term in enumerate(terms):
+    for step, idx in enumerate(ordered):
+        term = terms[idx]
         hits: dict[int, tuple] = {}
-        expr = _match_expr(term)
+        expr = expressions[idx]
         rows = []
         if expr:
             try:
-                rows = con.execute(
-                    "SELECT patient_id, field, display, weight, raw FROM search WHERE search MATCH ? LIMIT 5000",
-                    (expr,)).fetchall()
+                sql = "SELECT patient_id, field, display, weight, raw FROM search WHERE search MATCH ?"
+                args = (expr,)
+                if step and len(per_patient) < 500:
+                    sql += f" AND patient_id IN ({','.join('?' * len(per_patient))})"
+                    args += tuple(per_patient)
+                rows = con.execute(sql, args).fetchall()
             except sqlite3.OperationalError:
                 rows = []
         digits_only = term["orig"].isdigit()
@@ -101,26 +119,31 @@ def search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str |
             for r in con.execute("SELECT id, phones FROM patients WHERE phones LIKE ?", (f"%{term['orig']}%",)):
                 rows.append((r["id"], "phone", r["phones"], 10, r["phones"]))
         for pid, fld, display, weight, raw in rows:
-            raw_tokens = raw.split() if raw else []
-            exact = any(t.startswith(r) for r in term["romans"] for t in tokens(raw)) or (
+            if step and pid not in per_patient:
+                continue
+            raw_tokens = tokens(raw)
+            exact = any(t.startswith(r) for r in term["romans"] for t in raw_tokens) or (
                 term["devanagari"] and term["orig"] in (display or "").lower()) or fld == "phone"
             score = float(weight) * (2.0 if exact else 1.0) * (3.0 if allowed and fld in allowed else 1.0)
             if pid not in hits or score > hits[pid][0]:
                 hits[pid] = (score, fld, display)
-        if idx == 0:
-            per_patient = {pid: {"score": h[0], "hits": [h]} for pid, h in hits.items()}
+        if step == 0:
+            per_patient = {pid: {"score": h[0], "hits": {idx: h}} for pid, h in hits.items()}
         else:
-            per_patient = {pid: {"score": d["score"] + hits[pid][0], "hits": d["hits"] + [hits[pid]]}
+            per_patient = {pid: {"score": d["score"] + hits[pid][0], "hits": {**d["hits"], idx: hits[pid]}}
                            for pid, d in per_patient.items() if pid in hits}
         if not per_patient:
             return []
     if allowed is not None:  # a tab: at least one word must match in that kind of line
-        per_patient = {pid: d for pid, d in per_patient.items() if any(h[1] in allowed for h in d["hits"])}
+        per_patient = {pid: d for pid, d in per_patient.items() if any(h[1] in allowed for h in d["hits"].values())}
         if not per_patient:
             return []
     ids = list(per_patient)
-    info = {r["id"]: r for r in con.execute(
-        f"SELECT id, name, phones, last_visit, n_visits, address FROM patients WHERE id IN ({','.join('?' * len(ids))})", ids)}
+    info = {}
+    for first in range(0, len(ids), 500):
+        group = ids[first:first + 500]
+        info.update((r["id"], r) for r in con.execute(
+            f"SELECT id, name, phones, last_visit, n_visits, address FROM patients WHERE id IN ({','.join('?' * len(group))})", group))
     results = []
     all_romans = [r for t in terms for r in t["romans"]]
     for pid, d in per_patient.items():
@@ -128,9 +151,10 @@ def search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str |
         if not p:
             continue
         # show where the match was: prefer a field other than the name/phone
-        others = (allowed and [h for h in d["hits"] if h[1] in allowed]) or \
-            [h for h in d["hits"] if h[1] not in ("name", "phone")]
-        _s, fld, display = max(others or d["hits"], key=lambda h: h[0])
+        patient_hits = [d["hits"][i] for i in range(len(terms))]
+        others = (allowed and [h for h in patient_hits if h[1] in allowed]) or [
+            h for h in patient_hits if h[1] not in ("name", "phone")]
+        _s, fld, display = max(others or patient_hits, key=lambda h: h[0])
         results.append({
             "id": pid, "name": p["name"], "phones": p["phones"], "last_visit": p["last_visit"],
             "n_visits": p["n_visits"], "address": p["address"],
