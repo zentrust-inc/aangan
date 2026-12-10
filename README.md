@@ -82,6 +82,12 @@ kept), with the papers, and also into `backup_dir` if you set one.
   when it started, what changed, taking now; made from what was typed, and *Correct* saves only what changed),
   medication history, visits, values by visit (blank stays blank; no colours or labels), papers and corrections.
 
+## Open an Abhilekh share
+
+On the clinic PC, sign in as a doctor or owner and open the patient's clinic record. Under **Open an Abhilekh share**, scan the patient's QR, choose a QR image, or paste the share link. Opening a share needs internet. The patient picks what to share and can stop the 15-minute share at any time.
+
+The Aangan preview is read-only and links to the watermarked originals in Abhilekh. If the patient allows a copy, the clinician can confirm saving the selected text and printed results to the clinic record. The saved entry shows the source, clinician and time. Original photos stay in Abhilekh.
+
 ## Clinic accounts and forms
 
 Set up the owner account when you first open the clinic PC app. An existing installation with a superadmin
