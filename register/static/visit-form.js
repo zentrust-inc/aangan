@@ -33,7 +33,7 @@ function calculatedField(rule, context) {
   const value = rule.operation === "sum" ? nums.reduce((a, b) => a + b, 0) :
     rule.operation === "product" ? nums.reduce((a, b) => a * b, 1) :
     rule.operation === "difference" ? nums[0] - nums[1] : nums[0] / nums[1];
-  return Number.isFinite(value) ? value : null;
+  return Number.isFinite(value) ? Math.round(value * 1000) / 1000 : null;
 }
 
 function formContextValue(question, raw) {

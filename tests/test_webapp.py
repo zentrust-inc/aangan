@@ -501,3 +501,56 @@ def test_a_copy_from_an_older_pc_says_what_to_do_and_a_new_sync_clears_it(synced
         menu(pg, "Get the latest sync")
         pg.wait_for_function("!document.querySelector('.hint.notice') && !!document.querySelector('#q')")
         b.close()
+
+
+def test_clinic_form_visit_shows_calculation_rows_and_answers_in_form_order(tmp_path):
+    from register import accounts, builder, db
+    from test_production_builder import form_definition
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    from register import formdefs
+    formdefs.load(con)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    form = form_definition()
+    builder.publish(con, form["name"], builder.save_draft(con, form, 0, "Test Owner")["revision"], "Test Owner")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page()
+            page.set_default_timeout(10_000)
+            url = f"http://127.0.0.1:{httpd.server_port}"
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in").click()
+            page.goto(url + "/#admin/builder/" + form["name"])
+            page.get_by_role("button", name="Preview", exact=True).click()
+            page.get_by_role("heading", name="Preview · Test follow-up", exact=True).wait_for()
+            assert "null" not in page.locator(".author-preview").inner_text().split("\n")
+            page.goto(url)
+            page.locator("#q").fill("Sita Maharjan")
+            page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+            page.get_by_role("link", name="+ Test follow-up", exact=True).click()
+            page.get_by_role("button", name="Yes", exact=True).first.click()
+            page.get_by_label("A", exact=True).check()
+            page.locator("label", has_text="Input A").locator("input").fill("10")
+            page.locator("label", has_text="Input B").locator("input").fill("2")
+            total = page.locator("output")
+            assert total.inner_text() == "12" and total.bounding_box()["height"] > 20
+            page.get_by_role("button", name="Add row").click()
+            page.locator(".form-repeat-row input").fill("Parent")
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_text("Test follow-up · entered by Test Owner").wait_for()
+            visit = page.locator(".enc", has_text="Test follow-up · entered by").inner_text()
+            assert "Input A\n10\n" in visit and "Total\n12\n" in visit and ".0" not in visit
+            assert visit.index("Record symptoms?") < visit.index("Family") < visit.index("Relationship: Parent")
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        from register import formdefs
+        formdefs.load(db.connect(":memory:"))

@@ -122,3 +122,13 @@ def test_named_accounts_revoke_access_and_attribute_visits(clinic):
     assert accounts.session(con, staff_token) is None
     with pytest.raises(ValueError, match="own account"):
         accounts.update(con, owner, owner["id"], {"disabled": True})
+
+
+def test_import_with_a_name_in_use_is_marked_and_calculations_round(clinic):
+    form = form_definition()
+    builder.publish(clinic, form["name"], builder.save_draft(clinic, form, 0, "Test owner")["revision"], "Test owner")
+    package = builder.export_form(clinic, form["name"])
+    assert builder.import_form(clinic, package, "Test owner")["definition"]["label_en"] == "Test follow-up (imported)"
+    package["form"]["label_en"] = "A name nobody uses"
+    assert builder.import_form(clinic, package, "Test owner")["definition"]["label_en"] == "A name nobody uses"
+    assert builder._calculate({"operation": "quotient", "fields": ["a", "b"]}, {"a": 10, "b": 3}) == 3.333

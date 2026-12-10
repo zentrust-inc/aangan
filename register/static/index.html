@@ -110,9 +110,10 @@ if (window.DEMO) {
   .grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
   label.f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
   label.f .ne { font-size: 12px; }
-  input.i, select.i, textarea.i { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  input.i, select.i, textarea.i, output.i { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
          border-radius: 6px; padding: 6px 8px; min-width: 0; }
   textarea.i { min-height: 54px; resize: vertical; }
+  output.i { display: block; box-sizing: border-box; min-height: 2.4em; border-style: dashed; }
   .num { display: flex; gap: 6px; align-items: center; } .num input { width: 100%; }
   .date { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .date input.i, .date select.i { width: auto; min-width: 0; } .date input[type=date] { width: 10.5em; }
   table.rows td, table.rows th { text-align: left; } table.rows input, table.rows select { width: 100%; }
@@ -248,7 +249,7 @@ if (window.DEMO) {
   .tab.on { color: var(--accent); border-bottom-color: var(--gold); font-weight: 600; }
   thead th { background: var(--tint); } th:first-child, td:first-child { background: var(--card); }
   thead th:first-child { background: var(--tint); }
-  input.i, select.i, textarea.i { border-radius: 10px; background: var(--card); padding: 8px 10px; }
+  input.i, select.i, textarea.i, output.i { border-radius: 10px; background: var(--card); padding: 8px 10px; }
   input.i:focus, select.i:focus, textarea.i:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--gold-soft); }
   .synclink, .formslink { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
   .synclink:hover, .formslink:hover { border-color: var(--line); background: var(--card); }
@@ -769,12 +770,14 @@ function encounterView(e, pid) {
   const frozen = Object.fromEntries((e.form_schema?.sections || []).flatMap((s) => s.concepts.map((c) => [c.id, c])));
   const concept = (k) => frozen[k] || CONCEPTS[k] || {};
   const name = (k) => concept(k).name_en || k;
-  const answer = (v) => Array.isArray(v) ? v.join(", ") : v;
+  const number = (v) => String(v).replace(/\.0+$/, "");
+  const answer = (v, k) => Array.isArray(v) ? v.join(", ")
+    : ["Numeric", "Calculated"].includes(concept(k).datatype) ? number(v) + (concept(k).units ? " " + concept(k).units : "") : v;
   const vals = [], nums = [];
   for (const [k, v] of Object.entries(e.values)) {
     const c = concept(k);
-    if (["Vital", "Lab"].includes(c.class)) nums.push(`${name(k)} ${String(v).replace(/\.0+$/, "")}${c.units ? " " + c.units : ""}`);
-    else vals.push([name(k), answer(v)]);
+    if (["Vital", "Lab"].includes(c.class)) nums.push(`${name(k)} ${number(v)}${c.units ? " " + c.units : ""}`);
+    else vals.push([k, name(k), answer(v, k)]);
   }
   const meds = (e.rows.medicines || []).map((m) => {
     const old = ["dose_morning", "dose_noon", "dose_evening", "dose_night", "dose_bedtime"].map((k) => m[k] ? `${name(k).split(" ")[0].toLowerCase()} ${m[k]}` : "").filter(Boolean).join(" · ");
@@ -786,13 +789,24 @@ function encounterView(e, pid) {
   });
   const conds = (e.rows.conditions || []).map((c) => el("li", {}, c.condition, c.condition_since ? ` · since ${c.condition_since}` : "",
     c.condition_certainty ? el("span", { class: "muted" }, ` · ${c.condition_certainty.toLowerCase()}`) : ""));
-  const repeatGroups = (e.form_schema?.sections || [])
-    .filter((s) => s.repeating && !["medicines", "conditions"].includes(s.set) && e.rows[s.set]?.length)
-    .map((s) => {
+  // Answers and repeating groups in the order the form asked them.
+  const answerList = (list) => list.length ? el("dl", {}, ...list.flatMap(([, k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null;
+  const blocks = [];
+  let pending = [], left = vals;
+  for (const s of e.form_schema?.sections || []) {
+    if (s.repeating) {
+      if (["medicines", "conditions"].includes(s.set) || !e.rows[s.set]?.length) continue;
+      blocks.push(answerList(pending)); pending = [];
       const rows = e.rows[s.set].map((row) => el("li", {},
-        Object.entries(row).map(([key, value]) => name(key) + ": " + answer(value)).join(" · ")));
-      return el("div", {}, el("b", {}, s.en || s.set), el("ol", {}, ...rows));
-    });
+        Object.entries(row).map(([key, value]) => name(key) + ": " + answer(value, key)).join(" · ")));
+      blocks.push(el("div", {}, el("b", {}, s.en || s.set), el("ol", {}, ...rows)));
+    } else {
+      const ids = new Set(s.concepts.map((c) => c.id));
+      pending.push(...left.filter(([k]) => ids.has(k)));
+      left = left.filter(([k]) => !ids.has(k));
+    }
+  }
+  blocks.push(answerList([...pending, ...left]));
   const voidBtn = el("button", { class: "btn small", onclick: async () => {
     const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
     if (!reason) return;
@@ -815,8 +829,7 @@ function encounterView(e, pid) {
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
-    ...repeatGroups,
-    vals.length ? el("dl", {}, ...vals.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])) : null);
+    ...blocks.filter(Boolean));
 }
 
 // ---------------- forms ----------------
@@ -1317,7 +1330,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     refreshManagedForm(managed, getters);
   }
   if (previewHost && !previewHost.isConnected) return;
-  (previewHost || $("#main")).replaceChildren(
+  (previewHost || $("#main")).replaceChildren(...[
     previewHost ? null :
       el("div", { class: "back", onclick: () => history.back() }, "← back without saving"),
     langChoice(),
@@ -1327,7 +1340,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
     formBody,
-    preview ? null : el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time.")));
+    preview ? null : el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time."))].filter(Boolean));
   if (!previewHost) window.scrollTo(0, 0);
 }
 

@@ -353,6 +353,10 @@ def import_form(con, package, actor):
         raise ValueError("Choose an aangan.form.v1 file.")
     form = deepcopy(package["form"])
     form["name"] = _new_id("f_")
+    taken = {(dic.form_info(n) or {}).get("label_en") for n in dic.form_names()}
+    taken |= {json.loads(r["data"]).get("label_en") for r in con.execute("SELECT data FROM form_drafts")}
+    if _text(form.get("label_en"), 80) in taken:
+        form["label_en"] = _text(form["label_en"], 69) + " (imported)"
     identifiers = {}
     for section in form["sections"]:
         for q in section["concepts"]:
@@ -416,7 +420,7 @@ def _calculate(calc, context):
         op = calc["operation"]
         result = (sum(values) if op == "sum" else math.prod(values) if op == "product" else
                   values[0] - values[1] if op == "difference" else values[0] / values[1])
-        return result if math.isfinite(result) else None
+        return round(result, 3) if math.isfinite(result) else None
     except (TypeError, ValueError, ZeroDivisionError):
         return None
 
