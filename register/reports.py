@@ -226,6 +226,7 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
     wanted = {w["q"] for w in req["where"]} | ({req["measure"]} if req["measure"] else set())
     answers: dict[tuple[str, str], list] = {}
     schemas: dict[int, dict] = {}
+    latest_only = {w["q"] for w in req["where"] if w["kind"] == NUMBER} - {req["measure"]}
     if wanted and seen:
         marks = ",".join("?" * len(wanted))
         code_fields = ", enc.id AS visit_id, enc.form_schema" if include_codes else ""
@@ -233,9 +234,17 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
                 f"SELECT enc.patient_key, enc.date, e.concept, e.value, e.value_num{code_fields} FROM entries e "
                 "JOIN encounters enc ON enc.id=e.encounter_id "
                 f"WHERE e.voided=0 AND enc.voided=0 AND enc.form != 'story' AND enc.date <= ? AND e.concept IN ({marks}) "
-                "ORDER BY enc.date, enc.id, e.row, e.id", (to, *wanted)):
-            if r["patient_key"] in seen:
-                answers.setdefault((r["patient_key"], r["concept"]), []).append(r)
+                "ORDER BY enc.date DESC, enc.id DESC, e.row DESC, e.id DESC", (to, *wanted)):
+            key, concept = r["patient_key"], r["concept"]
+            if key not in seen:
+                continue
+            if concept in latest_only:
+                if (key, concept) not in answers and _number(r) is not None:
+                    answers[key, concept] = [r]
+            else:
+                answers.setdefault((key, concept), []).append(r)
+        for rows in answers.values():
+            rows.reverse()
 
     def recorded_codes(r, kind):
         # A visit saved before coding has no assigned code. Use only its stored definition.
