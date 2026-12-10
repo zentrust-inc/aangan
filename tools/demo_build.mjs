@@ -1,6 +1,6 @@
 // Builds the live demo's two generated parts into register/static/demo/build/ (never committed):
 //   pyodide/       Python for the browser, copied from the pinned npm package (so no other website is used)
-//   register.json  Aangan's own Python and dictionary files, which the browser runs as the clinic PC does
+//   register.json  Aangan's own Python and dictionary files (and the usual-form templates), which the browser runs as the clinic PC does
 // Run by `npx wrangler deploy` (the "build" in wrangler.jsonc), or by hand: npm install && npm run build
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +24,7 @@ const files = {};
   for (const name of fs.readdirSync(path.join(ROOT, rel)).sort()) {
     const r = path.posix.join(rel, name), full = path.join(ROOT, r);
     if (fs.statSync(full).isDirectory()) { if (name !== "static" && name !== "__pycache__") walk(r); }
-    else if (/\.(py|csv)$/.test(name)) files[r] = fs.readFileSync(full, "utf8");
+    else if (/\.(py|csv|json)$/.test(name)) files[r] = fs.readFileSync(full, "utf8");
   }
 })("register");
 fs.writeFileSync(path.join(OUT, "register.json"), JSON.stringify(files));
