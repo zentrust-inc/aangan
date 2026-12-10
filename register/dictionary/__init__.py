@@ -40,8 +40,6 @@ def base_concepts() -> dict[str, dict]:
         r["answers"] = [a for a in r["answers"].split("|") if a]
         if r["id"] in loinc:
             r["loinc"] = loinc[r["id"]]
-        if r["id"] == "condition":
-            r["icd10"] = {row["answer"]: row["icd10"] for row in _read("conditions.csv", CODE_DIR) if row["icd10"]}
         for k in ("absolute_low", "absolute_high"):
             r[k] = float(r[k]) if r[k] else None
         r["_pos"] = i

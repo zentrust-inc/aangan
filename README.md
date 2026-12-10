@@ -100,8 +100,8 @@ sections. The Family history, Habits, and Diabetes symptoms templates can be imp
   **Put back** republishes an earlier version. A visit made with a published form keeps the form it used.
 - Form files contain definitions only. Export an in-progress form from the editor, or reuse an imported
   question with the same meaning. Use a new question when its meaning or unit changes.
-- Set or clear a question’s LOINC code and a choice’s ICD-10 code in **Question settings**. The codes
-  travel with exported forms and stay with the version used to record a visit.
+- Set or clear a question’s LOINC code and a choice’s optional ICD-10 code in **Question settings**.
+  ICD-10 fields start blank. The codes travel with exported forms and stay with the version used to record a visit.
 - Staff register patients and record vitals or lab reports. Doctors and owners can edit and sign clinical
   notes. An edit to a signed visit requires a new signature. When named accounts are active, changes from the
   remote viewer wait for a signed-in clinician to review and apply them on the clinic PC.
@@ -161,7 +161,7 @@ Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Co
 available at no cost under the license at [http://loinc.org/license](https://loinc.org/license).
 LOINC® is a registered United States trademark of Regenstrief Institute, Inc.
 
-ICD-10 (2019) © World Health Organization. See [sources and terms for the bundled code lists](codes/README.md#sources-and-terms).
+See [sources and terms for standard codes](codes/README.md#sources-and-terms).
 
 Copyright © 2026 Zen Healthcare.
 

@@ -12,7 +12,6 @@ One list of codes that both apps read, so a word never needs translating between
 | `../register/dictionary/concepts.csv` | The question IDs, labels, types, units, and answer choices. The tables below supply standard codes. |
 | `labs.csv` | The lab tests: code, names in English and Nepali, the unit the Register stores, LOINC, and the names labs print. |
 | `vitals.csv` | LOINC for the installed vital questions, including separate codes for systolic and diastolic pressure. Waist is circumference at the navel measured with a tape. |
-| `conditions.csv` | Aangan’s health-problem answer labels and their WHO ICD-10 codes. A blank means there is no bundled mapping for that answer. |
 | `exchange/zentrust.exchange.v1.schema.json` | The message format the two apps pass to each other. Built on `abhilekh.export.v1`. |
 | `examples/` | Invented SAMPLE messages. No real person. |
 | `tools/check.py` | Checks the lists and validates the examples against the schema. |
@@ -35,11 +34,8 @@ The clinic owner can set or clear a code in Question settings. Earlier visits re
 
 - **LOINC.** The lab and vital identifiers are from the [Regenstrief Institute LOINC catalogue](https://loinc.org/).
   The [LOINC license](https://loinc.org/license) allows product use with its attribution notice. See the root README and About Aangan for the notice.
-- **ICD-10 (2019) © World Health Organization.** The mappings use identifiers checked in the
-  [WHO ICD-10 browser](https://icd.who.int/browse10/2019/en) and Aangan’s own answer labels. They do not include the WHO
-  catalogue or descriptions. [WHO’s permissions page](https://www.who.int/about/policies/publishing/copyright) distinguishes
-  its general reproduction terms from the CC BY-ND 3.0 IGO terms for classifications on the ICD-11 platform.
-  Confirm with WHO that this ICD-10 mapping may be redistributed.
+- **ICD-10.** The optional fields start blank. The [WHO ICD-10 (2019) manual, PDF page 2](https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf#page=2)
+  says that mappings between ICD-10 and other terminologies require a separate written agreement from WHO.
 - **CIEL.** [OpenMRS documents a subscription through Open Concept Lab](https://openmrs.atlassian.net/wiki/spaces/docs/pages/25470028/Getting+and+Using+the+CIEL+Concept+Dictionary) and mappings to third-party terminologies.
   The documentation does not establish permission to redistribute those mappings in Aangan. This release contains no CIEL data.
   SNOMED remains empty pending licence clarity for Nepal.
