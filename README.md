@@ -15,7 +15,7 @@ database file is committed, or if one clinic's name or account appears in the co
 
 ## Start (Windows)
 
-1. Download or clone this folder onto the clinic PC.
+1. Download the versioned Windows ZIP from [GitHub Releases](https://github.com/zentrust-inc/aangan/releases) and unzip it onto the clinic PC. `Get-FileHash` in PowerShell can check the ZIP against the accompanying SHA-256 file.
 2. Double-click **Start Aangan.bat**. The first start sets up the Python packages, copies
    `config.example.ini` to `config.ini`, and opens Aangan in your browser at `http://127.0.0.1:8765/`
    (only this PC can open it).
@@ -29,6 +29,10 @@ database file is committed, or if one clinic's name or account appears in the co
      `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
      (for Sync, below).
 4. Close Aangan and start it again, so it reads the new settings.
+
+**Update**: Close Aangan, then unzip the new version over the app folder. To use a new folder, copy your existing `config.ini` into it and keep the same `data_dir`. Release ZIPs carry the app and the example settings. On first opening an existing register with a new version, Aangan keeps a `register.db.before-vX.Y.Z` snapshot in the data folder. The installed version appears in About and Sync.
+
+**Uninstall**: Close Aangan and delete the app folder and its shortcuts. Keep the separate data folder to retain the register, papers and backups.
 
 **The Aangan icon** (once: double-click **Make desktop shortcut.bat**): puts the tree icon on the desktop and in the
 Start menu, with the keys Ctrl + Alt + A. It opens Aangan in its own window, starting it if needed, with no black

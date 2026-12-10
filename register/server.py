@@ -30,6 +30,7 @@ from . import saving
 from . import clinic
 from . import snap
 from . import story
+from . import version
 from .search import search
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
@@ -162,7 +163,7 @@ def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
 def _status(con):
     meta = {r["k"]: r["v"] for r in con.execute("SELECT k, v FROM meta")}
     n = con.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
-    return {"patients": n, **{k: v for k, v in meta.items() if not k.startswith("admin")}, **clinic.public()}
+    return {"patients": n, "version": version.VERSION, **{k: v for k, v in meta.items() if not k.startswith("admin")}, **clinic.public()}
 
 
 def _toles(con):
@@ -617,6 +618,7 @@ def take_in_at_start(con, lock, data_dir, docs_dir) -> None:
 def start(db_path: str, port: int = 8765, drug_index: str | None = None,
           backup_dirs: list[str] | None = None) -> ThreadingHTTPServer:
     """Everything serve() does except waiting: returns the server, not yet answering (call serve_forever)."""
+    version.before_update(db_path)
     con = dbm.connect(db_path)
     n = dic.load_drug_index(drug_index)
     print(f"Medicine list: {n} registered products" if n else "Medicine list: the common list only (drug_index not set or not found)")

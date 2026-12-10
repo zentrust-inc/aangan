@@ -9,12 +9,13 @@ if not errorlevel 1 (
 )
 if not exist ".venv\Scripts\python.exe" (
   echo First start: setting up Python packages...
-  py -3 -m venv .venv 2>nul || python -m venv .venv
-  ".venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-  ".venv\Scripts\python.exe" -m pip install --quiet -r requirements.txt
+  py -3 -m venv .venv 2>nul || python -m venv .venv || goto :failed
 )
-rem packages added in an update (quick and offline when nothing is new)
-".venv\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check -r requirements.txt
+".venv\Scripts\python.exe" -c "from register.app import packages_up_to_date; packages_up_to_date()" || goto :failed
 if not exist "config.ini" copy config.example.ini config.ini >nul
-".venv\Scripts\python.exe" -m register serve
+".venv\Scripts\python.exe" -m register serve %* || goto :failed
+goto :eof
+:failed
+echo Aangan could not start. Check the error above and make sure Python is installed.
 pause
+exit /b 1
