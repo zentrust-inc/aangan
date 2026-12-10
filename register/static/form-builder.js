@@ -510,9 +510,10 @@ function builderEditor(state) {
 
   const publishNote = builderInput("", () => {}, { placeholder: "Optional change note" });
   async function exported() {
-    if (!(await save())) return;
+    // Unsaved edits are saved as the draft first; an unchanged published form is exported as published.
+    if ((dirty || !state.published) && !(await save())) return;
     historyReplaceForm(form.name);
-    const r = await adminApi("/api/admin/builder/export/" + form.name + "?draft=1");
+    const r = await adminApi("/api/admin/builder/export/" + form.name + (state.revision ? "?draft=1" : ""));
     if (!r.ok) return showErr(errorBox, r);
     const url = URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" }));
     el("a", { href: url, download: form.name + ".aangan.form.v1.json" }).click();
