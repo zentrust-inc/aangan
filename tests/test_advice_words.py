@@ -3,7 +3,9 @@
 Patient records, clinic-authored forms, and verbatim third-party data are not Aangan's words.
 """
 import ast
+import csv
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -31,6 +33,22 @@ LITERALS = {
     ("register/story.py", "high cholesterol / triglycerides"),
 }
 SKIP_JS = {"register/static/remote/jsQR.js"}
+# Existing questions and answer labels that record the words chosen by the clinic.
+# These exact labels do not classify or interpret a patient's measurements.
+RECORDED_LABELS = {
+    "बन्द / कम गर्नुको कारण", "Iatrogenic risk", "सामान्य जाँच", "High blood pressure",
+    "High cholesterol / triglycerides", "Gout / high uric acid", "शरीरभरि वा सामान्य लक्षण",
+}
+LABEL_FILES = {"register/dictionary/concepts.csv", "register/dictionary/medicines.csv"}
+
+
+def packaged_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from packaged_strings(item)
+
 
 
 def js_text(code):
@@ -92,6 +110,22 @@ def authored_copy(path):
     parser = Page()
     parser.feed(source)
     return parser.text
+
+
+def test_bundled_form_and_medicine_labels_do_not_add_advice():
+    seen = set()
+    for path in LABEL_FILES:
+        with (ROOT / path).open(encoding="utf-8-sig", newline="") as source:
+            for row in csv.reader(source):
+                for column in row:
+                    for label in column.split("|"):
+                        if ADVICE.search(label):
+                            seen.add(label)
+    for path in (ROOT / "forms/library").glob("*.json"):
+        labels = packaged_strings(json.loads(path.read_text(encoding="utf-8")))
+        seen.update(label for label in labels if ADVICE.search(label))
+    # Medicine list's existing classification of intended use.
+    assert seen - RECORDED_LABELS - {"relieve / control"} == set()
 
 
 def test_aangans_own_copy_does_not_give_advice():
