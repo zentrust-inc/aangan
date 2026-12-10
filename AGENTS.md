@@ -271,6 +271,125 @@ B12 (encrypted database on disk) was skipped by decision on 10 Dec 2026.
 
 Not planned: billing, pharmacy stock, insurance, telemedicine.
 
+## 6C. Part C: ready for a real clinic (added 10 Dec 2026, after Part B)
+
+**Finish Part B first:**
+- PRs #22 (B2a) and #23 (B2b) wait for Dr. Shrestha's merge.
+- Then build B2c and B2d.
+- B8 (SMS), B11 and B12 stay as section 6 says. Don't start them.
+
+**C0. PRD v1.4 (docs only, do this first).** Codex can't reach the Drive PRD, so:
+- Open a docs-only PR that updates section 5 of this file to the true state: every phase, with its PR number and
+  whether it is merged.
+- Put the full text of **"PRD v1.4"** in the PR body, written in the style of v1.3. That means: what each Part B item
+  does, what was checked, and what was not checked. It replaces sections 10, 11 and 15 of v1.3. Note: B7 ships no
+  ICD-10 table (PR #14), B2 is the encrypted cloud copy with no Azure, Sync is manual, and B11 and B12 were skipped.
+- It gets pasted into Drive later.
+
+**Order:** C1 to C7, one PR each. Each PR body ends with "Status log entry". The same rules, tests and browser checks
+apply as for every phase.
+
+### C1. Install and update on Windows
+
+The clinic must be able to install, update and uninstall without help, and without ever losing its register.
+
+- **Releases:** versioned releases on GitHub (tags `v1.0.0` and up). Each has a zip with `Start Aangan.bat` and the
+  app, plus a SHA-256 checksum.
+- **The app's own version:** Aangan shows its version in About and on the Sync screen. There is no online update
+  check: the PC stays offline. The release notes say what changed in plain words.
+- **Updating:** unzip the new version over the old one, or into a new folder pointed at the same data folder.
+  `register.db`, `docs/` and `config.ini` are never touched by an update. Before opening the database, Aangan takes
+  an automatic copy (`register.db.before-vX.Y.Z`).
+- **Database migrations:** every schema change has a numbered migration. A test opens a database made by every
+  earlier tagged version (keep small made-up fixtures in `tests/old_versions/`), migrates it, and checks that every
+  visit, version and audit line is still there.
+- **Windows CI:** add a GitHub Actions job on `windows-latest` that runs the whole test suite and starts the app
+  from `Start Aangan.bat` to the sign-in page. It is the first real Windows check. The PR keeps "Not checked: a real
+  clinic PC" until Dr. Shrestha tries one.
+- **Uninstalling:** a short note in the README. Delete the app folder and the data folder stays; delete the data
+  folder only on purpose.
+
+### C2. Backup and restore drill
+
+A backup is only real if it restores.
+
+- **Restore screen (owner only, on the PC):**
+  - restore from a local backup file, or
+  - restore from the clinic's encrypted cloud copy with the recovery key, onto a fresh install.
+
+  The current register is first kept as a copy. Every restore is audited.
+- **Test:** make a made-up clinic, Sync it, wipe it, restore it on a fresh install from (a) the file and (b) the
+  cloud copy with a fake Drive. Every patient, visit, version, paper, account and form must be identical.
+- **Sync screen:** show the date of the last good local backup and the last good cloud copy, in plain words, with
+  no warning colours.
+
+### C3. Speed at clinic size
+
+- **Data:** add `tools/make_big_clinic.py`, which makes a made-up clinic with 20,000 patients, 200,000 visits and
+  30,000 paper records (metadata only), all stamped SAMPLE.
+- **Targets on the CI machine:**
+
+  | Action | Target |
+  |---|---|
+  | Search | under 300 ms |
+  | Patient page | under 1 s |
+  | A Report with three conditions | under 3 s |
+  | Printed visit page | under 1 s |
+  | A Sync after one new visit | under 2 minutes |
+  | Opening the app | under 10 s |
+
+- **Fix what misses**, with indexes or less work per request. Never by dropping data from a screen.
+- **Write down the timings** in the PR. Keep a slow test, marked so it runs only in CI.
+
+### C4. Help inside the app
+
+- **Help panel:** each screen gets a short Help panel, in English with Nepali, covering what it is for and how to do
+  the common task. No medical advice, ever.
+- **First day guide:** a printable one-page guide, "Your first day with Aangan", covering:
+  - install
+  - owner account and recovery key
+  - usual forms or blank
+  - adding staff
+  - first patient
+  - print
+  - Sync
+- **Native Nepali review:** mark every Nepali string that has had no native review, and list them in the PR, so
+  Dr. Shrestha's team can review them in one sitting.
+
+### C5. Rules check and licences
+
+- **Advice-word test:** a test scans every screen string, printed page, report and CSV for advice words (normal, high,
+  low, abnormal, risk, should, recommend, control, average and the Nepali equivalents) and fails if one appears.
+  Owner-written form text is not scanned.
+- **About screen:**
+  - AGPL-3.0 with the copyright holder **Zen Healthcare** (decided 9 Dec 2026)
+  - the no-advice and no-warranty note
+  - a list of third-party parts and data with their licences and notices: LOINC, the NHS medicine text, jsQR,
+    Pyodide, the DDA list and its source
+- **No real data check:** `tests/test_repo.py` still passes. No real clinic names, patients or keys anywhere.
+
+### C6. Low-end PCs and ease of use
+
+- **Target computer:** Windows 10, 4 GB RAM, Chrome or Edge.
+- **Every screen works with the keyboard alone.**
+- **A text-size setting** with three sizes, remembered per PC.
+- **Clear focus outlines.**
+- **Contrast:** the colour contrast passes WCAG AA.
+- **Test:** check the main screens at the large text size and at 1366×768.
+
+### C7. Pilot readiness. Stop here and ask.
+
+- **Checklist:** prepare a one-page checklist for the first real clinic:
+  - install
+  - accounts
+  - forms
+  - Sync and its key kept safe
+  - restore drill done
+  - who to call on WhatsApp
+- **Then stop.** Real patient data goes into Aangan only when Dr. Shrestha says so, at Zen Healthcare first.
+- **Rebuilding Four Pillars** in the builder is Zen Healthcare's own work. It never ships. Codex doesn't build it
+  unless asked, and if asked, it is exported to a file outside the repository.
+
 ## 7. Open questions for Dr. Shrestha (don't decide these yourself)
 
 - May Reports also show averages or medians?
