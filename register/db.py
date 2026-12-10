@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import sqlite3
 
+from .version import VERSION
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS patients (
     id INTEGER PRIMARY KEY,
@@ -101,14 +103,31 @@ def connect(path: str) -> sqlite3.Connection:
     con = sqlite3.connect(path, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
-    con.executescript(SCHEMA)
-    encounter_columns = {r[1] for r in con.execute("PRAGMA table_info(encounters)")}
-    if "form_version" not in encounter_columns:
-        con.execute("ALTER TABLE encounters ADD COLUMN form_version INTEGER")  # which version of the form was filled
-    if "form_schema" not in encounter_columns:
-        con.execute("ALTER TABLE encounters ADD COLUMN form_schema TEXT")
-    if "signed_at" not in encounter_columns:
-        con.execute("ALTER TABLE encounters ADD COLUMN signed_at TEXT")
-    if "signed_by" not in encounter_columns:
-        con.execute("ALTER TABLE encounters ADD COLUMN signed_by TEXT")
+    try:
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version > 1:
+            raise ValueError("This register needs a newer Aangan version.")
+        if version == 0:
+            _migrate_1(con)
+        with con:
+            con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('app_version',?)", (VERSION,))
+    except Exception:
+        con.close()
+        raise
     return con
+
+
+def _migrate_1(con):
+    """Adopt the numbered schema without rewriting existing clinical rows."""
+    try:
+        con.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
+        encounter_columns = {r[1] for r in con.execute("PRAGMA table_info(encounters)")}
+        for name, storage in (("form_version", "INTEGER"), ("form_schema", "TEXT"),
+                              ("signed_at", "TEXT"), ("signed_by", "TEXT")):
+            if name not in encounter_columns:
+                con.execute(f"ALTER TABLE encounters ADD COLUMN {name} {storage}")
+        con.execute("PRAGMA user_version=1")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise

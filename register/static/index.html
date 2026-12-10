@@ -364,6 +364,7 @@ if (window.DEMO) {
   <main id="main"></main>
   <details class="muted app-about">
     <summary>About Aangan <span lang="ne">· आँगनबारे</span></summary>
+    <p id="about-version"></p>
     <p>This material contains content from LOINC (<a href="https://loinc.org/">http://loinc.org</a>).
       LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)
       Committee and is available at no cost under the license at <a href="https://loinc.org/license">http://loinc.org/license</a>.
@@ -584,7 +585,10 @@ async function loadConcepts() {
 }
 let STATUS_P = null;  // this clinic's settings (name, number prefix, Google account) and register counts
 const getStatus = () => (STATUS_P ||= api("/api/status").then((r) => r.data || {}));
-getStatus().then((st) => { if (st.clinic_name) { $("#clinicname").textContent = st.clinic_name; document.title = `${st.clinic_name} · Aangan`; } });
+getStatus().then((st) => {
+  if (st.clinic_name) { $("#clinicname").textContent = st.clinic_name; document.title = `${st.clinic_name} · Aangan`; }
+  if (st.version) $("#about-version").textContent = `Aangan v${st.version}`;
+});
 let FORMLIST = null;  // the forms in use: [{name, label_en, label_ne, kind}]
 async function getFormList() { if (!FORMLIST) FORMLIST = (await api("/api/forms")).data || []; return FORMLIST; }
 const formLabel = (name) => ((FORMLIST || []).find((f) => f.name === name) || {}).label_en || (name === "first_visit" ? "first visit" : name === "follow_up" ? "follow-up" : name.replace(/_/g, " "));
@@ -1539,7 +1543,7 @@ async function showSync() {
   const r = await api("/api/mirror");
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Sync is not available."));
   const d = r.data, secs = [];
-  const acct = (await getStatus()).google_account || "";
+  const settings = await getStatus(), acct = settings.google_account || "";
   const step = (n, title, body, done) => el("section", {}, el("h2", {}, (done ? "✓ " : `${n}. `) + title), ...body);
   secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
     : [el("div", {}, "Save the file you downloaded from Google Cloud (the Desktop app client) as ", el("b", {}, "google-client.json"), " in ", el("b", {}, d.data_dir), ", then open this page again."),
@@ -1579,6 +1583,7 @@ async function showSync() {
     if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
   }
   $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
+    settings.version ? el("p", { class: "muted" }, `Aangan v${settings.version}`) : null,
     el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),
     ...secs.filter(Boolean));
   refreshSyncLink();
