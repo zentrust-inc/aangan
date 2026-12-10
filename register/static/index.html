@@ -1130,10 +1130,11 @@ function medicineBox(input, onPick) {
 }
 
 // tap buttons for a short list (Bahmni style): one tap picks, tapping the picked one clears it. Acts like a <select>.
-function choice(answers, value) {
+function choice(answers, value, nepali) {
   const box = el("div", { class: "choice" });
   let cur = value || "";
-  const btns = answers.map((a) => el("button", { type: "button", class: "opt", onclick: () => { box.value = cur === a ? "" : a; box.dispatchEvent(new Event("change")); } }, a));
+  const btns = answers.map((a) => el("button", { type: "button", class: "opt", onclick: () => { box.value = cur === a ? "" : a; box.dispatchEvent(new Event("change")); } },
+    a, nepali?.[a] ? el("span", { class: "ne" }, " · " + nepali[a]) : null));
   const draw = () => btns.forEach((b, i) => b.classList.toggle("on", answers[i] === cur));
   Object.defineProperty(box, "value", { get: () => cur, set: (v) => { cur = v || ""; draw(); } });
   box.append(...btns); draw();
@@ -1164,8 +1165,9 @@ function field(c, value) {
   }
   if (c.datatype === "Date") { const d = dateInput(value); return [label(d), () => d.get() || null]; }
   if (c.datatype === "Coded" && c.answers.length && c.id !== "condition") {
-    const s = c.answers.length <= 8 ? choice(c.answers, value)
-      : el("select", { class: "i" }, el("option", { value: "" }, ""), ...c.answers.map((a) => el("option", { value: a, selected: a === value }, a)));
+    const shown = (a) => a + (c.answers_ne?.[a] ? " · " + c.answers_ne[a] : "");
+    const s = c.answers.length <= 8 ? choice(c.answers, value, c.answers_ne)
+      : el("select", { class: "i" }, el("option", { value: "" }, ""), ...c.answers.map((a) => el("option", { value: a, selected: a === value }, shown(a))));
     return [label(s), () => s.value || null];
   }
   const inp = LONG_TEXT.has(c.id) || c.long ? el("textarea", { class: "i" }, value || "") : el("input", { class: "i", value: value || "" });

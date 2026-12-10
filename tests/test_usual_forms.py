@@ -186,7 +186,7 @@ class Builder:
         if choices:
             self.insp.get_by_label("Choices, one per line", exact=True).fill("\n".join(choices))
         if none:
-            self.insp.get_by_label("Exclusive choice (optional)", exact=True).fill(none)
+            self.insp.get_by_label("Choices that clear the others (optional), one per line", exact=True).fill(none)
         if unit:
             self.insp.get_by_label("Unit", exact=True).fill(unit)
         if help_text:

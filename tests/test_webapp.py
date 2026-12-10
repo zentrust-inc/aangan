@@ -1086,3 +1086,65 @@ def test_about_lists_licence_and_source_notices(tmp_path, width):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_owner_writes_nepali_choices_a_limit_and_clearing_choices(tmp_path):
+    """The owner types 'English | नेपाली' choices, two clearing choices and a limit; the visit shows both languages,
+    stops at the limit, and a clearing choice unticks the others."""
+    from register import db, formdefs
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page()
+            page.set_default_timeout(10_000)
+            page.on("dialog", lambda dialog: dialog.accept())
+            url = f"http://127.0.0.1:{httpd.server_port}"
+            page.goto(url)
+            page.get_by_label("Full name", exact=True).fill("Test Owner")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("New PIN (6 to 12 digits)", exact=True).fill("483027")
+            page.get_by_label("Repeat PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Create owner account").click()
+            page.get_by_role("link", name="Forms", exact=True).click()
+            page.get_by_role("button", name="Use these", exact=True).click()
+            page.get_by_role("button", name="Create form", exact=True).click()
+            page.get_by_label("Form name in English", exact=True).fill("Drinks check")
+            page.get_by_label("Section title in English", exact=True).first.fill("Drinks")
+            page.get_by_role("button", name="+ Add question", exact=True).click()
+            page.get_by_label("Add a question", exact=True).fill("Drinks taken today")
+            page.get_by_label("Answer type", exact=True).select_option("Multi")
+            page.get_by_role("button", name="Add new question", exact=True).click()
+            inspector = page.get_by_label("Form properties", exact=True)
+            inspector.get_by_label("Choices, one per line", exact=True).fill(
+                "Tea | चिया\nCoffee | कफी\nMilk | दूध\nNot sure | थाहा छैन\nSkip | छोड्नुहोस्")
+            inspector.get_by_label("Choices that clear the others (optional), one per line", exact=True).fill("Not sure\nSkip")
+            inspector.get_by_label("Most choices allowed (optional)", exact=True).fill("2")
+            with page.expect_response(lambda response: response.url.endswith("/api/admin/builder/publish")) as published:
+                page.get_by_role("button", name="Publish", exact=True).click()
+            assert published.value.json().get("version") == 1, published.value.json()
+            page.locator("#q").fill("Sita Maharjan")
+            page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+            page.get_by_role("link", name="+ Drinks check", exact=True).click()
+            page.get_by_text("Choose up to 2 · बढीमा २ वटा", exact=True).wait_for()
+            page.get_by_text("· चिया", exact=False).wait_for()
+            box = lambda name: page.get_by_role("checkbox", name=name, exact=False)
+            box("Tea").check()
+            box("Coffee").check()
+            assert box("Milk").is_disabled() and not box("Skip").is_disabled()
+            box("Skip").check()
+            assert not box("Tea").is_checked() and not box("Coffee").is_checked()
+            box("Not sure").check()
+            assert not box("Skip").is_checked()
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_text("Drinks check · entered by Test Owner", exact=True).wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        formdefs.load(db.connect(":memory:"))
