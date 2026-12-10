@@ -987,3 +987,35 @@ def test_owner_can_restore_a_local_backup(tmp_path, width):
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_owner_sees_installed_version_after_signing_in(tmp_path, width):
+    from register import accounts, db, version
+
+    path = tmp_path / "register.db"
+    con = db.connect(path)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE Owner", "pin": "483027"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+        con, threading.Lock(), db_path=str(path), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.set_default_timeout(10_000)
+            url = f"http://127.0.0.1:{httpd.server_port}/"
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator(".app-about summary").click()
+            text = f"Aangan v{version.VERSION}"
+            page.locator("#about-version").get_by_text(text, exact=True).wait_for()
+            page.goto(url + "#sync")
+            page.locator("#main").get_by_text(text, exact=True).wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
