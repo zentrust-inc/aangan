@@ -230,6 +230,9 @@ if (window.DEMO) {
   .form-preview-phone .grid { grid-template-columns: 1fr; }
   .clinic-sign-in { max-width: 430px; margin: 16px auto; }
   .clinic-account-link { position: absolute; right: 0; top: 44px; color: var(--accent); font-size: 13px; }
+  .app-about { margin: 24px 0 10px; font-size: 13px; }
+  .app-about summary { cursor: pointer; }
+  body.printing .app-about { display: none; }
   .clinic-locked :is(.qrow,.tabs,.synclink,.formslink,.reportslink,.clinic-account-link,.hback),
   .clinic-non-owner .owner-only, .clinic-not-clinician .clinician-only, .clinic-read-only #plus { display: none !important; }
   /* Reports */
@@ -354,6 +357,16 @@ if (window.DEMO) {
     <div class="hint" id="hint"></div>
   </header>
   <main id="main"></main>
+  <details class="muted app-about">
+    <summary>About Aangan <span lang="ne">· आँगनबारे</span></summary>
+    <p>This material contains content from LOINC (<a href="https://loinc.org/">http://loinc.org</a>).
+      LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC)
+      Committee and is available at no cost under the license at <a href="https://loinc.org/license">http://loinc.org/license</a>.
+      LOINC® is a registered United States trademark of Regenstrief Institute, Inc.</p>
+    <p>ICD-10 (2019) © World Health Organization.
+      <a href="https://icd.who.int/browse10/2019/en">WHO ICD-10</a> ·
+      <a href="https://www.who.int/about/policies/publishing/copyright">WHO licensing and permissions</a>.</p>
+  </details>
 </div>
 <script src="/clean.js"></script>
 <script src="/visit-form.js"></script>
@@ -1342,7 +1355,11 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     patient = r.data;
     if (eid) { enc = patient.encounters.find((e) => String(e.id) === String(eid)); if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found.")); formName = enc.form; }
   }
-  const form = preview || enc?.form_schema || await getForm(formName);
+  let form = preview || enc?.form_schema;
+  if (!preview && !form?.managed) {
+    const current = await getForm(formName);
+    if (!form || !current?.managed) form = current || form;
+  }
   if (!form || !form.sections) return $("#main").replaceChildren(el("div", { class: "empty" }, "Form not found."));
   await getFormList();
   if (!preview && !mayFill(formName) && !(staffAccount() && !enc && !patient && form.kind === "first"))
@@ -1385,7 +1402,12 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     }
     else if (sec.set === "address") body = await addressBlock(cs, values, getters);
     else body = el("div", { class: "grid" }, ...cs.map((c) => {
-      if (!form.managed) { const [e, g] = field(c, values[c.id]); getters[c.id] = g; return e; }
+      if (!form.managed) {
+        const [e, g] = field(c, values[c.id]);
+        if (c.class === "Vital" && c.note && (!enc || enc.form_schema)) e.append(el("span", { class: "muted" }, c.note));
+        getters[c.id] = g;
+        return e;
+      }
       const managedControl = managedField(c, values[c.id]);
       fields.set(c.id, managedControl);
       getters[c.id] = () => managedControl.element.closest("[hidden]") ? null : managedControl.get();

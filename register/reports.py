@@ -187,7 +187,7 @@ def _form_label(name: str) -> str:
     return "Lab report (typed in)" if name == "lab_report" else info.get("label_en") or name.replace("_", " ").capitalize()
 
 
-def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED) -> dict:
+def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, include_codes: bool = False) -> dict:
     cs = dic.concepts()
     frm, to = req["from"], req["to"]
     visits = _visits(con)
@@ -225,15 +225,28 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED) -> d
     # the answers the conditions and the measure need: the whole record up to the end date
     wanted = {w["q"] for w in req["where"]} | ({req["measure"]} if req["measure"] else set())
     answers: dict[tuple[str, str], list] = {}
+    schemas: dict[int, dict] = {}
     if wanted and seen:
         marks = ",".join("?" * len(wanted))
+        code_fields = ", enc.id AS visit_id, enc.form_schema" if include_codes else ""
         for r in con.execute(
-                "SELECT enc.patient_key, enc.date, e.concept, e.value, e.value_num FROM entries e "
+                f"SELECT enc.patient_key, enc.date, e.concept, e.value, e.value_num{code_fields} FROM entries e "
                 "JOIN encounters enc ON enc.id=e.encounter_id "
                 f"WHERE e.voided=0 AND enc.voided=0 AND enc.form != 'story' AND enc.date <= ? AND e.concept IN ({marks}) "
                 "ORDER BY enc.date, enc.id, e.row, e.id", (to, *wanted)):
             if r["patient_key"] in seen:
                 answers.setdefault((r["patient_key"], r["concept"]), []).append(r)
+
+    def recorded_codes(r, kind):
+        # A visit saved before coding has no assigned code. Use only its stored definition.
+        visit_id = r["visit_id"]
+        if visit_id not in schemas:
+            schema = json.loads(r["form_schema"]) if r["form_schema"] else {}
+            schemas[visit_id] = {q["id"]: q for s in schema.get("sections", []) for q in s["concepts"] if q["id"] in wanted}
+        q = schemas[visit_id].get(r["concept"], {})
+        choices = _checked(r["value"]) if kind == CHECKLIST else [r["value"]]
+        codes = [q.get("loinc", ""), *((q.get("icd10") or {}).get(answer, "") for answer in choices)]
+        return "; ".join(dict.fromkeys(code for code in codes if code))
 
     found = []
     for key in seen:
@@ -247,6 +260,8 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED) -> d
                 break
             last = hits[-1]
             shown.append({"value": _show(cond["kind"], last), "date": last["date"]})
+            if include_codes:
+                shown[-1]["code"] = recorded_codes(last, cond["kind"])
         else:
             found.append((key, shown))
 
@@ -268,6 +283,8 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED) -> d
                 n = _number(r)
                 if n is not None and frm <= r["date"] <= to:
                     readings.append([r["date"], n])
+                    if include_codes:
+                        readings[-1].append(recorded_codes(r, NUMBER))
         people.append({"id": p["id"], "name": p["name"], "clinic_id": p["clinic_id"], "sex": p["sex"] or "",
                        "mobile": p["mobile"] or "", "dob": p["dob"] or "",
                        "last_visit": seen[key]["last"], "visits": seen[key]["visits"], "shown": shown, "readings": readings})
@@ -302,20 +319,25 @@ def csv_bytes(result: dict) -> bytes:
     w = csv.writer(out)
     head = ["Clinic number", "Name", "Sex", "Date of birth", "Mobile", "Visits in period", "Last seen (AD)", "Last seen (BS)"]
     for c in result["conditions"]:
-        head += [c, c + " · date"]
+        head += [c, c + " · code", c + " · date"]
     m = result["measure"]
     if m:
         label = m["name_en"] + (f" ({m['units']})" if m["units"] else "")
-        head += [f"{label} · readings in period", f"{label} · first", f"{label} · first date",
-                 f"{label} · latest", f"{label} · latest date"]
+        head += [f"{label} · readings in period", f"{label} · first", f"{label} · first code", f"{label} · first date",
+                 f"{label} · latest", f"{label} · latest code", f"{label} · latest date"]
     w.writerow(head)
     for p in result["patients"]:
         row = [p["clinic_id"] or "", p["name"], p["sex"], p["dob"], p["mobile"], p["visits"], p["last_visit"], _bs_text(p["last_visit"])]
         for s in p["shown"]:
-            row += [s["value"], s["date"]]
+            row += [s["value"], s.get("code", ""), s["date"]]
         if m:
             rd = p["readings"]
-            row += [len(rd), f"{rd[0][1]:g}" if rd else "", rd[0][0] if rd else "", f"{rd[-1][1]:g}" if rd else "", rd[-1][0] if rd else ""]
+            row.append(len(rd))
+            for reading in (rd[0], rd[-1]) if rd else (None, None):
+                if reading:
+                    row += [f"{reading[1]:g}", reading[2] if len(reading) > 2 else "", reading[0]]
+                else:
+                    row += ["", "", ""]
         w.writerow(row)
     w.writerow([])
     w.writerow([f"Seen {result['from']} to {result['to']}. Made by Aangan from the clinic's own records; values as recorded, nothing added."])

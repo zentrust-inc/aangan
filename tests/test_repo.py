@@ -12,9 +12,9 @@ def _files():
 
 def test_no_patient_files_in_repo():
     banned = (".xls", ".xlsx", ".pdf", ".jpg", ".jpeg", ".png", ".tif", ".db", ".sqlite", ".csv")
-    allowed = ("register/dictionary/", "codes/labs.csv",  # code lists: definitions only, no patients
-               "register/static/icons/icon-")                # the app's own icons
-    assert not [f for f in _files() if f.lower().endswith(banned) and not f.startswith(allowed)]
+    allowed = ("register/dictionary/", "register/static/icons/icon-")
+    shared_lists = {"codes/labs.csv", "codes/vitals.csv", "codes/conditions.csv"}
+    assert not [f for f in _files() if f.lower().endswith(banned) and not f.startswith(allowed) and f not in shared_lists]
 
 
 def test_no_clinic_is_named_in_the_code():

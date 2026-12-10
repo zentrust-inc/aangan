@@ -84,7 +84,7 @@
       b.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Reports", onclick: () => { location.hash = "reports"; } }));
     }
     if (me.role === "owner") {   // the clinic PC shows Forms in the corner of the header; here it sits in the band
-      b.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Forms", onclick: () => { location.hash = "admin"; } }));
+      b.append(Object.assign(document.createElement("button"), { type: "button", textContent: "Forms", onclick: () => { location.hash = "admin/builder"; } }));
     }
     b.append(start, out, gh);
     new ResizeObserver(() => document.documentElement.style.setProperty("--demo-band", b.offsetHeight + "px")).observe(b);

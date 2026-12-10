@@ -322,7 +322,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         req = reports.parse(json.loads((qs.get("r") or ["{}"])[0]))
                         if parts[2] == "run":
                             return self._json(reports.run(con, req))
-                        result = reports.run(con, req, limit=None)
+                        result = reports.run(con, req, limit=None, include_codes=True)
                     except (ValueError, TypeError) as exc:  # a bad request, or a date outside the BS calendar
                         return self._json({"errors": [str(exc) or "The report could not be made."]}, 400)
                     accounts.audit(con, actor, "report.downloaded", "reports",
