@@ -55,6 +55,9 @@ kept), with the papers, and also into `backup_dir` if you set one.
   or from a phone on the clinic Wi-Fi (*Photo from phone*). Photos are cut out, straightened and whitened; check
   each page. *Replace* keeps the old copy; *Remove* hides with a reason. Files are kept in `documents` inside the
   register folder and copied with the backups.
+- **Print** on a visit opens it as one page to print or save as PDF, for the patient to take home: the clinic's
+  name, the patient's name and clinic number, then the answers in the order the visit's form asked them, in English
+  and Nepali. Questions left blank are left off. Nothing is added: no ranges, flags or words about what a value means.
 - **+ New visit** opens the follow-up form (vitals, main complaint, allergies, medicines and assessment open; the
   rest one tap away). **Edit** keeps the old value under *Corrections*; nothing is ever deleted.
 - Every patient gets a permanent clinic number (the clinic's prefix and five digits), shown and searchable.
