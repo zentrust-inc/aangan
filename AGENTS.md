@@ -208,13 +208,140 @@ Codes are never shown as advice.
 - Protects `register.db` from someone with access to the PC.
 - **Stop and ask** about key handling and recovery (the clinic must never lose its register).
 
-### B2. Web interface. Do not start.
+### B2. Web interface: Aangan online (decided 10 Dec 2026; build now)
 
-Waits for Dr. Shrestha's decision on hosting and where clinics' data lives. It would need legal advice in Nepal.
+**Decision (Dr. Shrestha, 10 Dec 2026):** build B2. A clinic or solo doctor that does not want to install anything
+signs up in a browser and uses the same Aangan, with the same screens, roles, forms and reports, hosted on Azure. The
+clinic PC version stays exactly as it is.
+
+**What PR #20 already did and what changes:** PR #20 packaged the static files and the encrypted phone copy for Azure
+(`deploy/azure/`). That serves clinics that *have* a clinic PC. B2 adds the part for clinics that have *no* clinic PC:
+the register itself runs on the server. Keep PR #20's container for the phone copy and the demo, and add a second
+container (or a second process in the same image) for the hosted register.
+
+#### Decisions already made (do not reopen)
+
+1. **Where it runs:** Azure App Service, Linux, region **Central India**.
+   - **Staging:** web app `aangan-staging` on an **F1 (free)** plan in resource group `rg-aangan-staging`, in the same
+     subscription as Abhilekh (`abhilekh-share-sample`). If the name is taken, use `aangan-staging-zt`.
+   - **Production:** later, at `aangan.abhilekh.org`, after Dr. Shrestha says yes. It will cost money (B1 plan or
+     higher), so stop and show the monthly cost first.
+2. **Where the data lives:** one SQLite file per clinic, on the App Service's persistent storage:
+   - the register at `/home/data/clinics/<clinic_id>/register.db`
+   - papers next to it in `docs/`
+
+   Clinics never share a database file. This keeps every clinic fully separate and reuses all of today's code unchanged
+   (`make_handler(con, ...)` per clinic).
+3. **One process, one instance.** Never scale out (SQLite). One lock per clinic. On `/home` (a network share), open
+   each database with `PRAGMA journal_mode=DELETE` and `PRAGMA locking_mode=EXCLUSIVE`, never WAL.
+4. **Backups,** because Dr. Shrestha prefers Google Drive to Azure for copies:
+   - **Each clinic:** the owner keeps using **Sync** to the clinic's own Google Drive (`register/mirror.py`, locked
+     with the clinic's recovery key, as on the PC).
+   - **Nightly server snapshot:** every clinic's database, locked with that clinic's own mirror key, goes to the Google
+     shared drive **"Aangan web backups"**, keeping 30 days.
+   - **Download my register:** the owner can download the whole register (the SQLite file plus papers, as a zip) at
+     any time. It is audited.
+5. **Same URLs as the PC.** The screens call `/api/...` with absolute paths, so do **not** put clinics under a path
+   prefix.
+   - Sign-in asks for **Clinic code**, username and PIN.
+   - The server issues two cookies: `aangan_clinic` (the clinic code) and `aangan_session`. Set both `Secure`,
+     `HttpOnly`, `SameSite=Strict`, `Path=/`.
+   - A small dispatcher (new `register/web.py`) reads `aangan_clinic`, picks that clinic's handler, and passes the
+     request through. Static files are served the same way for everyone.
+6. **Signing up a clinic:**
+   - The page `/start` asks for clinic name, owner's full name, username, PIN (twice), and the owner's email.
+   - The server checks the email with a 6-digit code sent through Google, as Abhilekh already does on zentrust.world.
+     Then it creates the clinic code (short, readable, unique, e.g. `balaju-7k3`), the clinic's database and the
+     owner account (`accounts.bootstrap`), and shows the recovery key once. Recovery works as on the PC.
+   - The first time the owner opens the Forms screen, they get the usual-forms-or-blank choice (A0).
+   - Protect `/start` with Cloudflare Turnstile (free) and a per-IP limit (5 sign-ups a day).
+7. **What is off on the web, and why:**
+   - Excel import: there's no clinic PC file to import.
+   - The phone set-up screen at `/remote/`: the web version already works on a phone.
+   - The `.bat` files.
+   - Everything else stays: forms and builder, roles (B3), printed visit page (B1), reports (B4), codes (B7),
+     library (B5), symptom picker (B6), Abhilekh sharing (B9), SMS (B8) and the medicine panel (B10).
+8. **Real clinics only on production.** Staging holds made-up clinics and SAMPLE data only. Make a seed command that
+   creates one made-up clinic (code `demo-staging`) from `tests/fixtures.py`.
+9. **No legal debate in the code or docs.** Dr. Shrestha decided this. Don't add sign-off gates. Do put a short plain
+   terms note on `/start`:
+   - The clinic owns its data and can download or delete it at any time.
+   - Deleting takes it off the server at once, and off the snapshots within 30 days.
+
+#### Security (each item needs a test)
+
+- **Clinic separation.** A session from clinic A can never read or write clinic B, even with a forged
+  `aangan_clinic` cookie: the session token is checked inside clinic B's own database and fails. Test it on every
+  `/api` route family.
+- **Cookies and forms.** HTTPS only, with HSTS. Every POST is checked for the same Origin. Sessions end after 30
+  minutes idle (already in `accounts`).
+- **Sign-in limits.** Per-user lockout (exists), plus a per-IP limit on sign-in and recovery: 20 tries per 10 minutes.
+- **Uploads.** At most 15 MB per paper. Only the types the PC already accepts. Stored under the clinic's own
+  folder, and names never come from the user.
+- **Logs.** No patient names in server logs. Log the clinic code, route and status only.
+- **Deleting a clinic.** The owner chooses Delete clinic, enters their PIN, and types the clinic code. The database
+  and papers are removed at once and the snapshots age out within 30 days. It is written to a server-level audit
+  file (clinic code and time only).
+- **Secrets.** Only Azure App Service settings hold them: `GOOGLE_CLIENT_JSON`, `TURNSTILE_SECRET`,
+  `BACKUP_DRIVE_ID`. Never in the repo.
+
+#### Deploying
+
+- **Container:** `deploy/azure/web.Dockerfile` (Python 3.12-slim, runs `python -m register.web --port $PORT`).
+  `/healthz` is served by the app.
+- **Workflow:** `.github/workflows/staging.yml` runs on manual dispatch and on push to branch `staging`. It builds
+  the image, pushes it to GitHub Container Registry (`ghcr.io/zentrust-inc/aangan-web`), and deploys with
+  `azure/login` using **OIDC** (a federated credential, so no password is stored) and `azure/webapps-deploy`.
+- **App settings:** `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`, `WEBSITES_PORT=8000`, `AANGAN_DATA=/home/data`.
+
+#### One-time Azure setup
+
+Dr. Shrestha authorizes **one** browser sign-in to Azure Portal for exactly these steps. Do nothing else in the
+account, and sign out after.
+
+1. Create resource group `rg-aangan-staging` in Central India.
+2. Create a Linux App Service plan `asp-aangan-staging`, tier **F1 Free**. If F1 isn't offered for Linux containers
+   in the region, **stop and ask**. Never pick a paid tier without his yes.
+3. Create web app `aangan-staging` (container, from ghcr.io), with the app settings above.
+4. Create an app registration `aangan-github-deploy`. Give it a federated credential for repo
+   `zentrust-inc/aangan`, branch `staging`, and the role **Website Contributor on `aangan-staging` only** (not on the
+   subscription).
+5. Put `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` in the repo's GitHub Actions secrets. These
+   are IDs, not passwords.
+6. Write down what you created, with names and IDs, in the PR body.
+
+Google side (for the email code and backups): reuse Abhilekh's Google set-up. If a new OAuth client or a service
+account for the "Aangan web backups" shared drive is needed, ask Dr. Shrestha for that one click.
+
+#### How to split the work (one PR each)
+
+1. **B2a: dispatcher, clinic sign-up and sign-in, per-clinic databases.** Includes the clinic-separation tests and
+   runs locally only (`python -m register.web`).
+2. **B2b: the container, workflow and staging deploy, with a made-up clinic.** Includes the Azure setup above. Check
+   it live at `aangan-staging.azurewebsites.net` as all four roles.
+3. **B2c: backups, Download my register, Delete clinic, Turnstile and limits.**
+4. **B2d: production.** Stop and ask first. Show the plan tier and monthly cost, then the `aangan.abhilekh.org` DNS
+   record in Cloudflare (CNAME to the App Service, with Azure's managed certificate). Wait for his yes before
+   anything that costs money.
+
+#### Done when
+
+- On staging, a new made-up clinic signs up, and its owner sets up forms, adds a doctor and staff, records visits,
+  prints a visit page, runs a report, syncs to Drive and downloads the register.
+- A second made-up clinic sees none of it.
+- All tests pass three runs in a row, including new tests for the dispatcher and separation.
+- The PC version is unchanged: its tests pass, and `Start Aangan.bat` works as before.
+
+#### Not checked until production
+
+- Speed with many clinics on one small plan.
+- A real phone on a slow Nepali mobile connection. Test it on staging with network throttling as a stand-in.
 
 ### B11. Decision support. Do not build.
 
 This is a separate product decision. It would change Aangan from recording to suggesting.
+
+B12 (encrypted database on disk) was skipped by decision on 10 Dec 2026.
 
 Not planned: billing, pharmacy stock, insurance, telemedicine.
 
