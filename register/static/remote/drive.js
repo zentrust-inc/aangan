@@ -7,12 +7,14 @@ var AD = (function () {
   const CLIENT_ID = "453582197207-215lmm4kmrscj72mvcs51njds32ebg8t.apps.googleusercontent.com";
   const SCOPE = "https://www.googleapis.com/auth/drive.file";
   let TOKEN = null, TOKEN_EXP = 0, GIS = null;
+  let mode = "google", folder = null, shared = null;
   try {  // a sign-in lasts an hour; kept for this browser tab only, never on disk
     const t = JSON.parse(sessionStorage.getItem("aangan-gtoken") || "null");
     if (t && t.exp > Date.now()) { TOKEN = t.token; TOKEN_EXP = t.exp; }
   } catch (e) {}
 
   function loadGoogle() {
+    if (mode !== "google" || window.AANGAN_DRIVE) return Promise.resolve();
     if (GIS) return GIS;
     GIS = new Promise((res, rej) => {
       const s = document.createElement("script");
@@ -25,6 +27,8 @@ var AD = (function () {
   const ready = () => !!TOKEN && Date.now() < TOKEN_EXP;
   // call straight from a tap, so the Google window may open
   function signIn() {
+    if (mode === "folder") return folder ? Promise.resolve() : Promise.reject(new Error("Choose the mirror folder again."));
+    if (mode === "link") return shared ? Promise.resolve() : Promise.reject(new Error("Enter the shared link again to refresh the copy."));
     if (window.AANGAN_DRIVE) return Promise.resolve("pretend");  // tests
     if (ready()) return Promise.resolve(TOKEN);
     return new Promise((res, rej) => {
@@ -72,6 +76,69 @@ var AD = (function () {
       return (await r.json()).id;
     },
   };
-  const drive = (typeof window !== "undefined" && window.AANGAN_DRIVE) || real;
-  return { loadGoogle, signIn, ready: () => (drive.ready ? drive.ready() : ready()), drive };
+  function parts(ref) {
+    const path = ref.replace(/^Aangan mirror\//, "");
+    if (!/^(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]+$/.test(path) || path.split("/").some((p) => p === "." || p === ".."))
+      throw new Error("That file is outside the mirror folder.");
+    return path.split("/");
+  }
+  async function localFile(ref) {
+    const path = parts(ref), name = path.pop();
+    let dir = folder;
+    for (const component of path) dir = await dir.getDirectoryHandle(component);
+    return dir.getFileHandle(name);
+  }
+  const local = {
+    ready: () => Boolean(folder),
+    async file(ref) { return (await (await localFile(ref)).getFile()).arrayBuffer(); },
+    async byName(name) { return this.file(name); },
+    async name(ref) { return parts(ref).at(-1); },
+    async put(name, bytes, parent) {
+      const path = parts(parent), filename = parts(name);
+      if (path.length !== 1 || path[0] !== "outbox" || filename.length !== 1 || !/^[0-9a-f]{32}\.aan$/.test(name))
+        throw new Error("That note does not belong in the mirror outbox.");
+      const dir = await folder.getDirectoryHandle("outbox");
+      const handle = await dir.getFileHandle(name, { create: true });
+      const writable = await handle.createWritable();
+      try { await writable.write(bytes); await writable.close(); }
+      catch (error) { await writable.abort().catch(() => {}); throw error; }
+    },
+  };
+  const link = {
+    ready: () => Boolean(shared),
+    async byName(name) {
+      if (name !== "index.aan" || !shared) return null;
+      const r = await fetch(shared, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      if (!r.ok) throw new Error("The shared file could not be downloaded. Use a direct download link or choose the synced folder.");
+      return r.arrayBuffer();
+    },
+    async name() { throw new Error("Choose the synced folder to open papers."); },
+  };
+  async function restoreSource() {
+    mode = (await AL.store.get("mirror-source")) || "google";
+    if (mode === "folder") folder = await AL.store.get("mirror-directory");
+  }
+  async function chooseFolder() {
+    let selected = await window.showDirectoryPicker({ mode: "readwrite" });
+    if (selected.name !== "Aangan mirror") selected = await selected.getDirectoryHandle("Aangan mirror");
+    await selected.getFileHandle("index.aan");
+    await AL.store.put("mirror-directory", selected);
+    folder = selected;
+    await selectSource("folder");
+  }
+  async function chooseLink(text) {
+    const url = new URL(text);
+    if (url.protocol !== "https:" || url.username || url.password) throw new Error("Use a direct HTTPS link to index.aan.");
+    if (["www.dropbox.com", "dropbox.com"].includes(url.hostname)) url.searchParams.set("dl", "1");
+    if (["onedrive.live.com", "1drv.ms"].includes(url.hostname) || url.hostname.endsWith(".sharepoint.com"))
+      url.searchParams.set("download", "1");
+    shared = url.href;
+    await selectSource("link");
+  }
+  async function selectSource(value) { await AL.store.put("mirror-source", value); mode = value; }
+  const api = { loadGoogle, signIn, restoreSource, chooseFolder, chooseLink, selectSource, mode: () => mode,
+    get drive() { return mode === "folder" ? local : mode === "link" ? link : window.AANGAN_DRIVE || real; },
+    ready: () => api.drive.ready(),
+  };
+  return api;
 })();

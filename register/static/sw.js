@@ -17,7 +17,7 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-16";
+const SHELL = "aangan-shell-17";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -114,6 +114,8 @@ function newPatientPage(n) {
   return d;
 }
 async function saveHere(req, path, clientId, skipId) {
+  if ((await AL.store.get("mirror-source")) === "link")
+    return json({ errors: ["This shared copy is read-only. Choose the synced folder to record changes."] }, 403);
   const legacy = IX.api?.remote_grants === null;
   const visit = path.match(/^\/api\/encounter(?:\/(\d+)(\/sign)?)?$/);
   if (!visit && !(legacy && PHONE_PATHS.test(path) && !path.endsWith("/void")))
@@ -230,6 +232,7 @@ async function paper(ref, clientId, skipId) {
   const client = await helper(clientId, skipId);
   if (!client) return "sign-in";
   const got = await ask(client, { type: "fetch-file", id: typeof f === "string" ? f : f.id }, 60000);
+  if (got?.linkOnly) return "folder-needed";
   if (!got || got.needSignIn) return "sign-in";
   if (!got.bytes) return null;
   const bytes = new Uint8Array(await AL.unseal(KEY, got.bytes, got.name.replace(/\.aan$/, "")));
@@ -279,7 +282,7 @@ async function answer(req, url, clientId, skipId) {
   if (req.method !== "GET") return saveHere(req, url.pathname, clientId, skipId);
   if (parts[0] === "api") {
     const path = "/" + parts.join("/");
-    if (path === "/api/session") return json({ required: false, user: ACTOR ||
+    if (path === "/api/session") return json({ required: false, copy_read_only: (await AL.store.get("mirror-source")) === "link", user: ACTOR ||
       (IX.api?.remote_grants === null ? null : { role: "read_only", display_name: "Read-only copy" }) });
     if (parts[1] === "reports") {
       if (!["doctor", "owner"].includes(ACTOR?.role)) return json({ errors: ["Reports are for doctors and the clinic owner."] }, 403);
@@ -337,6 +340,8 @@ async function answer(req, url, clientId, skipId) {
   }
   if (parts[0] === "page" && parts[1]) {
     const r = await paper(`page:${parts[1]}`, clientId, skipId);
+    if (r === "folder-needed") return req.destination === "image" ? new Response("", { status: 204 })
+      : html("<p>Choose the synced mirror folder to open papers.</p>");
     if (r === "sign-in") return req.destination === "image" ? new Response("", { status: 204 })
       : html("<p>To open papers, sign in to Google first: go back and tap <b>Sign in to Google</b> at the top.</p>");
     return r || html("<p>This paper was not in the last sync.</p>", 404);

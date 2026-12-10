@@ -125,11 +125,25 @@
   function connect(key, e) {
     AD.loadGoogle().catch(() => {});
     const btn = el("button", { class: "btn primary", onclick: async () => {
-      try { await download(key, btn); } catch (x) { connect(key, x.message); }
+      try { await AD.selectSource("google"); await AD.loadGoogle(); await download(key, btn); }
+      catch (x) { connect(key, x.message); }
     } }, "Sign in to Google and get the records");
+    const folder = window.showDirectoryPicker ? el("button", { class: "btn", onclick: async (event) => {
+      const button = event.currentTarget;
+      try { await AD.chooseFolder(); await download(key, button); }
+      catch (x) { if (x.name !== "AbortError") connect(key, x.message); }
+    } }, "Choose mirror folder") : null;
+    const shared = el("input", { type: "url", class: "i", placeholder: "Direct HTTPS link to index.aan", autocomplete: "off" });
+    const openLink = el("button", { class: "btn", onclick: async (event) => {
+      const button = event.currentTarget;
+      try { await AD.chooseLink(shared.value.trim()); await download(key, button); }
+      catch (x) { connect(key, x.message); }
+    } }, "Open shared copy");
     show(el("h1", {}, "Get the records"), el("section", {},
-      el("p", {}, "Sign in with the clinic's Google account (the one the clinic PC syncs to). Aangan fetches the locked copy (a few MB) and opens it on this device."),
-      err(e), el("div", { class: "row" }, btn)));
+      el("p", {}, "Open the locked copy from the clinic’s Google Drive, a synced folder, or a direct link to index.aan."),
+      err(e), el("div", { class: "row" }, btn, folder),
+      el("p", { class: "muted" }, "A shared link opens a read-only register copy. Choose the synced folder to open papers and send changes."),
+      el("label", {}, "Shared link", shared), openLink));
   }
 
   function lockScreen(e) {
@@ -153,6 +167,7 @@
     if (!(window.crypto && crypto.subtle && window.DecompressionStream && window.indexedDB))
       return show(el("section", {}, "This browser is too old for Aangan. Please update it (Chrome, Edge, Safari 16.4 or newer)."));
     try { await worker(); } catch (e) { return show(err(e.message)); }
+    await AD.restoreSource();
     (await AL.store.get("wrap")) ? lockScreen() : welcome();
   })();
 })();

@@ -290,23 +290,32 @@ class Status:
 STATUS = Status()
 
 
-def _manifest(data_dir: str) -> dict:
-    p = os.path.join(data_dir, MANIFEST_FILE)
+def _suffix(drive):
+    value = getattr(drive, "manifest_suffix", "")
+    return "-" + value if value else ""
+
+
+def _manifest_path(data_dir, drive):
+    return os.path.join(data_dir, MANIFEST_FILE.removesuffix(".json") + _suffix(drive) + ".json")
+
+
+def _manifest(data_dir: str, drive=None) -> dict:
+    p = _manifest_path(data_dir, drive)
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             return json.load(f)
     return {"files": {}, "folders": {}}
 
 
-def _save_manifest(data_dir: str, m: dict) -> None:
-    p = os.path.join(data_dir, MANIFEST_FILE)
+def _save_manifest(data_dir: str, m: dict, drive=None) -> None:
+    p = _manifest_path(data_dir, drive)
     with open(p + ".part", "w", encoding="utf-8") as f:
         json.dump(m, f)
     os.replace(p + ".part", p)
 
 
-def last_synced(con: sqlite3.Connection) -> str | None:
-    r = con.execute("SELECT v FROM meta WHERE k='mirror_synced_at'").fetchone()
+def last_synced(con: sqlite3.Connection, drive=None) -> str | None:
+    r = con.execute("SELECT v FROM meta WHERE k=?", ("mirror_synced_at" + _suffix(drive),)).fetchone()
     return r[0] if r else None
 
 
@@ -335,7 +344,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
     status.set(state="running", done=0, total=0, message="Starting", error="")
     con = sqlite3.connect(db_path, check_same_thread=False)
     con.row_factory = sqlite3.Row
-    m = _manifest(data_dir)
+    m = _manifest(data_dir, drive)
     try:
         root = m["folders"].get("root")
         if not root or not drive.exists(root):
@@ -347,7 +356,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         files_dir = m["folders"]["files"]
         if "outbox" not in m["folders"]:
             m["folders"]["outbox"] = drive.folder("outbox", root)
-        _save_manifest(data_dir, m)
+        _save_manifest(data_dir, m, drive)
 
         # 0. what was saved on phones since the last sync, so it goes into the backup and the new index
         took = {"applied": 0, "held": 0}
@@ -368,7 +377,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         os.remove(snap)
         status.set(message="Sending the register (backup)")
         m["folders"]["db"] = drive.put("register.db.aan", blob, root, m["folders"].get("db"))
-        _save_manifest(data_dir, m)
+        _save_manifest(data_dir, m, drive)
 
         # 2. every patient's page, and the papers they name
         pids = [r[0] for r in con.execute("SELECT id FROM patients ORDER BY id")]
@@ -399,19 +408,20 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             m["files"][oid] = refs[ref] = drive.put(oid + ".aan", seal(key, data, oid), files_dir)
             status.set(done=i)
             if i % 25 == 0:
-                _save_manifest(data_dir, m)
-        _save_manifest(data_dir, m)
+                _save_manifest(data_dir, m, drive)
+        _save_manifest(data_dir, m, drive)
 
         # 3. the index the app reads: every page, where each paper is, and the desktop's search lines
         status.set(message="Sending the index")
         now = dt.datetime.now().isoformat(timespec="seconds")
         index = {"version": 3, "made_at": now, "patients": pages, "files": refs,
                  "search": search_fn(con) if search_fn else {},
-                 "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con)}
+                 "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con),
+                 **({"transport": "folder"} if _suffix(drive) else {})}
         blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
         m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
-        _save_manifest(data_dir, m)
-        con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
+        _save_manifest(data_dir, m, drive)
+        con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES (?, ?)", ("mirror_synced_at" + _suffix(drive), now))
         con.commit()
         phone = ""
         if took["applied"] or took["held"]:
@@ -420,7 +430,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         status.set(state="done", message=f"Synced at {now[11:16]}.{phone} You can shut down now.", done=len(new), total=len(new))
         return {"patients": len(pages), "files_sent": len(new), "synced_at": now, "phone": took}
     except Exception as e:  # shown on the Sync page; the next Sync carries on where this one stopped
-        _save_manifest(data_dir, m)
+        _save_manifest(data_dir, m, drive)
         status.set(state="error", error=str(e), message="Sync stopped. Nothing is lost: click Sync again to carry on.")
         return {"error": str(e)}
     finally:

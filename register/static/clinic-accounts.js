@@ -6,12 +6,13 @@ let clinicSession = null;
 const clinicUser = () => clinicSession?.user || null;
 const clinician = () => !clinicUser() || ["owner", "doctor"].includes(clinicUser().role);
 const clinicOwner = () => !clinicUser() || clinicUser().role === "owner";
-const canRegister = () => clinicUser()?.role !== "read_only";
+const canRegister = () => !clinicSession?.copy_read_only && clinicUser()?.role !== "read_only";
 const staffAccount = () => clinicUser()?.role === "staff";
 // Whether the signed-in role may record visits with this form. The owner chooses per form, in Forms; the server holds
 // the same rule and has the last word. A form not in the list (taken out of use) keeps the usual default.
 const STAFF_FORMS = ["vitals_only", "lab_report"];
 function mayFill(name) {
+  if (clinicSession?.copy_read_only) return false;
   const user = clinicUser();
   if (!user || user.role === "owner") return true;
   if (user.role === "read_only") return false;
@@ -27,7 +28,7 @@ function updateClinicSession(session) {
   clinicSession = session;
   document.documentElement.classList.toggle("clinic-locked", session.required && !session.user);
   document.documentElement.classList.toggle("clinic-non-owner", Boolean(session.user) && session.user.role !== "owner");
-  document.documentElement.classList.toggle("clinic-read-only", session.user?.role === "read_only");
+  document.documentElement.classList.toggle("clinic-read-only", session.copy_read_only || session.user?.role === "read_only");
   document.documentElement.classList.toggle("clinic-not-clinician", Boolean(session.user) && !["owner", "doctor"].includes(session.user.role));
   document.documentElement.classList.toggle("clinic-has-account", Boolean(session.user));
   const menu = document.getElementById("clinic-account-link");
