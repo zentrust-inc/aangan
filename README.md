@@ -108,10 +108,25 @@ Set up once:
 Then click **Sync now** before shutting down. The first sync sends every paper once and takes long; later ones send
 only the day's new papers.
 
-**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org` on the phone, install it, and scan the code
+**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org/remote/` on the phone, install it, and scan the code
 from Sync → **Show the code to add a phone**. The phone reads the locked copy with its own PIN, and what is saved on
 it reaches the PC at the next Sync. The phone signs in to Google through that site's own Google client; it can open
 only the copy in the Google account it signs in with.
+
+## The live demo (clinic.abhilekh.org)
+
+`clinic.abhilekh.org` opens a live demo: a sign-in page with one account per role (owner, doctor, staff, read-only),
+then Aangan's real screens with a made-up clinic stamped SAMPLE · नमूना. It is the real program: Aangan's own Python
+(`register/`) runs inside the visitor's browser with [Pyodide](https://pyodide.org), and `register/demo.py` makes the
+made-up clinic and answers the screens with the clinic PC's own request handler. Everything is kept only in that
+browser; **Start over** brings the made-up clinic back. In the demo the roles only show what each may do; real
+accounts on the clinic PC come in the accounts phase.
+
+The pieces: `register/static/demo/` (sign-in page, accounts, the page's bridge, the worker that runs Python) and
+`register/static/sw.js` (sends the demo screens' requests to that page). The deploy (`npx wrangler deploy`) first
+runs `npm ci && node tools/demo_build.mjs`, which copies Pyodide from npm and this commit's Python into
+`register/static/demo/build/` (never committed). To try it on this PC: `npm install && npm run build`, serve
+`register/static` on `http://localhost`, and open `/demo/`.
 
 ## Development
 

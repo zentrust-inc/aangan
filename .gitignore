@@ -22,3 +22,6 @@ google-token.json
 mirror-manifest.json
 *.aan
 !register/static/icons/*.png
+# the live demo's generated files (tools/demo_build.mjs) and its build tools
+register/static/demo/build/
+node_modules/

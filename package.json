@@ -1,0 +1,12 @@
+{
+  "name": "aangan-clinic-site",
+  "private": true,
+  "description": "Builds the files clinic.abhilekh.org serves: the live demo runs Aangan's own Python in the browser (Pyodide).",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "node tools/demo_build.mjs"
+  },
+  "devDependencies": {
+    "pyodide": "314.0.8"
+  }
+}

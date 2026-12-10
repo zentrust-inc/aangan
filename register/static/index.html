@@ -13,10 +13,16 @@
 // The same screens run on the clinic PC and, from the locked copy, on phones and notebooks (clinic.abhilekh.org).
 // There, a service worker answers every request these screens make (register/static/sw.js); things that only the
 // clinic PC can do are hidden (class "pc-only").
-window.REMOTE = location.hostname === "clinic.abhilekh.org" || !!window.AANGAN_FORCE_REMOTE;
-if (window.REMOTE) {
+// At /demo/app/ the same screens are the live demo: Aangan's own Python runs in the browser with a made-up clinic
+// (register/static/demo/). A browser that has not set up a clinic's phone copy goes to the demo's sign-in page.
+window.DEMO = /^\/demo\/app(\/|$)/.test(location.pathname);
+window.REMOTE = !window.DEMO && (location.hostname === "clinic.abhilekh.org" || !!window.AANGAN_FORCE_REMOTE);
+if (window.DEMO) {
+  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/demo/?back"); }
+  else document.write('<script src="/demo/accounts.js"><\/script><script src="/demo/bridge.js"><\/script>');
+} else if (window.REMOTE) {
   document.documentElement.classList.add("remote");
-  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/remote/"); }
+  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/demo/"); }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
 }
 </script>
@@ -1252,7 +1258,7 @@ const agoText = (iso) => {
   return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
 };
 async function refreshSyncLink() {
-  if (window.REMOTE) return;
+  if (window.REMOTE || window.DEMO) return;   // no Sync on a phone or in the demo
   const r = await api("/api/mirror");
   if (!r.ok) return;
   const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
@@ -1604,7 +1610,7 @@ function questionEditor(box, q, key, formName, err) {
 
 // on the clinic PC: tell Aangan this window is open (and when it closes), so the Aangan icon can stop Aangan
 // when its last window is closed. A minimised window still says so, about once a minute.
-if (!window.REMOTE && !window.AANGAN_LEAVING) {
+if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   const WID = Math.random().toString(36).slice(2, 12);
   const here = () => fetch("/api/alive?w=" + WID, { cache: "no-store" }).catch(() => {});
   here(); setInterval(here, 5000);
