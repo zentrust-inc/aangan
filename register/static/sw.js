@@ -17,12 +17,13 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-18";
+const SHELL = "aangan-shell-19";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
+let THUMB_BY_PHOTO = {};
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
 const IDENTITY = { name: "name", mobile: "phones", tole: "address", address_text: "address", municipality: "address", referred_by: "referred_by",
   accompanied_by: "accompanied_by", profession: "profession", email: "email", dob: "dob", sex: "sex" };
@@ -45,6 +46,17 @@ async function load(key) {
     KEY_PID[d.patient.key] = pid;
     for (const e of d.encounters || []) ENC_PID[e.id] = pid;
     for (const x of d.documents || []) DOC_PID[x.id] = pid;
+  }
+  THUMB_BY_PHOTO = {};
+  const cached = await AL.store.get("thumbs");
+  if (ix.thumbs_digest && cached?.digest === ix.thumbs_digest) {
+    try {
+      const thumbnails = await AL.openJson(key, cached.sealed, "thumbs");
+      for (const [pid, page] of Object.entries(ix.patients)) {
+        const photo = page.photos?.[0], thumbnail = thumbnails[page.thumbnail_patient_id ?? pid];
+        if (photo && thumbnail) THUMB_BY_PHOTO[photo] = thumbnail;
+      }
+    } catch (error) { /* Keep the register usable if its optional thumbnail cache is damaged. */ }
   }
   KEY = key; IX = ix; PENDING = null;
   // what the clinic PC has taken in is no longer waiting here
@@ -123,7 +135,7 @@ async function saveHere(req, path, clientId, skipId) {
 self.addEventListener("message", (e) => {
   const m = e.data || {}, reply = (x) => e.ports[0] && e.ports[0].postMessage(x);
   if (m.type === "unlock") load(m.key).then(() => reply({ ok: true }), (err) => reply({ ok: false, error: String(err.message || err) }));
-  else if (m.type === "lock") { KEY = null; IX = null; PENDING = null; reply({ ok: true }); }
+  else if (m.type === "lock") { KEY = null; IX = null; PENDING = null; THUMB_BY_PHOTO = {}; reply({ ok: true }); }
   else if (m.type === "unsent") {  // locked notes not yet in Google Drive: the page sends them
     (async () => {
       const out = [];
@@ -229,7 +241,7 @@ async function answer(req, url, clientId, skipId) {
   }
   if (await fromDemo(clientId)) return demoAnswer(req, url, clientId);
   if (!IX && !(await AL.store.get("index"))) {  // never received a clinic's copy
-    if (req.mode === "navigate" && parts[0] !== "page") return Response.redirect("/demo/", 302);
+    if (req.mode === "navigate" && !["page", "photo", "doc"].includes(parts[0])) return Response.redirect("/demo/", 302);
     return demoAnswer(req, url, clientId);       // e.g. a demo paper opened in a new tab
   }
   if (!(await ready(clientId, skipId))) {
@@ -242,6 +254,10 @@ async function answer(req, url, clientId, skipId) {
     if (path === "/api/search") {
       const q = url.searchParams.get("q") || "", cat = url.searchParams.get("cat");
       const res = AS.search(IX, q, cat);
+      for (const result of res) {
+        const photo = IX.patients[result.id]?.photos?.[0];
+        if (photo && THUMB_BY_PHOTO[photo]) result.photo = photo;
+      }
       if (!cat || cat === "patient") {  // new patients saved here, until the clinic PC takes them in
         const words = q.toLowerCase().split(/\s+/).filter(Boolean);
         for (const n of Object.values(await pendingNotes())) {
@@ -283,8 +299,14 @@ async function answer(req, url, clientId, skipId) {
     if (path === "/api/drugs") return json([]);
     return json({ error: "not on the phone" }, 404);
   }
-  if (parts[0] === "page" && parts[1]) {
-    const r = await paper(`page:${parts[1]}`, clientId, skipId);
+  if (["page", "photo", "doc"].includes(parts[0]) && /^\d+$/.test(parts[1])) {
+    if (parts[0] === "photo" && url.searchParams.has("s")) {
+      const thumbnail = THUMB_BY_PHOTO[parts[1]];
+      if (!thumbnail) return new Response(null, { status: 204 });
+      const bytes = Uint8Array.from(atob(thumbnail), (char) => char.charCodeAt(0));
+      return new Response(bytes, { headers: { "Content-Type": kind(bytes), "Cache-Control": "no-store" } });
+    }
+    const r = await paper(parts[0] + ":" + parts[1], clientId, skipId);
     if (r === "sign-in") return req.destination === "image" ? new Response("", { status: 204 })
       : html("<p>To open papers, sign in to Google first: go back and tap <b>Sign in to Google</b> at the top.</p>");
     return r || html("<p>This paper was not in the last sync.</p>", 404);
@@ -296,7 +318,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;                     // Google: never touched here
   const p = url.pathname;
-  const ours = p.startsWith("/api/") || /^\/page\//.test(p) ||
+  const ours = p.startsWith("/api/") || /^\/(page|photo|doc)\//.test(p) ||
     (e.request.mode === "navigate" && (p === "/" || p === "/index.html" || isDemoApp(e.request.url)));
   if (ours) {
     e.respondWith((async () => {

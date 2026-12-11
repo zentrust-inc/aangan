@@ -73,5 +73,23 @@ var AD = (function () {
     },
   };
   const drive = (typeof window !== "undefined" && window.AANGAN_DRIVE) || real;
-  return { loadGoogle, signIn, ready: () => (drive.ready ? drive.ready() : ready()), drive };
+  async function downloadIndex(key) {
+    const sealed = await drive.byName("index.aan");
+    if (!sealed) return false;
+    const index = await AL.openJson(key, sealed, "index");
+    if (index.thumbs_digest) {
+      try {
+        const thumbnails = await drive.byName("thumbs.aan");
+        if (thumbnails) {
+          const bytes = await AL.gunzip(await AL.unseal(key, thumbnails, "thumbs"));
+          const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+            .map((value) => value.toString(16).padStart(2, "0")).join("");
+          if (digest === index.thumbs_digest) await AL.store.put("thumbs", { digest, sealed: thumbnails });
+        }
+      } catch (error) { /* An unavailable thumbnail file must not block the encrypted records. */ }
+    }
+    await AL.store.put("index", sealed);
+    return true;
+  }
+  return { loadGoogle, signIn, ready: () => (drive.ready ? drive.ready() : ready()), drive, downloadIndex };
 })();

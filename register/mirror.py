@@ -336,6 +336,38 @@ def _read_paper(path):
         return paper.read()
 
 
+
+def _carry_clinic_views(previous: dict, pages: dict, refs: dict) -> str | None:
+    """Retain materials already in this clinic's sealed copy when updating the desktop."""
+    old_by_key = {page["patient"]["key"]: (pid, page) for pid, page in previous.get("patients", {}).items()}
+    old_refs = previous.get("files", {})
+    has_legacy_photos = False
+    for page in pages.values():
+        old = old_by_key.get(page["patient"]["key"])
+        if old is None:
+            continue
+        old_id, old_page = old
+        if old_page.get("criteria") and not page.get("criteria"):
+            page["criteria"] = old_page["criteria"]
+            page["criteria_dates"] = old_page.get("criteria_dates", old_page.get("dates", []))
+        if not page.get("photos"):
+            photos = [photo for photo in old_page.get("photos", []) if f"photo:{photo}" in old_refs]
+            if photos:
+                page["photos"] = photos
+                page["thumbnail_patient_id"] = old_page.get("thumbnail_patient_id", old_id)
+                has_legacy_photos = True
+                for photo in photos:
+                    refs.setdefault(f"photo:{photo}", old_refs[f"photo:{photo}"])
+        if not page.get("docs"):
+            papers = [paper for paper in old_page.get("docs", []) if f"doc:{paper['id']}" in old_refs]
+            if papers:
+                page["docs"] = papers
+                for paper in papers:
+                    ref = f"doc:{paper['id']}"
+                    refs.setdefault(ref, old_refs[ref])
+    return previous.get("thumbs_digest") if has_legacy_photos else None
+
+
 def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, search_fn=None,
          api_fn=None, take_in_fn=None, *, isolated_root=None, key=None) -> dict:
     """patient_fn(con, pid) -> the patient page's data; files_fn(con, pid, data) -> [(ref, identity, loader)], where
@@ -377,6 +409,11 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         if "outbox" not in m["folders"]:
             m["folders"]["outbox"] = drive.folder("outbox", root)
         remember()
+        previous = {}
+        old_index = m["folders"].get("index")
+        if old_index and (m.get("legacy_clinic_views") is not False or m["folders"].get("thumbs_digest")):
+            status.set(message="Reading the earlier locked clinic copy")
+            previous = json.loads(gzip.decompress(unseal(key, drive.get(old_index), "index")))
 
         # 0. what was saved on phones since the last sync, so it goes into the backup and the new index
         took = {"applied": 0, "held": 0}
@@ -450,14 +487,18 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
         recovery = {"db": new_db, "folders": {k: m["folders"][k] for k in ("outbox", "files")},
                     "papers": {object_id(key, "page:" + sha): refs.pop(f"backup:{sha}") for sha, _ in papers}}
 
+        thumbnail_digest = _carry_clinic_views(previous, pages, refs)
         # 3. the index the app reads: every page, where each paper is, and the desktop's search lines
         status.set(message="Sending the index")
         now = dt.datetime.now().isoformat(timespec="seconds")
         index = {"version": 3, "made_at": now, "recovery": recovery, "patients": pages, "files": refs,
                  "search": search_fn(con) if search_fn else {},
                  "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con)}
+        if thumbnail_digest:
+            index["thumbs_digest"] = thumbnail_digest
         blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
         m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
+        m["legacy_clinic_views"] = any(page.get("criteria") or page.get("photos") or page.get("docs") for page in pages.values())
         m["folders"]["db"] = new_db
         remember()
         if old_db:

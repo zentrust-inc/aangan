@@ -521,7 +521,7 @@ $("#hback").addEventListener("click", () => {
 
 // papers open inside Aangan, under a bar with Back (and Share), so nothing ever leaves the app's own window with no
 // way back (an installed app has no browser buttons)
-const IN_VIEWER = /^(\/page\/|blob:)/;
+const IN_VIEWER = /^(\/(page|photo|doc)\/|blob:)/;
 function closeViewer(fromHistory) {
   const v = document.querySelector(".viewer");
   if (!v) return;
@@ -599,20 +599,27 @@ async function route() {
 async function runSearch(q) {
   document.body.classList.add("has-q");
   lastQ = q + "|" + cat;
-  const key = lastQ;
+  const key = lastQ, hash = location.hash;
   const res = (await api("/api/search?q=" + encodeURIComponent(q) + (cat !== "all" ? "&cat=" + cat : ""))).data;
-  if (key !== lastQ) return;
+  if (key !== lastQ || hash !== location.hash) return;
   const main = $("#main");
+  const focused = document.activeElement?.closest(".result")?.getAttribute("href");
   if (!res.length) return main.replaceChildren(el("div", { class: "empty" },
     cat === "all" ? "No patient matches every word." : "No patient matches every word with a match under this tab."));
   main.replaceChildren(...res.map((r) => {
-    const img = el("div", { class: "thumb" });
+    const img = r.photo
+      ? el("img", { class: "thumb", src: "/photo/" + r.photo + "?s=1", alt: "", loading: "lazy" })
+      : el("div", { class: "thumb" });
     const meta = [r.phones, r.address, r.last_visit ? "last visit " + fmtDate(r.last_visit) : "",
       r.n_visits ? r.n_visits + " visit" + (r.n_visits > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
     const match = el("div", { class: "r-match" }, el("b", {}, r.match_field + ": "), el("span", { html: r.match_html }));
     return el("a", { class: "result", href: "#p/" + r.id }, img,
       el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "r-meta" }, meta), match));
   }));
+  if (focused) {
+    const links = [...main.querySelectorAll(".result")];
+    (links.find((link) => link.getAttribute("href") === focused) || links[0])?.focus();
+  }
 }
 
 function sparkline(values) {
@@ -838,7 +845,10 @@ async function showPatient(id) {
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const actions = el("div", { class: "row", style: "margin-top:10px" },
     ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null);
-  const head = el("div", { class: "p-head" }, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
+  const photos = (d.photos || []).filter(Number.isSafeInteger);
+  const cover = photos[0] ? el("a", { href: "/photo/" + photos[0], title: "Patient photo" },
+    el("img", { class: "p-photo", src: "/photo/" + photos[0], alt: "Patient photo" })) : null;
+  const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
   if (!window.REMOTE && clinicUser() && clinician()) {
@@ -862,7 +872,23 @@ async function showPatient(id) {
     secs.push(el("section", {}, el("h2", {}, "Values by visit"),
       el("div", { class: "scroll" }, el("table", {}, el("thead", {}, thead), el("tbody", {}, ...rows)))));
   }
+  if (d.criteria?.length) {
+    const dates = (d.criteria_dates || d.dates).filter((date) => d.criteria.some((row) => row.values?.[date] != null));
+    if (dates.length) {
+      const columns = el("tr", {}, el("th", {}, "Description"), ...dates.map((date) => el("th", {}, fmtDate(date))));
+      const rows = d.criteria.map((row) => el("tr", {}, el("th", { scope: "row" }, row.name),
+        ...dates.map((date) => el("td", {}, row.values?.[date] ?? ""))));
+      secs.push(el("section", {}, el("h2", {}, "Criteria for Health Restoration"),
+        el("p", { class: "muted" }, "Values carried forward from the clinic’s earlier register."),
+        el("div", { class: "scroll" }, el("table", {}, el("thead", {}, columns), el("tbody", {}, ...rows)))));
+    }
+  }
+  if (photos.length > 1) secs.push(el("section", {}, el("h2", {}, "Photos"),
+    el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
+      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2))))));
   secs.push(documentsView(d, id));
+  if (d.docs?.length) secs.push(el("section", {}, el("h2", {}, "Earlier papers"),
+    el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id }, doc.name))))));
   if (d.changes.length) secs.push(el("section", {}, el("details", {}, el("summary", {}, `Corrections (${d.changes.length})`),
     el("ul", {}, ...d.changes.map((c) => el("li", { class: "muted" },
       `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));

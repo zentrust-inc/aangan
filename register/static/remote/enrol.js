@@ -38,10 +38,7 @@
     btn.disabled = true;
     try {
       await AD.signIn();
-      const sealed = await AD.drive.byName("index.aan");
-      if (!sealed) throw new Error("No synced copy found yet. On the clinic PC: Sync → Sync now.");
-      await AL.openJson(key, sealed, "index");  // proves it opens with this key before keeping it
-      await AL.store.put("index", sealed);
+      if (!(await AD.downloadIndex(key))) throw new Error("No synced copy found yet. On the clinic PC: Sync → Sync now.");
       await open(key);
     } finally { btn.disabled = false; }
   }
