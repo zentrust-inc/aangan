@@ -8,7 +8,7 @@
  *
  * Saving: the screens send the same requests as on the PC. Here each one is locked with the clinic key and kept as
  * a note ("out:<id>", locked) until the open page sends it to the outbox folder in Google Drive; the clinic PC takes
- * it in on Sync or when it starts, through its own saving code. Until then the patient's page lists it as waiting.
+ * it in on manual Sync, through its own saving code. Until then the patient's page lists it as waiting.
  *
  * The live demo: the same screens at /demo/app/. Their requests go to the open demo page (demo/bridge.js), which runs
  * Aangan's own Python in this browser with a made-up clinic. A browser that never received a clinic's copy is
@@ -17,13 +17,14 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-21";
+const SHELL = "aangan-shell-22";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
-  "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
+  "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
 let THUMB_BY_PHOTO = {};
+let GRANT = null, ACTOR = null;
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
 const IDENTITY = { name: "name", mobile: "phones", tole: "address", address_text: "address", municipality: "address", referred_by: "referred_by",
   accompanied_by: "accompanied_by", profession: "profession", email: "email", dob: "dob", sex: "sex" };
@@ -59,6 +60,18 @@ async function load(key) {
     } catch (error) { /* Keep the register usable if its optional thumbnail cache is damaged. */ }
   }
   KEY = key; IX = ix; PENDING = null;
+  GRANT = ACTOR = null;
+  const proof = await AL.store.get("remote-grant");
+  if (proof && ix.api?.remote_grants) {
+    try {
+      const [id, encoded] = td.decode(await AL.unseal(key, proof, "remote-grant")).split(".");
+      const raw = Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const privateKey = await crypto.subtle.importKey("pkcs8", raw, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+      raw.fill(0);
+      GRANT = { id, privateKey };
+      ACTOR = ix.api.remote_grants[id] || null;
+    } catch { GRANT = null; }
+  }
   // what the clinic PC has taken in is no longer waiting here
   const taken = new Set(ix.taken_in || []);
   for (const k of await AL.store.keys()) if (String(k).startsWith("out:") && taken.has(String(k).slice(4))) await AL.store.del(k);
@@ -76,7 +89,10 @@ async function pendingNotes() {
   for (const k of await AL.store.keys()) {
     if (!String(k).startsWith("out:")) continue;
     const id = String(k).slice(4), v = await AL.store.get(k);
-    try { out[id] = Object.assign(JSON.parse(td.decode(await AL.gunzip(await AL.unseal(KEY, v.sealed, "outbox/" + id)))), { sent: !!v.sent }); }
+    try {
+      const envelope = JSON.parse(td.decode(await AL.gunzip(await AL.unseal(KEY, v.sealed, "outbox/" + id))));
+      out[id] = Object.assign(envelope.signed ? JSON.parse(envelope.signed) : envelope, { sent: !!v.sent });
+    }
     catch (e) { /* locked with another clinic's key: left alone */ }
   }
   return (PENDING = out);
@@ -111,20 +127,49 @@ function newPatientPage(n) {
   return d;
 }
 async function saveHere(req, path, clientId, skipId) {
-  if (!PHONE_PATHS.test(path)) return json({ errors: ["This is done on the clinic PC."] }, 400);
+  if ((await AL.store.get("mirror-source")) === "link")
+    return json({ errors: ["This shared copy is read-only. Choose the synced folder to record changes."] }, 403);
+  const legacy = IX.api?.remote_grants === null;
+  const visit = path.match(/^\/api\/encounter(?:\/(\d+)(\/sign)?)?$/);
+  const paper = path === "/api/document";
+  if (!visit && !paper && !(legacy && PHONE_PATHS.test(path) && !path.endsWith("/void")))
+    return json({ errors: ["This is done on the clinic PC."] }, 400);
   let body;
   try { body = await req.json(); } catch (e) { return json({ errors: ["bad request"] }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ errors: ["bad request"] }, 400);
+  if (!legacy) {
+    if (!ACTOR || ACTOR.role === "read_only") return json({ errors: ["Use a clinic account to make changes." ] }, 403);
+    const actual = visit?.[1] && IX.patients[ENC_PID[visit[1]]]?.encounters.find((e) => String(e.id) === visit[1]);
+    if (visit?.[1] && !actual) return json({ errors: ["This visit is not in the copy."] }, 404);
+    const definition = IX.api["/api/form/" + (actual?.form || body.form)];
+    const first = !actual && definition?.kind === "first" && !body.patient_key && !body.rows;
+    const fields = definition?.sections.flatMap((s) => s.concepts.filter((q) =>
+      q.class === "Demographic" || ["identity", "address", "vitals"].includes(s.set)).map((q) => q.id)) || [];
+    const limited = ACTOR.role === "staff" && first && Object.keys(body.values || {}).every((k) => fields.includes(k));
+    const clinician = ["owner", "doctor"].includes(ACTOR.role);
+    const allowed = paper ? clinician : visit[2] ? clinician && !actual.signed_at
+      : definition && (ACTOR.role === "owner" || definition.access?.[ACTOR.role] || limited);
+    if (!allowed) return json({ errors: ["Your clinic account cannot make this change."] }, 403);
+    body.entered_by = ACTOR.display_name;
+  }
   // the same first checks as the clinic PC; the rest are made there when it takes this in
   if (!String(body.entered_by || "").trim()) return json({ errors: ["please choose who is entering this"] }, 400);
   if (path === "/api/encounter" && !body.patient_key && !(body.values || {}).name) return json({ errors: ["a new patient needs a name"] }, 400);
-  if (path === "/api/document") {
+  if (paper) {
     if (!(IX.api["/api/document-types"] || []).includes(body.doc_type)) return json({ errors: ["please choose what kind of paper this is"] }, 400);
     if (!(body.pages || []).length) return json({ errors: ["add at least one page"] }, 400);
   }
   if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);
   const id = hex(16);
   const note = { v: 1, id, made_at: localIso(), base: IX.made_at, device: DEVICE, path, body };
-  const sealed = await AL.seal(KEY, await AL.gzip(te.encode(JSON.stringify(note))), "outbox/" + id);
+  let envelope = note;
+  if (ACTOR) {
+    const signed = JSON.stringify(note);
+    const bytes = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, GRANT.privateKey, te.encode(signed)));
+    const signature = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    envelope = { id, made_at: note.made_at, grant_id: GRANT.id, signed, signature };
+  }
+  const sealed = await AL.seal(KEY, await AL.gzip(te.encode(JSON.stringify(envelope))), "outbox/" + id);
   await AL.store.put("out:" + id, { sealed, sent: false, made_at: note.made_at });
   (await pendingNotes())[id] = Object.assign(note, { sent: false });
   helper(clientId, skipId).then((c) => ask(c, { type: "flush" }, 100));   // the page sends it to Google Drive
@@ -135,7 +180,7 @@ async function saveHere(req, path, clientId, skipId) {
 self.addEventListener("message", (e) => {
   const m = e.data || {}, reply = (x) => e.ports[0] && e.ports[0].postMessage(x);
   if (m.type === "unlock") load(m.key).then(() => reply({ ok: true }), (err) => reply({ ok: false, error: String(err.message || err) }));
-  else if (m.type === "lock") { KEY = null; IX = null; PENDING = null; THUMB_BY_PHOTO = {}; reply({ ok: true }); }
+  else if (m.type === "lock") { KEY = IX = PENDING = GRANT = ACTOR = null; THUMB_BY_PHOTO = {}; reply({ ok: true }); }
   else if (m.type === "unsent") {  // locked notes not yet in Google Drive: the page sends them
     (async () => {
       const out = [];
@@ -202,6 +247,7 @@ async function paper(ref, clientId, skipId) {
   const client = await helper(clientId, skipId);
   if (!client) return "sign-in";
   const got = await ask(client, { type: "fetch-file", id: typeof f === "string" ? f : f.id }, 60000);
+  if (got?.linkOnly) return "folder-needed";
   if (!got || got.needSignIn) return "sign-in";
   if (!got.bytes) return null;
   const bytes = new Uint8Array(await AL.unseal(KEY, got.bytes, got.name.replace(/\.aan$/, "")));
@@ -251,6 +297,18 @@ async function answer(req, url, clientId, skipId) {
   if (req.method !== "GET") return saveHere(req, url.pathname, clientId, skipId);
   if (parts[0] === "api") {
     const path = "/" + parts.join("/");
+    if (path === "/api/session") return json({ required: false, copy_read_only: (await AL.store.get("mirror-source")) === "link", user: ACTOR ||
+      (IX.api?.remote_grants === null ? null : { role: "read_only", display_name: "Read-only copy" }) });
+    if (parts[1] === "reports") {
+      if (!["doctor", "owner"].includes(ACTOR?.role)) return json({ errors: ["Reports are for doctors and the clinic owner."] }, 403);
+      if (path === "/api/reports/questions") return json(IX.api[path] || []);
+      if (path !== "/api/reports/run" || !IX.api.report_data) return json({ errors: ["Use the clinic PC for this report action."] }, 404);
+      let options;
+      try { options = JSON.parse(url.searchParams.get("r") || "{}"); } catch { return json({ errors: ["Invalid report request."] }, 400); }
+      const labels = Object.fromEntries((IX.api["/api/forms"] || []).map((f) => [f.name, f.label_en]));
+      const reply = await ask(await helper(clientId, skipId), { type: "report", args: [IX.api.report_data, options, IX.api["/api/concepts"], labels] }, 180000);
+      return reply?.body ? json(reply.body) : json({ errors: [reply?.error || "The report could not be opened."] }, 400);
+    }
     if (path === "/api/search") {
       const q = url.searchParams.get("q") || "", cat = url.searchParams.get("cat");
       const res = AS.search(IX, q, cat);
@@ -313,6 +371,8 @@ async function answer(req, url, clientId, skipId) {
       return new Response(bytes, { headers: { "Content-Type": kind(bytes), "Cache-Control": "no-store" } });
     }
     const r = await paper(parts[0] + ":" + parts[1], clientId, skipId);
+    if (r === "folder-needed") return req.destination === "image" ? new Response(null, { status: 204 })
+      : html("<p>Choose the synced mirror folder to open papers and photos.</p>");
     if (r === "sign-in") return req.destination === "image" ? new Response("", { status: 204 })
       : html("<p>To open papers, sign in to Google first: go back and tap <b>Sign in to Google</b> at the top.</p>");
     return r || html("<p>This paper was not in the last sync.</p>", 404);

@@ -14,6 +14,7 @@ from http.cookies import CookieError, SimpleCookie
 
 import datetime as dt
 import glob
+from html import escape
 import secrets
 import shutil
 
@@ -23,9 +24,10 @@ from . import dictionary as dic
 from . import documents
 from . import entries
 from . import formdefs
-from . import mirror
+from . import mirror, mirror_folder
 from . import outbox
 from . import preferences
+from . import remote_access
 from . import reports
 from . import restore
 from . import saving
@@ -193,6 +195,9 @@ READ_API = {
 def read_api_all(con: sqlite3.Connection) -> dict:
     """Every answer in READ_API, and every form, as the phone app's copy of the screens asks for them."""
     out = {f"/api/{k}": fn(con) for k, fn in READ_API.items()}
+    out["remote_grants"] = remote_access.grants(con)
+    out["/api/reports/questions"] = reports.questions(con)
+    out["report_data"] = reports.snapshot(con)
     names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report"}
     for n in sorted(names):
         f = dic.form(n)
@@ -218,6 +223,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
     pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
     formdefs.load(con)  # what the superadmin changed in the Forms screen
     class Handler(BaseHTTPRequestHandler):
+        def _mirror_destination(self):
+            folder = mirror_folder.selected(con)
+            return (mirror_folder.Folder(folder) if folder else mirror.Drive(data_dir)), folder
         def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
             pass
 
@@ -330,9 +338,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         return
                     if mirror.STATUS.as_dict()["state"] == "running":
                         return self._json({"errors": ["Wait for the current Sync to finish."]}, 409)
-                drive = mirror.Drive(data_dir)
+                    drive, folder = self._mirror_destination()
                 if not drive.connected:
-                    return self._json({"errors": ["Connect Google Drive first."]}, 400)
+                    return self._json({"errors": ["Open the selected folder first." if folder else "Connect Google Drive first."]}, 400)
                 try:
                     return self._json(mirror.preview(db_path, drive, patient,
                                                      lambda c, pid, d: mirror_files(c, pid, d, docs_dir)))
@@ -381,10 +389,11 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     data = patient(con, int(parts[2]))
                     return self._json(data) if data else self._json({"error": "not found"}, 404)
                 if parts == ["api", "mirror"] and data_dir:  # the Sync page
-                    dr = mirror.Drive(data_dir)
-                    return self._json({**mirror.STATUS.as_dict(), "has_client": dr.has_client, "connected": dr.connected,
+                    dr, folder = self._mirror_destination()
+                    return self._json({**mirror.STATUS.as_dict(), "has_client": getattr(dr, "has_client", False),
+                                       "connected": dr.connected, "folder": folder,
                                        "has_key": mirror.load_key(data_dir, make=False) is not None,
-                                       "synced_at": mirror.last_synced(con), "local_backup_at": restore.last_local(data_dir),
+                                       "synced_at": mirror.last_synced(con, dr), "local_backup_at": restore.last_local(data_dir),
                                        "data_dir": data_dir})
                 if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
                     since = (qs.get("from") or ["0"])[0]
@@ -400,14 +409,6 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._json([dict(r) for r in con.execute(
                         "SELECT o.id, o.path, o.made_at, o.device, o.entered_by, o.reason, o.patient_key, p.id AS patient_id, p.name "
                         "FROM outbox o LEFT JOIN patients p ON p.key=o.patient_key WHERE o.status='held' ORDER BY o.made_at")])
-                if parts == ["api", "mirror", "waiting"] and data_dir:  # notes from phones not taken in yet
-                    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
-                    if not folder or not dr.connected:
-                        return self._json({"n": 0})
-                    try:
-                        return self._json({"n": len(dr.list(folder))})
-                    except mirror.DriveError:
-                        return self._json({"n": None})
                 if parts == ["api", "mirror", "connect"] and data_dir:
                     dr = mirror.Drive(data_dir)
                     if not dr.has_client:
@@ -433,7 +434,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                       "text/html; charset=utf-8")
                 if parts == ["enrol"] and data_dir:  # the QR code a phone scans, once, to receive the clinic key
                     key = mirror.load_key(data_dir)
-                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key))
+                    options = "".join(f'<option value="{u["id"]}">{escape(u["display_name"])} ({u["role"]})</option>'
+                                      for u in accounts.users(con) if not u["disabled"])
+                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key)).replace("{ACCOUNTS}", options)
                     return self._send(200, page.encode(), "text/html; charset=utf-8")
                 if parts == ["recovery-key"] and data_dir:  # printed once and kept at home
                     key = mirror.load_key(data_dir)
@@ -519,7 +522,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         return self._json({"errors": ["Confirm that you want to replace the current register."]}, 400)
                     if mirror.STATUS.as_dict()["state"] == "running":
                         return self._json({"errors": ["Wait for Sync to finish before restoring."]}, 409)
-                    drive = mirror.Drive(data_dir) if body.get("source") == "cloud" else None
+                    drive = self._mirror_destination()[0] if body.get("source") == "cloud" else None
                     if drive and not drive.connected:
                         return self._json({"errors": ["Connect to the clinic's Google Drive before restoring."]}, 400)
                     try:
@@ -556,18 +559,34 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     with con:
                         accounts.audit(con, actor, "backup.created", "clinic")
                     res = {"ok": bool(made), "copies": len(made)}
+                elif parts == ["api", "mirror", "enrol"] and data_dir:
+                    try:
+                        grant = remote_access.issue(con, actor, int(body.get("user_id", "")))
+                        key = mirror.load_key(data_dir)
+                        res = {"code": mirror.device_code(key, grant), "qr": mirror.enrol_qr_svg(key, grant)}
+                    except (TypeError, ValueError):
+                        return self._json({"errors": ["Choose an active clinic account."]}, 400)
+                elif parts == ["api", "mirror", "source"] and data_dir:
+                    if busy():
+                        return self._json({"errors": ["Wait for the current Sync to finish."]}, 409)
+                    try:
+                        folder = mirror_folder.select(con, body.get("folder"), data_dir)
+                    except (OSError, ValueError) as exc:
+                        return self._json({"errors": [str(exc)]}, 400)
+                    mirror.STATUS.set(state="idle", message="", error="", done=0, total=0)
+                    res = {"ok": True, "folder": folder}
                 elif parts == ["api", "mirror", "sync"] and data_dir and db_path:
                     if mirror.STATUS.as_dict()["state"] == "running":
                         res = {"ok": True, "already": True}
                     else:
-                        dr = mirror.Drive(data_dir)
+                        dr, folder = self._mirror_destination()
                         if not dr.connected:
-                            res = {"errors": ["connect Google Drive first"]}
+                            res = {"errors": ["Open the chosen folder first." if folder else "Connect Google Drive first."]}
                         else:
                             mirror.STATUS.set(state="running", message="Starting", error="", done=0, total=0)
                             threading.Thread(target=mirror.sync, daemon=True, args=(
                                 db_path, dr, patient, lambda c, pid, d: mirror_files(c, pid, d, docs_dir)),
-                                kwargs={"search_fn": search_rows, "api_fn": read_api_all,
+                                kwargs={"status": mirror.STATUS, "search_fn": search_rows, "api_fn": read_api_all,
                                         "take_in_fn": take_in_fn(con, lock, data_dir, docs_dir)}).start()
                             res = {"ok": True}
                 elif parts == ["api", "snap"]:
@@ -642,24 +661,6 @@ def take_in_fn(con, lock, data_dir, docs_dir):
     return run
 
 
-def take_in_at_start(con, lock, data_dir, docs_dir) -> None:
-    """When Aangan starts: what was saved on a phone overnight is in the register before the first patient."""
-    folder, dr = mirror.outbox_folder(data_dir), mirror.Drive(data_dir)
-    if not folder or not dr.connected or mirror.load_key(data_dir, make=False) is None:
-        return
-    try:
-        got = take_in_fn(con, lock, data_dir, docs_dir)(dr, folder)
-    except Exception as e:  # no internet, or Google not answering: the next Sync takes them in
-        print(f"Changes from the phone: not taken in now ({e}); Sync will do it.")
-        return
-    if got["applied"] or got["held"]:
-        msg = f"Took in {got['applied']} change{'s' * (got['applied'] != 1)} from the phone" + (
-            f"; {got['held']} wait{'s' * (got['held'] == 1)} in Review." if got["held"] else ".")
-        print(msg)
-        if mirror.STATUS.as_dict()["state"] == "idle":
-            mirror.STATUS.set(message=msg)
-
-
 def start(db_path: str, port: int = 8765, drug_index: str | None = None,
           backup_dirs: list[str] | None = None) -> ThreadingHTTPServer:
     """Everything serve() does except waiting: returns the server, not yet answering (call serve_forever)."""
@@ -678,8 +679,6 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
         daily()
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True))
-    data_dir = os.path.dirname(os.path.abspath(db_path))
-    threading.Thread(target=take_in_at_start, args=(con, lock, data_dir, docs_dir), daemon=True).start()
     return httpd
 
 
@@ -715,6 +714,9 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 .qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
 #hide{font-size:15px;padding:6px 14px}</style></head><body>
 <h1>Add a phone or notebook</h1>
+<label>Clinic account <select id="account"><option value="">Read-only recovery key</option>{ACCOUNTS}</select></label>
+<button type="button" id="make">Make device code</button>
+<p id="message" role="status"></p><output id="code" style="overflow-wrap:anywhere"></output>
 <ol><li>On the phone, open clinic.abhilekh.org/remote/connect/ and tap <b>Scan the code on the clinic PC</b>.</li>
 <li>Point the phone at this code. Then choose a PIN on the phone.</li>
 <li>Close this page when done.</li></ol>
@@ -722,5 +724,19 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 <p><b>This code is the clinic key.</b> Show it only to your own phone, never photograph it with another camera,
 and close this page as soon as the phone has it. It closes by itself after 2 minutes.</p>
 <button id="hide" onclick="document.getElementById('qr').remove();this.remove()">Hide the code now</button>
-<script>setTimeout(function(){var q=document.getElementById('qr');if(q){q.remove();}document.body.insertAdjacentHTML('beforeend','<p><b>The code is hidden.</b> Open this page again to show it.</p>');},120000)</script>
+<script>
+const qr=document.getElementById('qr'), code=document.getElementById('code'), message=document.getElementById('message');
+document.getElementById('make').onclick=async function(){
+  const user_id=document.getElementById('account').value;
+  if(!user_id) return;
+  const r=await fetch('/api/mirror/enrol',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id})});
+  const data=await r.json();
+  if(!r.ok){message.textContent=data.errors?.join(' ') || 'Could not make the code.';return;}
+  qr.innerHTML=data.qr; code.textContent=data.code;
+  message.textContent='Click Sync on the clinic PC to make this account available in the copy. Scan the code or type it on your device.';
+};
+function hide(){qr.replaceChildren();code.textContent='';message.textContent='The code is hidden.';}
+document.getElementById('hide').onclick=hide;
+setTimeout(hide,120000);
+</script>
 </body></html>"""

@@ -33,6 +33,34 @@ MAX_CONDITIONS = 3
 MAX_LISTED = 1000  # rows sent to the screen; the download has them all
 MAX_MONTHS = 36    # a longer period is counted by BS year
 
+_SNAPSHOT = {
+    "encounters": "SELECT id, patient_key, form, date, voided FROM encounters WHERE voided=0 AND form!='story'",
+    "entries": "SELECT e.id,e.encounter_id,e.concept,e.value,e.value_num,e.row,e.voided FROM entries e "
+               "JOIN encounters v ON v.id=e.encounter_id WHERE e.voided=0 AND v.voided=0 AND v.form!='story'",
+    "patients": "SELECT id,key,name,sex,mobile,dob FROM patients",
+    "registry": "SELECT key,clinic_id FROM registry",
+}
+
+
+def snapshot(con):
+    return {table: [list(row) for row in con.execute(sql)] for table, sql in _SNAPSHOT.items()}
+
+
+def run_snapshot(payload, request, concepts, forms):
+    """Run the clinic's B4 counting code on a report-only in-memory copy."""
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""CREATE TABLE encounters(id,patient_key,form,date,voided);
+        CREATE TABLE entries(id,encounter_id,concept,value,value_num,row,voided);
+        CREATE TABLE patients(id,key,name,sex,mobile,dob);
+        CREATE TABLE registry(key,clinic_id);""")
+    try:
+        for table, width in (("encounters", 5), ("entries", 7), ("patients", 6), ("registry", 2)):
+            con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * width)})", payload[table])
+        return run(con, parse(request, concepts=concepts), concepts=concepts, form_labels=forms)
+    finally:
+        con.close()
+
 
 def _kind(c: dict | None) -> str | None:
     if not c or c.get("datatype") == "Label":
@@ -74,11 +102,11 @@ def _iso(s, what):
         raise ValueError(f"{what} must be a date (YYYY-MM-DD).") from None
 
 
-def parse(raw: dict, today: str | None = None) -> dict:
+def parse(raw: dict, today: str | None = None, *, concepts=None) -> dict:
     """Check a report request. Raises ValueError with a plain sentence."""
     if not isinstance(raw, dict):
         raise ValueError("The report could not be read.")
-    cs = dic.concepts()
+    cs = dic.concepts() if concepts is None else concepts
     to = _iso(raw.get("to") or today or dt.date.today().isoformat(), "The end date")
     frm = _iso(raw["from"], "The start date") if raw.get("from") else ""
     if frm and frm > to:
@@ -188,8 +216,13 @@ def _form_label(name: str) -> str:
     return "Lab report (typed in)" if name == "lab_report" else info.get("label_en") or name.replace("_", " ").capitalize()
 
 
-def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, include_codes: bool = False) -> dict:
-    cs = dic.concepts()
+def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, include_codes: bool = False,
+        concepts=None, form_labels=None) -> dict:
+    cs = dic.concepts() if concepts is None else concepts
+    def label(name):
+        if form_labels is None or name == "lab_report":
+            return _form_label(name)
+        return form_labels.get(name) or name.replace("_", " ").capitalize()
     frm, to = req["from"], req["to"]
     visits = _visits(con)
     first_seen: dict[str, str] = {}
@@ -235,7 +268,7 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
         bucket["patients"] = len(keys)
     counts = {"visits": total_visits, "lab_reports": total_labs, "patients": len(seen), "new_patients": new,
               "months": buckets, "by_year": len(buckets) > 0 and buckets[0]["label"].isdigit(),
-              "forms": sorted(({"form": f, "label": _form_label(f), "visits": n} for f, n in forms.items()),
+              "forms": sorted(({"form": f, "label": label(f), "visits": n} for f, n in forms.items()),
                               key=lambda x: -x["visits"])}
 
     # the answers the conditions and the measure need: the whole record up to the end date

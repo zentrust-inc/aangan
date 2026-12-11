@@ -75,7 +75,7 @@
       if (video.readyState >= 2) {
         c.width = video.videoWidth; c.height = video.videoHeight; ctx.drawImage(video, 0, 0);
         const code = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-        if (code && code.data.startsWith("aangan:1:")) { stop(); try { return setPin(AL.keyFromText(code.data)); } catch (x) { return welcome(x.message); } }
+        if (code && /^aangan:[12]:/.test(code.data)) { stop(); try { return enrolCode(code.data); } catch (x) { return welcome(x.message); } }
       }
       setTimeout(tick, 200);
     };
@@ -86,13 +86,20 @@
     const t = el("textarea", { class: "i", rows: 3, placeholder: "ABCD EFGH …", autocapitalize: "characters", spellcheck: "false" });
     const box = el("div");
     show(el("button", { type: "button", class: "text-action back", onclick: () => welcome() }, "← back"), el("h1", {}, "Recovery key"),
-      el("section", {}, el("p", {}, "Type the 13 groups from the printed recovery key."), t, box,
+      el("section", {}, el("p", {}, "Type the device code shown on the clinic PC, or the 13 groups from the printed recovery key for read-only access."), t, box,
         el("div", { class: "row" }, el("button", { class: "btn primary", onclick: () => {
-          try { setPin(AL.keyFromText(t.value)); } catch (e) { box.replaceChildren(err(e.message)); }
+          try { enrolCode(t.value); } catch (e) { box.replaceChildren(err(e.message)); }
         } }, "Next"))));
   }
 
-  function setPin(raw) {
+  function enrolCode(text) {
+    const code = text.trim();
+    const grant = /^aangan:2:([A-Za-z0-9_-]{43}):([0-9a-f]{48}\.[A-Za-z0-9_-]+)$/.exec(code);
+    if (code.startsWith("aangan:2:") && !grant) throw new Error("That device code is incomplete.");
+    setPin(AL.keyFromText(grant ? "aangan:1:" + grant[1] : code), grant?.[2]);
+  }
+
+  function setPin(raw, grant) {
     const a = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 8 });
     const b = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 8 });
     const box = el("div");
@@ -100,7 +107,10 @@
       if (!/^\d{4,8}$/.test(a.value)) return box.replaceChildren(err("The PIN must be 4 to 8 digits."));
       if (a.value !== b.value) return box.replaceChildren(err("The two PINs are not the same."));
       go.disabled = true; go.textContent = "Locking the key…";
-      connect(await AL.keepKey(raw, a.value));
+      const key = await AL.keepKey(raw, a.value);
+      if (grant) await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
+      else await AL.store.del("remote-grant");
+      connect(key);
     } }, "Keep the key on this device");
     show(el("h1", {}, "Choose a PIN"), el("section", {},
       el("p", {}, "Choose a PIN of 4 to 8 digits. Aangan asks for it each time it opens on this device."),
@@ -112,11 +122,25 @@
   function connect(key, e) {
     AD.loadGoogle().catch(() => {});
     const btn = el("button", { class: "btn primary", onclick: async () => {
-      try { await download(key, btn); } catch (x) { connect(key, x.message); }
+      try { await AD.selectSource("google"); await AD.loadGoogle(); await download(key, btn); }
+      catch (x) { connect(key, x.message); }
     } }, "Sign in to Google and get the records");
+    const folder = window.showDirectoryPicker ? el("button", { class: "btn", onclick: async (event) => {
+      const button = event.currentTarget;
+      try { await AD.chooseFolder(); await download(key, button); }
+      catch (x) { if (x.name !== "AbortError") connect(key, x.message); }
+    } }, "Choose mirror folder") : null;
+    const shared = el("input", { type: "url", class: "i", placeholder: "Direct HTTPS link to index.aan", autocomplete: "off" });
+    const openLink = el("button", { class: "btn", onclick: async (event) => {
+      const button = event.currentTarget;
+      try { await AD.chooseLink(shared.value.trim()); await download(key, button); }
+      catch (x) { connect(key, x.message); }
+    } }, "Open shared copy");
     show(el("h1", {}, "Get the records"), el("section", {},
-      el("p", {}, "Sign in with the clinic's Google account (the one the clinic PC syncs to). Aangan fetches the locked copy (a few MB) and opens it on this device."),
-      err(e), el("div", { class: "row" }, btn)));
+      el("p", {}, "Open the locked copy from the clinic’s Google Drive, a synced folder, or a direct link to index.aan."),
+      err(e), el("div", { class: "row" }, btn, folder),
+      el("p", { class: "muted" }, "A shared link opens a read-only register copy. Choose the synced folder to open papers and send changes."),
+      el("label", {}, "Shared link", shared), openLink));
   }
 
   function lockScreen(e) {
@@ -140,6 +164,7 @@
     if (!(window.crypto && crypto.subtle && window.DecompressionStream && window.indexedDB))
       return show(el("section", {}, "This browser is too old for Aangan. Please update it (Chrome, Edge, Safari 16.4 or newer)."));
     try { await worker(); } catch (e) { return show(err(e.message)); }
+    await AD.restoreSource();
     (await AL.store.get("wrap")) ? lockScreen() : welcome();
   })();
 })();

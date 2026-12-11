@@ -157,10 +157,17 @@ For historical criteria already in a clinic copy, the clinic can set an optional
 `criteria_heading` in its local `config.ini`. Sync sends it inside the encrypted index.
 Copies without a supplied heading show “Recorded criteria.”
 
-**Phones and notebooks**: after the first sync, open `clinic.abhilekh.org/remote/` on the phone, install it, and scan the code
-from Sync → **Show the code to add a phone**. The phone reads the locked copy with its own PIN, and what is saved on
-it reaches the PC at the next Sync. The phone signs in to Google through that site's own Google client; it can open
-only the copy in the Google account it signs in with.
+**Working away**: on the clinic PC, open **Sync → Show the device code**, choose a clinic account, and click **Sync now**
+to publish that account's access. Open `clinic.abhilekh.org/remote/` on the other device and scan or type the device code.
+The copy opens with this device's PIN. Notes reach the register when the owner clicks Sync. A recovery key alone opens a read-only copy.
+
+**OneDrive or Dropbox**: in Sync, enter the full path to a folder the cloud provider's desktop app keeps in sync,
+then choose **Use folder**. Sync writes an encrypted `Aangan mirror` subfolder there. On the other computer, use Chrome or Edge
+to choose that folder. A direct HTTPS download link to `index.aan` that the browser can fetch also opens a read-only copy.
+Use the synced folder for papers and sending changes. Keep the device code and recovery key on the clinic's devices.
+
+Google Drive is the default. Tests cover a simulated Google Drive, a local folder, and a browser-accessible direct link.
+Live OneDrive and Dropbox accounts have yet to be tested.
 
 ## The live demo (clinic.abhilekh.org)
 

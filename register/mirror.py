@@ -75,10 +75,15 @@ def enrol_text(key: bytes) -> str:
     return "aangan:1:" + base64.urlsafe_b64encode(key).decode().rstrip("=")
 
 
-def enrol_qr_svg(key: bytes) -> str:
+def enrol_qr_svg(key: bytes, grant: str | None = None) -> str:
     from .snap import qr_svg
 
-    return qr_svg(enrol_text(key))
+    return qr_svg(device_code(key, grant))
+
+
+def device_code(key: bytes, grant: str | None = None) -> str:
+    code = enrol_text(key)
+    return "aangan:2:" + code[9:] + ":" + grant if grant else code
 
 
 def key_from_recovery(text: str) -> bytes:
@@ -307,23 +312,32 @@ class Status:
 STATUS = Status()
 
 
-def _manifest(data_dir: str) -> dict:
-    p = os.path.join(data_dir, MANIFEST_FILE)
+def _suffix(drive):
+    value = getattr(drive, "manifest_suffix", "")
+    return "-" + value if value else ""
+
+
+def _manifest_path(data_dir, drive):
+    return os.path.join(data_dir, MANIFEST_FILE.removesuffix(".json") + _suffix(drive) + ".json")
+
+
+def _manifest(data_dir: str, drive=None) -> dict:
+    p = _manifest_path(data_dir, drive)
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             return json.load(f)
     return {"files": {}, "folders": {}}
 
 
-def _save_manifest(data_dir: str, m: dict) -> None:
-    p = os.path.join(data_dir, MANIFEST_FILE)
+def _save_manifest(data_dir: str, m: dict, drive=None) -> None:
+    p = _manifest_path(data_dir, drive)
     with open(p + ".part", "w", encoding="utf-8") as f:
         json.dump(m, f)
     os.replace(p + ".part", p)
 
 
-def last_synced(con: sqlite3.Connection) -> str | None:
-    r = con.execute("SELECT v FROM meta WHERE k='mirror_synced_at'").fetchone()
+def last_synced(con: sqlite3.Connection, drive=None) -> str | None:
+    r = con.execute("SELECT v FROM meta WHERE k=?", ("mirror_synced_at" + _suffix(drive),)).fetchone()
     return r[0] if r else None
 
 
@@ -505,7 +519,7 @@ def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
 
 def preview(db_path, drive, patient_fn, files_fn):
     data_dir = os.path.dirname(os.path.abspath(db_path))
-    manifest = _manifest(data_dir)
+    manifest = _manifest(data_dir, drive)
     key = load_key(data_dir, make=False)
     _, _, _, prior, contents, inventory = _inventory(drive, manifest, key)
     with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as con:
@@ -519,7 +533,7 @@ def _register_digest(snapshot, key):
     """Compare the durable data without the old sync time and short-lived sign-in sessions."""
     mac = hmac.new(key, b"register-digest-v1\n", hashlib.sha256)
     for line in snapshot.iterdump():
-        if not line.startswith(("INSERT INTO \"clinic_sessions\" VALUES(", "INSERT INTO \"meta\" VALUES('mirror_synced_at',")):
+        if not line.startswith(("INSERT INTO \"clinic_sessions\" VALUES(", "INSERT INTO \"meta\" VALUES('mirror_synced_at")):
             mac.update(line.encode() + b"\n")
     return mac.hexdigest()
 
@@ -530,7 +544,7 @@ def _same_index(old, new):
         if "recovery" in durable:
             durable["recovery"] = {k: v for k, v in durable["recovery"].items() if k != "db"}
         if "/api/status" in durable.get("api", {}):
-            status = {k: v for k, v in durable["api"]["/api/status"].items() if k != "mirror_synced_at"}
+            status = {k: v for k, v in durable["api"]["/api/status"].items() if not k.startswith("mirror_synced_at")}
             durable["api"] = {**durable["api"], "/api/status": status}
         return json.dumps(durable, sort_keys=True, default=str)
     return stable(old) == stable(new)
@@ -547,11 +561,11 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
     elif key is not None:
         raise ValueError("A supplied key requires an isolated root.")
     status.set(state="running", done=0, total=0, message="Checking the existing cloud copy", error="")
-    manifest = {"folders": {"root": isolated_root}, "files": {}} if isolated else _manifest(data_dir)
+    manifest = {"folders": {"root": isolated_root}, "files": {}} if isolated else _manifest(data_dir, drive)
 
     def remember():
         if not isolated:
-            _save_manifest(data_dir, manifest)
+            _save_manifest(data_dir, manifest, drive)
 
     new_backup = None
     publishing = False
@@ -603,7 +617,8 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             recovery = {"db": old_backup, "folders": {"files": files, "outbox": outbox},
                         "papers": {object_id(key, "page:" + sha): refs.pop(f"backup:{sha}") for sha in papers}}
             index = {"version": 3, "made_at": now, "recovery": recovery, "patients": pages, "files": refs,
-                     "search": search, "api": api, "outbox": outbox, "taken_in": taken, "register_digest": digest}
+                     "search": search, "api": api, "outbox": outbox, "taken_in": taken, "register_digest": digest,
+                     **({"transport": "folder"} if _suffix(drive) else {})}
             if thumbs:
                 index["thumbs_digest"] = thumbs
             heading = clinic.CRITERIA_HEADING or prior.get("criteria_heading")
@@ -630,7 +645,7 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             remember()
             if older and older not in (old_backup, new_backup):
                 drive.delete(older)
-            con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
+            con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES (?,?)", ("mirror_synced_at" + _suffix(drive), now))
             con.commit()
         phone = ""
         if took["applied"] or took["held"]:

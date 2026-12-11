@@ -35,16 +35,21 @@ window.AANGAN_DRIVE = {
 
 
 @pytest.fixture()
-def synced(tmp_path):
+def synced(tmp_path, request):
     import base64
 
-    from register import db as dbm
+    from register import accounts, db as dbm, remote_access
     from register import documents
     dbp = str(tmp_path / "Register" / "register.db")
     os.makedirs(os.path.dirname(dbp))
     info = seed_clinic(dbp)
     docs_dir = os.path.join(os.path.dirname(dbp), "documents")
     con = dbm.connect(dbp)
+    grant = None
+    if role := getattr(request, "param", None):
+        owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+        user = accounts.create(con, owner, {"username": "remote", "display_name": "Test Clinician", "pin": "160285", "role": role})
+        grant = remote_access.issue(con, owner, user["id"])
     jpg = open(make_jpg(str(tmp_path / "p.jpg")), "rb").read()
     assert not documents.add(con, docs_dir, {"patient_key": info["sita"]["key"], "doc_type": "Lab report", "date_written": "2022-03-09",
                                              "entered_by": "Test Nurse", "pages": [{"name": "p.jpg", "data": base64.b64encode(jpg).decode()}]}).get("errors")
@@ -102,7 +107,8 @@ def synced(tmp_path):
 
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    yield {"url": f"http://localhost:{httpd.server_port}/", "key": key, "drive": drive, "dbp": dbp, "by_name": by_name}
+    yield {"url": f"http://localhost:{httpd.server_port}/", "key": key, "drive": drive, "dbp": dbp,
+           "by_name": by_name, "code": mirror.device_code(key, grant) if grant else None}
     httpd.shutdown()
 
 
@@ -111,10 +117,10 @@ def menu(pg, item):
     pg.click(f".rmenu >> text={item}")
 
 
-def enrol(pg, url, key):
+def enrol(pg, url, key, code=None):
     pg.goto(url + "remote/")
     pg.click("text=Type the recovery key")
-    pg.fill("textarea", mirror.recovery_text(key))
+    pg.fill("textarea", code or mirror.recovery_text(key))
     pg.click("text=Next")
     pins = pg.locator("input.pin")
     pins.nth(0).fill("2468")
@@ -1311,3 +1317,167 @@ def test_imported_history_is_the_same_on_pc_and_enrolled_phone(synced, tmp_path)
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch):
+    from register import accounts, db
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    drive = FakeDrive()
+    drive.has_client = True
+    monkeypatch.setattr(mirror, "Drive", lambda _directory: drive)
+    monkeypatch.setattr(mirror, "STATUS", mirror.Status())
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0),
+                                server.make_handler(con, threading.Lock(), db_path=dbp, require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/#sync")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_text("Last good copy: never.", exact=False).wait_for()
+            assert drive.puts == []
+            page.get_by_role("button", name="Sync now", exact=True).click()
+            page.get_by_text("You can shut down now.", exact=False).wait_for()
+            assert "index.aan" in drive.puts
+            assert " · " in page.locator("#synclink").inner_text()
+            for width in (1280, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.screenshot(path=tmp_path / f"manual-sync-{width}.png")
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+@pytest.mark.parametrize("synced", ["doctor"], indirect=True)
+def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        ctx.add_init_script(FAKE)
+        page = ctx.new_page()
+        enrol(page, synced["url"], synced["key"], synced["code"])
+        page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        page.locator("#q").fill("Sita Maharjan")
+        page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+        assert page.get_by_role("link", name="Reports", exact=True).is_visible()
+        assert page.get_by_role("button", name="Remove", exact=True).count() == 0
+        page.once("dialog", lambda d: d.accept())
+        page.get_by_role("button", name="Sign note", exact=True).first.click()
+        page.get_by_text("Signature for a visit note", exact=False).wait_for()
+        page.get_by_role("button", name="+ Add document", exact=True).click()
+        page.get_by_label("What kind of paper").select_option("Lab report")
+        page.locator(".doc-panel input[type=file]").first.set_input_files({
+            "name": "sample.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n% Sample paper\n",
+        })
+        page.get_by_role("button", name="Save paper", exact=True).click()
+        page.get_by_text("Paper: Lab report, 1 page", exact=False).wait_for()
+        envelopes = page.evaluate("""async () => {
+          const key = await AL.unlock('2468');
+          const names = (await AL.store.keys()).filter((k) => k.startsWith('out:'));
+          return Promise.all(names.map(async (n) => AL.openJson(key, (await AL.store.get(n)).sealed, 'outbox/' + n.slice(4))));
+        }""")
+        from register import db, remote_access
+        with db.connect(synced["dbp"]) as con:
+            notes = [remote_access.verified_note(con, e) for e in envelopes]
+            assert {n["path"].split("/")[-1] for n, _ in notes} == {"document", "sign"}
+            assert all(actor["display_name"] == "Test Clinician" for _, actor in notes)
+            for note, actor in notes:
+                result = outbox_mod.apply_note(con, note, str(tmp_path / "documents"), actor=actor)
+                assert result["status"] == "applied", result
+        assert page.evaluate("""async () => (await fetch('/api/encounter/1/void', {method:'POST', body:'{}'})).status""") == 400
+        for width in (1280, 390):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.screenshot(path=tmp_path / f"remote-{width}.png")
+        if os.path.isfile(os.path.join(STATIC, "demo", "build", "register.json")):
+            page.get_by_role("link", name="Reports", exact=True).click()
+            page.get_by_role("button", name="All time", exact=True).click()
+            page.get_by_role("button", name="Show", exact=True).click()
+            page.get_by_text("Patients seen", exact=True).first.wait_for()
+            page.get_by_text("Sita Maharjan", exact=True).wait_for(timeout=45000)
+        browser.close()
+
+
+def test_folder_and_shared_link_open_the_same_locked_copy(synced, tmp_path):
+    import base64
+    from register import mirror_folder
+
+    from pathlib import Path
+    path = Path(synced["dbp"]).parent / "cloud"
+    path.mkdir()
+    drive = mirror_folder.Folder(path)
+    assert not mirror.sync(synced["dbp"], drive, server.patient, lambda *_: [], mirror.Status(),
+                           api_fn=server.read_api_all, search_fn=server.search_rows).get("error")
+    sealed = (path / "Aangan mirror" / "index.aan").read_bytes()
+
+    def open_picker(page):
+        page.goto(synced["url"] + "remote/")
+        page.get_by_text("Type the recovery key", exact=True).click()
+        page.locator("textarea").fill(mirror.recovery_text(synced["key"]))
+        page.get_by_role("button", name="Next", exact=True).click()
+        pins = page.locator("input.pin")
+        for i in range(2):
+            pins.nth(i).fill("2468")
+        page.get_by_role("button", name="Keep the key on this device").click()
+        page.get_by_role("heading", name="Get the records").wait_for()
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        context = browser.new_context(viewport={"width": 1280, "height": 900})
+        context.add_init_script(FAKE)
+        page = context.new_page()
+        open_picker(page)
+        page.evaluate("""async (encoded) => {
+          const root = await navigator.storage.getDirectory();
+          const dir = await root.getDirectoryHandle("Aangan mirror", {create: true});
+          await dir.getDirectoryHandle("outbox", {create: true});
+          const file = await dir.getFileHandle("index.aan", {create: true});
+          const stream = await file.createWritable();
+          await stream.write(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
+          await stream.close();
+          window.showDirectoryPicker = async () => dir;
+        }""", base64.b64encode(sealed).decode())
+        page.get_by_role("button", name="Choose mirror folder").click()
+        page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        page.locator("#q").fill("Sita Maharjan")
+        page.locator(".r-name").filter(has_text="Sita Maharjan").click()
+        assert page.evaluate("""async () => {
+          const patient = await (await fetch('/api/patient/' + location.hash.slice(3))).json();
+          const result = await fetch('/api/encounter', {method:'POST', body: JSON.stringify({
+            patient_key: patient.patient.key, form:'vitals_only', entered_by:'Test Doctor', date:'2026-12-10',
+            values:{weight:63}})});
+          return result.ok;
+        }""")
+        page.wait_for_function("""async () => {
+          try {
+            const root = await navigator.storage.getDirectory();
+            const folder = await (await root.getDirectoryHandle('Aangan mirror')).getDirectoryHandle('outbox');
+            for await (const [, handle] of folder.entries()) {
+              const data = await (await handle.getFile()).arrayBuffer();
+              return new TextDecoder().decode(data.slice(0,4)) === 'AAN1';
+            }
+          } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+          return false;
+        }""")
+        page.screenshot(path=tmp_path / "folder-desktop.png")
+        context.close()
+
+        link = browser.new_context(viewport={"width": 390, "height": 844})
+        link.add_init_script(FAKE)
+        phone = link.new_page()
+        phone.route("https://mirror.example/index.aan", lambda route: route.fulfill(
+            body=sealed, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
+        open_picker(phone)
+        phone.get_by_label("Shared link", exact=True).fill("https://mirror.example/index.aan")
+        phone.get_by_role("button", name="Open shared copy").click()
+        phone.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        assert phone.evaluate("""async () => (await fetch('/api/encounter', {method:'POST', body:'{}'})).status""") == 403
+        phone.screenshot(path=tmp_path / "folder-phone.png")
+        browser.close()

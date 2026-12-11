@@ -1,8 +1,8 @@
 """Taking in what was saved on a phone or notebook.
 
 A phone cannot write into the register: it lives only on the clinic PC. So a save on the phone is locked with the
-clinic key and left as a note in the folder "Aangan mirror/outbox" in Google Drive. When the doctor clicks Sync, and
-when Aangan starts, the PC takes the notes in, oldest first, through the same code that saves on the PC
+clinic key and left as a note in the folder "Aangan mirror/outbox" in Google Drive. When someone clicks Sync,
+the PC takes the notes in, oldest first, through the same code that saves on the PC
 (saving.apply), and removes them from Drive.
 
 Rules:
@@ -22,7 +22,7 @@ import json
 import re
 import sqlite3
 
-from . import accounts, mirror, saving
+from . import accounts, entries, mirror, remote_access, saving
 
 LABEL = "outbox/"
 
@@ -37,7 +37,7 @@ def _later(a: str | None, base: str | None) -> bool:
 
 def _clash(con: sqlite3.Connection, path: str, base: str | None) -> str | None:
     """Why a correction or removal from the phone may not be applied, or None."""
-    m = re.match(r"^/api/encounter/(\d+)(/void)?$", path)
+    m = re.match(r"^/api/encounter/(\d+)(?:/void|/sign)?$", path)
     if m:
         eid = int(m.group(1))
         enc = con.execute("SELECT voided FROM encounters WHERE id=?", (eid,)).fetchone()
@@ -76,7 +76,8 @@ def _patient_key_of(con: sqlite3.Connection, path: str, body: dict) -> str | Non
 def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force: bool = False, actor=None) -> dict:
     """Apply one note. Returns {"status": "applied"|"held", "reason", "result", "patient_key"}."""
     path, body = note.get("path") or "", dict(note.get("body") or {})
-    if not saving.PHONE_PATHS.match(path):
+    if not (remote_access.WRITE.fullmatch(path) or
+            (not accounts.configured(con) and saving.PHONE_PATHS.fullmatch(path))):
         return {"status": "held", "reason": "this is done on the clinic PC only", "patient_key": None}
     # a patient made on the phone: the key the phone gave it ("pending:<id>") becomes the real one
     pk = body.get("patient_key") or ""
@@ -91,7 +92,12 @@ def apply_note(con: sqlite3.Connection, note: dict, docs_dir: str | None, force:
     why = None if force else _clash(con, path, note.get("base"))
     if why:
         return {"status": "held", "reason": why, "patient_key": key}
-    res = saving.apply(con, path, body, docs_dir, actor=actor)
+    if path.endswith("/sign"):
+        res = entries.sign(con, int(path.split("/")[-2]), actor)
+    elif actor and not accounts.can_save(con, actor, path, body):
+        return {"status": "held", "reason": "The clinic account cannot use this form.", "patient_key": key}
+    else:
+        res = saving.apply(con, path, body, docs_dir, actor=actor)
     if res is None:
         return {"status": "held", "reason": "this cannot be saved here", "patient_key": key}
     if res.get("errors"):
@@ -125,18 +131,30 @@ def take_in(con: sqlite3.Connection, drive, key: bytes, folder: str, docs_dir: s
             note = json.loads(gzip.decompress(mirror.unseal(key, drive.get(fid), LABEL + nid)))
         except Exception:  # not locked with this clinic's key: left alone
             continue
-        if note.get("id") != nid:
+        if not isinstance(note, dict) or note.get("id") != nid:
             continue
         notes.append((fid, note))
     applied = held = 0
+    def import_one(envelope):
+        actor = None
+        note = envelope
+        if "signed" in envelope:
+            proof = remote_access.verified_note(con, envelope)
+            if proof is None:
+                return None
+            note, actor = proof
+        result = apply_note(con, note, docs_dir, actor=actor)
+        record(con, note, result)
+        return result
+
     for fid, note in sorted(notes, key=lambda x: (x[1].get("made_at") or "", x[1]["id"])):
         if lock:
             with lock:
-                out = apply_note(con, note, docs_dir)
-                record(con, note, out)
+                out = import_one(note)
         else:
-            out = apply_note(con, note, docs_dir)
-            record(con, note, out)
+            out = import_one(note)
+        if out is None:
+            continue
         applied += out["status"] == "applied"
         held += out["status"] == "held"
         seen.append(fid)
