@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f4ea">
+<title>Aangan · आँगन</title>
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<script>
+if (new URLSearchParams(location.search).has("launch") &&
+    (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches)) {
+  location.replace("/remote/");
+}
+</script>
+<style>
+  :root { color-scheme: light dark; --paper: #f7f4ea; --card: #fffdf8; --ink: #1b2419;
+          --muted: #535e52; --green: #1d5a24; --line: #c9ccbf; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #0e1710; --card: #1a261b; --ink: #ebe7da; --muted: #b0b9a8;
+            --green: #b5ddb2; --line: #526450; }
+  }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: var(--paper);
+         color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(100%, 34rem); padding: 32px 20px; }
+  header { text-align: center; margin-bottom: 26px; }
+  h1 { margin: 6px 0 0; font-size: 1.75rem; color: var(--green); }
+  nav { display: grid; gap: 12px; }
+  a { display: block; padding: 16px 20px; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--card); color: var(--green); text-decoration: none; }
+  a:hover, a:focus-visible { border-color: var(--green); }
+  a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  strong { display: block; font-size: 1.125rem; }
+  span { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icons/icon-192.png" width="76" height="76" alt="">
+    <h1>Aangan <span lang="ne">आँगन</span></h1>
+  </header>
+  <nav aria-label="Open Aangan">
+    <a href="/remote/" aria-labelledby="clinic-label" aria-describedby="clinic-description">
+      <strong id="clinic-label">Clinic login</strong>
+      <span id="clinic-description">Open your clinic’s register.</span>
+    </a>
+    <a href="/demo/" aria-labelledby="demo-label" aria-describedby="demo-description">
+      <strong id="demo-label">Demo</strong>
+      <span id="demo-description">Try Aangan with sample records.</span>
+    </a>
+  </nav>
+</main>
+</body>
+</html>
