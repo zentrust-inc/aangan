@@ -1552,12 +1552,24 @@ def test_folder_and_shared_link_open_the_same_locked_copy(synced, tmp_path):
         link = browser.new_context(viewport={"width": 390, "height": 844})
         link.add_init_script(FAKE)
         phone = link.new_page()
+        shared_copy = sealed
         phone.route("https://mirror.example/index.aan", lambda route: route.fulfill(
-            body=sealed, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
+            body=shared_copy, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
         open_picker(phone)
         phone.get_by_label("Shared link", exact=True).fill("https://mirror.example/index.aan")
         phone.get_by_role("button", name="Open shared copy").click()
         phone.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         assert phone.evaluate("""async () => (await fetch('/api/encounter', {method:'POST', body:'{}'})).status""") == 403
+        import gzip
+        import json
+
+        new_index = json.loads(gzip.decompress(mirror.unseal(synced["key"], sealed, "index")))
+        new_index["made_at"] = "2026-12-10T17:45:00"
+        new_index["thumbs_digest"] = "f" * 64
+        new_index["thumbs_file"] = "thumbs-" + "e" * 32 + ".aan"
+        shared_copy = mirror.seal(synced["key"], gzip.compress(json.dumps(new_index).encode()), "index")
+        phone.once("dialog", lambda prompt: prompt.accept("https://mirror.example/index.aan"))
+        menu(phone, "Get the latest sync")
+        phone.get_by_text("Copy from the clinic PC,", exact=False).filter(has_text="17:45").wait_for()
         phone.screenshot(path=tmp_path / "folder-phone.png")
         browser.close()

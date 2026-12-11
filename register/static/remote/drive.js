@@ -144,11 +144,12 @@ var AD = (function () {
     const sealed = await api.drive.byName("index.aan");
     if (!sealed) return false;
     const index = await AL.openJson(key, sealed, "index");
-    if (index.thumbs_digest) {
+    if (index.thumbs_digest && mode !== "link") {
       const cached = await AL.store.get("thumbs");
       let ready = cached?.digest === index.thumbs_digest;
       try {
-        const thumbnails = await api.drive.byName(index.thumbs_file || "thumbs.aan");
+        const name = /^thumbs-[0-9a-f]{32}\.aan$/.test(index.thumbs_file) ? index.thumbs_file : "thumbs.aan";
+        const thumbnails = await api.drive.byName(name);
         if (thumbnails) {
           const bytes = await AL.gunzip(await AL.unseal(key, thumbnails, "thumbs"));
           const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
