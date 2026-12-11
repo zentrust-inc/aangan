@@ -162,6 +162,20 @@ def enrol(pg, url, key, code=None):
     pg.wait_for_selector("#q")
 
 
+def test_phone_home_screen_starts_at_clinic_enrolment(synced):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        page = browser.new_page()
+        url = synced["url"]
+        page.goto(url + "remote/")
+        assert page.locator('link[rel="manifest"]').get_attribute("href") == "/remote/manifest.webmanifest"
+        launch = page.request.get(url + "remote/manifest.webmanifest").json()
+        assert launch["start_url"] == launch["id"] == "/remote/"
+        page.goto(url.rstrip("/") + launch["start_url"])
+        page.get_by_role("heading", name="Welcome").wait_for()
+        browser.close()
+
+
 def test_production_owner_builds_and_publishes_a_clinic_form(tmp_path):
     from register import db
     dbp = str(tmp_path / "register.db")
