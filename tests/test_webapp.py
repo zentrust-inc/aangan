@@ -46,19 +46,51 @@ def synced(tmp_path, request):
     docs_dir = os.path.join(os.path.dirname(dbp), "documents")
     con = dbm.connect(dbp)
     grant = None
-    if role := getattr(request, "param", None):
+    scenario = getattr(request, "param", None)
+    if scenario:
         owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
-        user = accounts.create(con, owner, {"username": "remote", "display_name": "Test Clinician", "pin": "160285", "role": role})
-        grant = remote_access.issue(con, owner, user["id"])
-    jpg = open(make_jpg(str(tmp_path / "p.jpg")), "rb").read()
+        if scenario != "legacy":
+            user = accounts.create(con, owner, {"username": "remote", "display_name": "Test Clinician", "pin": "160285", "role": scenario})
+            grant = remote_access.issue(con, owner, user["id"])
+    from pathlib import Path
+    photo = Path(make_jpg(str(tmp_path / "p.jpg")))
+    jpg = photo.read_bytes()
+    drive = FakeDrive()
+    if scenario == "legacy":
+        import sqlite3
+        from contextlib import closing
+
+        con.execute("ALTER TABLE patients ADD COLUMN history TEXT")
+        con.execute("CREATE TABLE photos(id INTEGER PRIMARY KEY, patient_id INTEGER, path TEXT)")
+        con.execute("CREATE TABLE docs(id INTEGER PRIMARY KEY, patient_id INTEGER, date TEXT, path TEXT)")
+        pid = con.execute("SELECT id FROM patients WHERE key=?", (info["sita"]["key"],)).fetchone()[0]
+        con.execute("UPDATE patients SET history=? WHERE id=?", ("SAMPLE older note.\nSecond line.", pid))
+        con.execute("INSERT INTO photos VALUES (900,?,?)", (pid, str(photo)))
+        con.commit()
+        backup = tmp_path / "Register" / "backups" / "register-2026-12-07.db"
+        backup.parent.mkdir()
+        old_photo = tmp_path / "previous folder" / photo.name
+        with closing(sqlite3.connect(backup)) as previous:
+            con.backup(previous)
+            previous.execute("UPDATE photos SET path=?", (str(old_photo),))
+            previous.commit()
+        key = mirror.load_key(os.path.dirname(dbp))
+        root = drive.folder("Aangan mirror")
+        files = drive.folder("files", root)
+        stamp = photo.stat()
+        oid = mirror.object_id(key, f"photo:{old_photo}:{stamp.st_size}:{int(stamp.st_mtime)}")
+        fid = drive.put(oid + ".aan", mirror.seal(key, jpg, oid), files)
+        manifest = {"folders": {"root": root, "files": files}, "files": {oid: fid}}
+        mirror._save_manifest(os.path.dirname(dbp), manifest, drive)
     assert not documents.add(con, docs_dir, {"patient_key": info["sita"]["key"], "doc_type": "Lab report", "date_written": "2022-03-09",
                                              "entered_by": "Test Nurse", "pages": [{"name": "p.jpg", "data": base64.b64encode(jpg).decode()}]}).get("errors")
     con.commit()
     con.close()
-    drive = FakeDrive()
     res = mirror.sync(dbp, drive, server.patient, lambda c, pid, d: server.mirror_files(c, pid, d, docs_dir), mirror.Status(),
                       search_fn=server.search_rows, api_fn=server.read_api_all)
     assert not res.get("error"), res
+    if scenario == "legacy":
+        assert res["files_sent"] == 1  # the new document; reuse the photo from the previous folder
     key = mirror.load_key(os.path.dirname(dbp))
     by_name = {v[0]: fid for fid, v in drive.files.items()}
 
@@ -1319,6 +1351,50 @@ def test_imported_history_is_the_same_on_pc_and_enrolled_phone(synced, tmp_path)
             httpd.server_close()
 
 
+@pytest.mark.parametrize("synced", ["legacy"], indirect=True)
+def test_real_sync_keeps_legacy_history_photos_and_criteria_on_both_screens(synced, tmp_path):
+    from contextlib import closing
+
+    from register import db
+
+    with closing(db.connect(synced["dbp"])) as con:
+        handler = server.make_handler(con, threading.Lock(), db_path=synced["dbp"], require_accounts=True)
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            with playwright.sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+                pc = browser.new_page(viewport={"width": 1280, "height": 850})
+                pc.goto(f"http://127.0.0.1:{httpd.server_port}/")
+                pc.get_by_label("Username", exact=True).fill("owner")
+                pc.get_by_label("PIN", exact=True).fill("483027")
+                pc.get_by_role("button", name="Sign in").click()
+                phone = browser.new_context(viewport={"width": 390, "height": 850}, is_mobile=True, has_touch=True)
+                phone.add_init_script(FAKE)
+                mobile = phone.new_page()
+                enrol(mobile, synced["url"], synced["key"])
+                expected_photo = (tmp_path / "p.jpg").read_bytes()
+                for view, name in ((pc, "desktop"), (mobile, "phone")):
+                    view.locator("#q").fill("Sita Maharjan")
+                    view.wait_for_function("""() => {
+                      const image = document.querySelector("img.thumb");
+                      return image?.src.endsWith("/photo/900?s=1") && image.naturalWidth > 0;
+                    }""")
+                    view.locator(".r-name").filter(has_text="Sita Maharjan").click()
+                    view.get_by_role("heading", name="Criteria for Health Restoration", exact=True).wait_for()
+                    section = view.get_by_role("heading", name="History note (from Excel)", exact=True).locator("..")
+                    assert section.locator("div").text_content() == "SAMPLE older note.\nSecond line."
+                    view.wait_for_function("() => document.querySelector('img.p-photo')?.naturalWidth > 0")
+                    photo = view.evaluate("""async () => [...new Uint8Array(await (await fetch("/photo/900")).arrayBuffer())]""")
+                    assert bytes(photo) == expected_photo
+                    section.scroll_into_view_if_needed()
+                    view.screenshot(path=tmp_path / f"legacy-{name}.png")
+                browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+
 def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch):
     from register import accounts, db
     dbp = str(tmp_path / "register.db")
@@ -1363,7 +1439,13 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900})
         ctx.add_init_script(FAKE)
         page = ctx.new_page()
-        enrol(page, synced["url"], synced["key"], synced["code"])
+        enrol(page, synced["url"], synced["key"])
+        assert page.get_by_role("link", name="Reports", exact=True).count() == 0
+        menu(page, "Lock")
+        page.locator("input.pin").fill("2468")
+        page.get_by_role("button", name="Add an editing code").click()
+        page.get_by_label("Editing code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use editing code").click()
         page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         page.locator("#q").fill("Sita Maharjan")
         page.locator(".r-name").filter(has_text="Sita Maharjan").click()
@@ -1393,9 +1475,15 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
             notes = [remote_access.verified_note(con, e) for e in envelopes]
             assert {n["path"].split("/")[-1] for n, _ in notes} == {"document", "encounter", "sign"}
             assert all(actor["display_name"] == "Test Clinician" for _, actor in notes)
-            for note, actor in notes:
-                result = outbox_mod.apply_note(con, note, str(tmp_path / "documents"), actor=actor)
-                assert result["status"] == "applied", result
+            page.wait_for_function("""async () => {
+              const keys = (await AL.store.keys()).filter((k) => k.startsWith("out:"));
+              return keys.length === 3 && (await Promise.all(keys.map((k) => AL.store.get(k)))).every((v) => v.sent);
+            }""")
+            drive = synced["drive"]
+            folder = mirror.outbox_folder(os.path.dirname(synced["dbp"]))
+            import_result = outbox_mod.take_in(con, drive, synced["key"], folder, str(tmp_path / "documents"))
+            assert import_result == {"applied": 3, "held": 0}, import_result
+            assert con.execute("SELECT count(*) FROM outbox WHERE status='applied'").fetchone()[0] == 3
         assert page.evaluate("""async () => (await fetch('/api/encounter/1/void', {method:'POST', body:'{}'})).status""") == 400
         for width in (1280, 390):
             page.set_viewport_size({"width": width, "height": 900})
@@ -1476,12 +1564,24 @@ def test_folder_and_shared_link_open_the_same_locked_copy(synced, tmp_path):
         link = browser.new_context(viewport={"width": 390, "height": 844})
         link.add_init_script(FAKE)
         phone = link.new_page()
+        shared_copy = sealed
         phone.route("https://mirror.example/index.aan", lambda route: route.fulfill(
-            body=sealed, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
+            body=shared_copy, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/octet-stream"}))
         open_picker(phone)
         phone.get_by_label("Shared link", exact=True).fill("https://mirror.example/index.aan")
         phone.get_by_role("button", name="Open shared copy").click()
         phone.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         assert phone.evaluate("""async () => (await fetch('/api/encounter', {method:'POST', body:'{}'})).status""") == 403
+        import gzip
+        import json
+
+        new_index = json.loads(gzip.decompress(mirror.unseal(synced["key"], sealed, "index")))
+        new_index["made_at"] = "2026-12-10T17:45:00"
+        new_index["thumbs_digest"] = "f" * 64
+        new_index["thumbs_file"] = "thumbs-" + "e" * 32 + ".aan"
+        shared_copy = mirror.seal(synced["key"], gzip.compress(json.dumps(new_index).encode()), "index")
+        phone.once("dialog", lambda prompt: prompt.accept("https://mirror.example/index.aan"))
+        menu(phone, "Get the latest sync")
+        phone.get_by_text("Copy from the clinic PC,", exact=False).filter(has_text="17:45").wait_for()
         phone.screenshot(path=tmp_path / "folder-phone.png")
         browser.close()

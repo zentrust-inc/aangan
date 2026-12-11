@@ -26,6 +26,7 @@ JS_TOKEN = re.compile(
 # Fixed literals used by protocols, natural-language indexing and recorded clinical vocabulary.
 # A new sentence containing one of these words must still pass the test.
 LITERALS = {
+    ("register/criteria.py", "Estimated average glucose (mg/dL)"),  # the name of the measurement
     ("register/server.py", "Cache-Control"),
     ("register/snap.py", "Cache-Control"),
     ("register/static/sw.js", "Cache-Control"),
