@@ -37,7 +37,6 @@
   async function download(key, btn) {
     btn.disabled = true;
     try {
-      await AD.signIn();
       if (!(await AD.downloadIndex(key))) throw new Error("No synced copy found yet. On the clinic PC: Sync → Sync now.");
       await open(key);
     } finally { btn.disabled = false; }
@@ -155,11 +154,17 @@
   }
 
   function connect(key, e) {
-    AD.loadGoogle().catch(() => {});
-    const btn = el("button", { class: "btn primary", onclick: async () => {
-      try { await AD.selectSource("google"); await AD.loadGoogle(); await download(key, btn); }
+    const btn = el("button", { class: "btn primary", disabled: true, onclick: async () => {
+      btn.disabled = true;
+      try {
+        // The popup must open from the tap, before waiting on IndexedDB or the network.
+        await AD.signIn("google");
+        await AD.selectSource("google");
+        await download(key, btn);
+      }
       catch (x) { connect(key, x.message); }
     } }, "Sign in to Google and get the records");
+    AD.loadGoogle("google").catch(() => {}).finally(() => { btn.disabled = false; });
     const folder = window.showDirectoryPicker ? el("button", { class: "btn", onclick: async (event) => {
       const button = event.currentTarget;
       try { await AD.chooseFolder(); await download(key, button); }
