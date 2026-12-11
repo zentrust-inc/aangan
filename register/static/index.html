@@ -503,7 +503,7 @@ function drawTabs() {
   $("#tabs").replaceChildren(...TABS.map(([k, label]) => el("button", {
     type: "button", class: "text-action tab" + (k === cat ? " on" : ""),
     "aria-pressed": String(k === cat), "data-search-category": k,
-    onclick: () => { cat = k; go(); },
+    onclick: () => { cat = k; drawTabs(); go(); },
   }, label)));
   if (focused) $("#tabs").querySelector(`[data-search-category="${focused}"]`)?.focus();
 }
