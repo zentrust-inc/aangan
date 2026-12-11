@@ -118,10 +118,7 @@
     try {
       await AD.signIn();
       await flush();  // what was saved here goes first, so the PC can take it in
-      const sealed = await AD.drive.byName("index.aan");
-      if (!sealed) throw new Error("No synced copy found.");
-      await AL.openJson(KEY, sealed, "index");  // proves it opens with this key before keeping it
-      await AL.store.put("index", sealed);
+      if (!(await AD.downloadIndex(KEY))) throw new Error("No synced copy found.");
       await tell({ type: "unlock", key: KEY });
       location.reload();
     } catch (x) { note.textContent = x.message; syncBtn.disabled = false; showSignIn(); }

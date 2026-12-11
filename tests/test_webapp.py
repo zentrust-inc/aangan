@@ -253,6 +253,63 @@ def test_did_you_mean_finds_misspelt_and_already_used_questions(tmp_path):
         formdefs.load(db.connect(":memory:"))
 
 
+def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
+    import base64
+    import gzip
+    import hashlib
+    import json
+
+    drive, key, names = synced["drive"], synced["key"], synced["by_name"]
+    root = drive.parents[names["index.aan"]]
+    index = json.loads(gzip.decompress(mirror.unseal(key, drive.get(names["index.aan"]), "index")))
+    pid, page = next((pid, page) for pid, page in index["patients"].items()
+                     if page["patient"]["name"] == "Sita Maharjan")
+    date = "2026-12-05"
+    page.update(photos=[81], criteria=[{"name": "Sample measure", "values": {date: 0}}], criteria_dates=[date])
+    photo = next(ref for ref in index["files"] if ref.startswith("page:"))
+    source_id = index["files"][photo]
+    source_label = drive.files[source_id][0].removesuffix(".aan")
+    image = mirror.unseal(key, drive.get(source_id), source_label)
+    names["thumbs.aan"] = drive.put("thumbs.aan", b"unavailable", root)
+    index["files"]["photo:81"] = source_id
+    thumb = json.dumps({pid: base64.b64encode(image).decode()}).encode()
+    index["thumbs_digest"] = hashlib.sha256(thumb).hexdigest()
+    drive.put("index.aan", mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index"), root, names["index.aan"])
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        context.add_init_script(FAKE)
+        pg = context.new_page()
+        enrol(pg, synced["url"], key)
+        pg.fill("#q", "sita maharjan")
+        pg.locator(".result").first.wait_for()
+        assert pg.locator(".result img.thumb").count() == 0
+        pg.locator(".result").first.click()
+        pg.get_by_role("heading", name="Recorded criteria", exact=True).wait_for()
+        pg.go_back()
+
+        heading = "Sample clinic <b>follow-up</b>"
+        index["criteria_heading"] = heading
+        sealed = mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index")
+        drive.put("index.aan", sealed, root, names["index.aan"])
+        drive.put("thumbs.aan", mirror.seal(key, gzip.compress(thumb), "thumbs"), root, names["thumbs.aan"])
+        with pg.expect_navigation():
+            menu(pg, "Get the latest sync")
+        pg.wait_for_function("document.querySelector('img.thumb')?.naturalWidth > 0")
+        pg.locator(".result").first.click()
+        pg.get_by_role("heading", name=heading, exact=True).wait_for()
+        assert pg.get_by_role("row").filter(has_text="Sample measure").get_by_role("cell", name="0", exact=True).is_visible()
+        pg.wait_for_function("document.querySelector('img.p-photo')?.naturalWidth > 0")
+        pg.get_by_role("link", name="Patient photo").click()
+        pg.frame_locator("iframe.viewer-frame").locator("img").wait_for()
+        pg.get_by_role("button", name="← Back", exact=True).click()
+        menu(pg, "Lock")
+        pg.wait_for_url("**/remote/")
+        assert pg.evaluate("fetch('/photo/81').then((response) => response.status)") == 401
+        browser.close()
+
+
 def test_the_clinic_screens_on_a_phone(synced):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
