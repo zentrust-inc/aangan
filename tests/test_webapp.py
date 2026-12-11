@@ -1252,3 +1252,62 @@ def test_owner_previews_sync_without_writing_to_the_mirror(synced, tmp_path, mon
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+
+def test_imported_history_is_the_same_on_pc_and_enrolled_phone(synced, tmp_path):
+    import gzip
+    import json
+    from contextlib import closing
+    from register import accounts, db
+
+    sample_note = "SAMPLE first line.\nSAMPLE note contains <em>literal text</em>."
+    drive, key, names = synced["drive"], synced["key"], synced["by_name"]
+    index_id = names["index.aan"]
+    index = json.loads(gzip.decompress(mirror.unseal(key, drive.get(index_id), "index")))
+    pid = next(pid for pid, patient in index["patients"].items()
+               if patient["patient"]["name"] == "Sita Maharjan")
+    with closing(db.connect(synced["dbp"])) as con:
+        with con:
+            con.execute("ALTER TABLE patients ADD COLUMN history TEXT")
+            con.execute("UPDATE patients SET history=? WHERE id=?", (sample_note, int(pid)))
+        accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE owner", "pin": "483027"})
+        page = server.patient(con, int(pid))
+        assert page["patient"]["history"] == sample_note
+        index["patients"][pid] = {**page, "photos": [900]}
+        locked = mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index")
+        drive.put("index.aan", locked, drive.parents[index_id], index_id)
+
+        handler = server.make_handler(con, threading.Lock(), db_path=synced["dbp"], require_accounts=True)
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            with playwright.sync_playwright() as p:
+                browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+                pc = browser.new_page(viewport={"width": 1280, "height": 850})
+                pc.goto(f"http://127.0.0.1:{httpd.server_port}/#p/{pid}")
+                pc.get_by_label("Username", exact=True).fill("owner")
+                pc.get_by_label("PIN", exact=True).fill("483027")
+                pc.get_by_role("button", name="Sign in").click()
+                section = pc.get_by_role("heading", name="History note (from Excel)", exact=True).locator("..")
+                assert section.locator("div").text_content() == sample_note
+                assert section.locator("em").count() == 0
+                section.scroll_into_view_if_needed()
+                pc.screenshot(path=tmp_path / "patient-history-desktop.png")
+
+                phone = browser.new_context(viewport={"width": 390, "height": 850}, is_mobile=True, has_touch=True)
+                phone.add_init_script(FAKE)
+                mobile = phone.new_page()
+                enrol(mobile, synced["url"], key)
+                mobile.goto(synced["url"] + f"#p/{pid}")
+                section = mobile.get_by_role("heading", name="History note (from Excel)", exact=True).locator("..")
+                assert section.locator("div").text_content() == sample_note
+                assert section.locator("em").count() == 0
+                assert mobile.get_by_text("Some photos are still missing from this clinic copy.", exact=False).is_visible()
+                assert mobile.locator("img.p-photo").count() == 0
+                section.scroll_into_view_if_needed()
+                mobile.screenshot(path=tmp_path / "patient-history-phone.png")
+                browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()

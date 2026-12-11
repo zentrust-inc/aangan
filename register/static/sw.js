@@ -17,7 +17,7 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-20";
+const SHELL = "aangan-shell-21";
 const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
@@ -54,7 +54,7 @@ async function load(key) {
       const thumbnails = await AL.openJson(key, cached.sealed, "thumbs");
       for (const [pid, page] of Object.entries(ix.patients)) {
         const photo = page.photos?.[0], thumbnail = thumbnails[page.thumbnail_patient_id ?? pid];
-        if (photo && thumbnail) THUMB_BY_PHOTO[photo] = thumbnail;
+        if (photo && thumbnail && ix.files?.["photo:" + photo]) THUMB_BY_PHOTO[photo] = thumbnail;
       }
     } catch (error) { /* Keep the register usable if its optional thumbnail cache is damaged. */ }
   }
@@ -288,6 +288,11 @@ async function answer(req, url, clientId, skipId) {
     if (parts[1] === "patient" && IX.patients[parts[2]]) {
       const d = Object.assign({}, IX.patients[parts[2]]);
       d.criteria_heading = IX.criteria_heading;
+      if (d.photos?.length) {
+        const available = d.photos.filter((photo) => IX.files?.["photo:" + photo]);
+        d.missing_photo_count = d.photos.length - available.length;
+        d.photos = available;
+      }
       d.pending = await pendingFor(d.patient.key);
       return json(d);
     }

@@ -851,6 +851,10 @@ async function showPatient(id) {
   const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
+  if (typeof p.history === "string" && p.history.trim()) {
+    secs.push(el("section", {}, el("h2", {}, "History note (from Excel)"),
+      el("div", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, p.history)));
+  }
   if (!window.REMOTE && clinicUser() && clinician()) {
     secs.push(el("section", {}, abhilekhSharePanel(p.name, id, d.clinic_id)));
   }
@@ -884,9 +888,11 @@ async function showPatient(id) {
         el("div", { class: "scroll" }, el("table", {}, el("thead", {}, columns), el("tbody", {}, ...rows)))));
     }
   }
-  if (photos.length > 1) secs.push(el("section", {}, el("h2", {}, "Photos"),
-    el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
-      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2))))));
+  if (photos.length > 1 || d.missing_photo_count) secs.push(el("section", {}, el("h2", {}, "Photos"),
+    d.missing_photo_count ? el("p", { class: "muted" },
+      "Some photos are still missing from this clinic copy. Get the latest sync after the clinic PC finishes uploading.") : null,
+    photos.length > 1 ? el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
+      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2)))) : null));
   secs.push(documentsView(d, id));
   if (d.docs?.length) secs.push(el("section", {}, el("h2", {}, "Earlier papers"),
     el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id }, doc.name))))));
