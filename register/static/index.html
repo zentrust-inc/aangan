@@ -100,7 +100,8 @@ if (window.DEMO) {
   .plus:hover, .btn:hover { border-color: var(--accent); }
   .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
   body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
-  body.patient .tabs, body:not(.has-q) .tabs, html.remote .tabs { display: none !important; }  /* tabs only after typing, never on a phone */
+  body.patient .tabs, body:not(.has-q) .tabs { display: none !important; }
+  @media (max-width: 760px) { html.remote .tabs { display: none !important; } }
   .tab { color: var(--muted); cursor: pointer; padding: 2px 0; border-bottom: 2px solid transparent; user-select: none; }
   .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
   .btn { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 8px;
@@ -271,6 +272,9 @@ if (window.DEMO) {
   [hidden] { display: none !important; }
   .vforms { display: flex; gap: 8px; flex-wrap: wrap; }
   html.remote .pc-only { display: none !important; }
+  html.remote .toplinks { right: 56px; }
+  html.remote:not(.clinic-has-account) .reportslink { display: none !important; }
+  html.remote:not(.clinic-has-account) .tabs { display: none !important; }
   /* the phone's few extras, in one menu in the corner */
   .rmenu { position: fixed; top: 10px; right: 10px; z-index: 20; text-align: right; }
   .rmenu-btn { font: inherit; font-size: 22px; line-height: 1; width: 44px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
@@ -367,10 +371,10 @@ if (window.DEMO) {
     <div class="topline"><button class="hback" id="hback" type="button" aria-label="Back" title="Back">←</button>
     <h1 class="brand"><button class="text-action brand-home" id="brand" type="button" aria-label="Aangan home"><img class="logo" src="/icons/icon-192.png" alt=""><span class="word"><span class="en">Aangan</span><span class="ne"> आँगन</span></span></button></h1></div>
     <div class="sub" id="clinicname"></div>
-    <nav class="toplinks pc-only">
+    <nav class="toplinks">
       <a class="reportslink clinician-only" href="#reports" title="Counts and lists from this clinic's own records">Reports</a>
-      <a class="synclink owner-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
-      <a class="formslink owner-only" href="#admin/builder" title="Change clinic forms">Forms</a>
+      <a class="synclink owner-only pc-only" id="synclink" href="#sync" title="Send a locked copy to Google Drive for the phone app">Sync</a>
+      <a class="formslink owner-only pc-only" href="#admin/builder" title="Change clinic forms">Forms</a>
     </nav>
     <a class="clinic-account-link pc-only" id="clinic-account-link" href="#account">Account</a>
     <div class="qrow">
@@ -579,7 +583,7 @@ async function route() {
   if (h === "account" && !window.REMOTE) return clinicAccounts();
   if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
-  if ((h === "reports" || h.startsWith("reports/")) && !window.REMOTE) return clinician() ? showReports(h.slice(8)) : location.replace("#");
+  if (h === "reports" || h.startsWith("reports/")) return clinician() ? showReports(h.slice(8)) : location.replace("#");
   if (h === "pending") return showPending();
   if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
   if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");
@@ -807,14 +811,15 @@ function documentsView(d, id) {
   const reload = () => showPatient(id);
   const current = d.documents.filter((x) => !x.replaced_by), replaced = d.documents.filter((x) => x.replaced_by);
   const holder = el("div");
+  const canEditPaper = clinician() && canRegister();
   const addBtn = el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, null, reload)) }, "+ Add document");
   const page = (pg) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb" },
     pg.mime.startsWith("image/") ? el("img", { src: "/page/" + pg.id, alt: "", loading: "lazy" }) : el("div", { class: "pdf" }, "PDF"));
   const docRow = (x, isOld) => el("div", { class: "enc" + (isOld ? " muted" : "") },
     el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
       el("span", { class: "muted" }, `${x.pages.length} page${x.pages.length > 1 ? "s" : ""} · added by ${x.entered_by}`),
-      isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
-      isOld || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
+      isOld || !canEditPaper ? null : el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, x.id, reload)) }, "Replace"),
+      isOld || !clinician() || window.REMOTE ? null : el("button", { class: "btn small", type: "button", onclick: async () => {
         const reason = prompt("Why remove this paper? (it is kept, only hidden)"); if (!reason) return;
         const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
         const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
@@ -822,7 +827,7 @@ function documentsView(d, id) {
       } }, "Remove")),
     x.note ? el("div", {}, x.note) : null,
     el("div", { class: "doc-pages" }, ...x.pages.map(page)));
-  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), clinician() ? addBtn : null),
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), canEditPaper ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
     !current.length ? el("div", { class: "muted" }, "No papers yet.") : null);
@@ -851,6 +856,10 @@ async function showPatient(id) {
   const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
+  if (typeof p.history === "string" && p.history.trim()) {
+    secs.push(el("section", {}, el("h2", {}, "History note (from Excel)"),
+      el("div", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, p.history)));
+  }
   if (!window.REMOTE && clinicUser() && clinician()) {
     secs.push(el("section", {}, abhilekhSharePanel(p.name, id, d.clinic_id)));
   }
@@ -884,9 +893,11 @@ async function showPatient(id) {
         el("div", { class: "scroll" }, el("table", {}, el("thead", {}, columns), el("tbody", {}, ...rows)))));
     }
   }
-  if (photos.length > 1) secs.push(el("section", {}, el("h2", {}, "Photos"),
-    el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
-      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2))))));
+  if (photos.length > 1 || d.missing_photo_count) secs.push(el("section", {}, el("h2", {}, "Photos"),
+    d.missing_photo_count ? el("p", { class: "muted" },
+      "Some photos are still missing from this clinic copy. Get the latest sync after the clinic PC finishes uploading.") : null,
+    photos.length > 1 ? el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
+      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2)))) : null));
   secs.push(documentsView(d, id));
   if (d.docs?.length) secs.push(el("section", {}, el("h2", {}, "Earlier papers"),
     el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id }, doc.name))))));
@@ -905,6 +916,7 @@ function pendingWords(x) {
   if (x.path === "/api/document") return `Paper: ${x.doc_type}, ${x.pages} page${x.pages === 1 ? "" : "s"}${date}`;
   if (/\/document\/\d+\/void$/.test(x.path)) return "Removal of a paper" + (x.reason ? ` (${x.reason})` : "");
   if (/\/encounter\/\d+\/void$/.test(x.path)) return "Removal of a visit" + (x.reason ? ` (${x.reason})` : "");
+  if (/\/encounter\/\d+\/sign$/.test(x.path)) return "Signature for a visit note";
   if (/\/encounter\/\d+$/.test(x.path)) return "Correction of the visit" + (x.visit_date ? ` of ${fmtDate(x.visit_date)}` : "");
   if (x.form === "story") return "Story: a condition" + date;
   if (x.new_patient) return "New patient (first visit)" + date;
@@ -913,9 +925,9 @@ function pendingWords(x) {
 function waitingViews(d, id) {
   const out = [];
   if (d.pending && d.pending.length) out.push(el("div", { class: "waiting" },
-    el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this phone; goes into the register at the next Sync"),
+    el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this device and taken in at the next Sync"),
     el("ul", {}, ...d.pending.map((x) => el("li", {}, pendingWords(x), el("span", { class: "muted" },
-      ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · not sent yet: sign in to Google"}`))))));
+      ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · saved here, waiting to send"}`))))));
   if (d.phone_held && d.phone_held.length) out.push(el("div", { class: "held" },
     el("b", {}, "Changes from the phone not applied"), el("span", { class: "muted" }, " · the clinic PC's record was kept"),
     ...d.phone_held.map((x) => el("div", { style: "margin-top:6px" },
@@ -1000,7 +1012,7 @@ function encounterView(e, pid) {
     const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
   } }, "Remove");
-  const sign = clinicUser() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
+  const sign = clinicUser() && canRegister() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
     if (!confirm("Sign this visit note as " + clinicUser().display_name + "?")) return;
     const r = await api(`/api/encounter/${e.id}/sign`, {});
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not sign"]).join("\n"));
@@ -1011,7 +1023,7 @@ function encounterView(e, pid) {
       mayFill(e.form)
         ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
       el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
-      clinician() ? voidBtn : null, sign),
+      clinician() && !window.REMOTE ? voidBtn : null, sign),
     e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
@@ -1408,6 +1420,7 @@ function allergyLine(m) {
 
 function storyView(st, d, id, reload) {
   if (!st) return null;
+  const canEditStory = clinician() && canRegister();
   const yr = (x) => !x ? "" : x.year ? (x.about ? "about " : "") + x.year : (x.text || "");
   const holder = el("div");
   const ans = (CONCEPTS.condition || {}).answers || [];
@@ -1455,14 +1468,14 @@ function storyView(st, d, id, reload) {
       el("td", {}, ...changes),
       el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
         r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
-      el("td", {}, r.key === "antiplatelet" || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+      el("td", {}, r.key === "antiplatelet" || !canEditStory ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
         r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
   });
   const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
     el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
-    clinician() ? el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition") : null),
+    canEditStory ? el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition") : null),
     holder, table);
 }
 
@@ -1634,18 +1647,14 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
 }
 
 // ---------------- Sync: the locked copy in Google Drive ----------------
-const agoText = (iso) => {
-  if (!iso) return "never";
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  return days <= 0 ? "today " + iso.slice(11, 16) : days === 1 ? "yesterday" : `${days} days ago`;
-};
+const copyTime = (iso) => iso ? `${fmtDate(iso.slice(0, 10))} ${iso.slice(11, 16)}` : "never";
 async function refreshSyncLink() {
   if (window.REMOTE || window.DEMO) return;   // no Sync on a phone or in the demo
   const r = await api("/api/mirror");
   if (!r.ok) return;
   const at = r.data.synced_at, old = !at || Date.now() - new Date(at).getTime() > 2 * 86400000;
   const link = $("#synclink");
-  link.textContent = r.data.state === "running" ? "Syncing…" : at ? `Sync · ${agoText(at)}` : "Sync";
+  link.textContent = r.data.state === "running" ? "Syncing…" : at ? `Sync · ${copyTime(at)}` : "Sync";
   link.classList.toggle("old", old && r.data.connected);
 }
 
@@ -1691,9 +1700,20 @@ async function showSync() {
   const r = await api("/api/mirror");
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Sync is not available."));
   const d = r.data, secs = [];
+  const folder = el("input", { class: "i", value: d.folder || "", placeholder: "Full path to the cloud folder", "aria-label": "Cloud folder path" });
+  const sourceError = el("div", { role: "status" });
+  secs.push(el("section", {}, el("h2", {}, "Sync destination"),
+    el("p", {}, "Google Drive is the default. To use OneDrive or Dropbox, enter the path to the folder their desktop app syncs."),
+    folder, el("div", { class: "row" }, ...[["Use folder", () => folder.value.trim()], ["Use Google Drive", () => ""]].map(([label, value]) =>
+      el("button", { class: "btn", type: "button", disabled: d.state === "running", onclick: async () => {
+        const path = value();
+        if (label === "Use folder" && !path) { sourceError.textContent = "Enter the full folder path."; return; }
+        const result = await api("/api/mirror/source", { folder: path });
+        if (result.ok) showSync(); else sourceError.textContent = (result.data.errors || []).join(" ");
+      } }, label))), sourceError));
   const settings = await getStatus(), acct = settings.google_account || "";
   const step = (n, title, body, done) => el("section", {}, el("h2", {}, (done ? "✓ " : `${n}. `) + title), ...body);
-  secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
+  if (!d.folder) secs.push(step(1, "Google sign-in file", d.has_client ? [el("div", { class: "muted" }, "google-client.json is in the register folder.")]
     : [el("div", {}, "Save the file you downloaded from Google Cloud (the Desktop app client) as ", el("b", {}, "google-client.json"), " in ", el("b", {}, d.data_dir), ", then open this page again."),
        el("div", { class: "muted" }, "Only on this PC: never in Google Drive, e-mail or any AI.")], d.has_client));
   if (d.has_client) secs.push(step(2, "Connect Google Drive", d.connected
@@ -1703,12 +1723,12 @@ async function showSync() {
          const c = await api("/api/mirror/connect"); if (c.ok) { window.open(c.data.url, "_blank"); setTimeout(showSync, 4000); } } }, "Connect Google Drive"),
        el("div", { class: "muted" }, "A Google tab opens; when it says “connected”, come back here.")], d.connected));
   if (d.connected) secs.push(step(3, "Recovery key", [
-    el("div", {}, "Print the recovery key once and keep the paper at home. If this PC is ever lost, it is the only way to open the copies in Google Drive."),
+    el("div", {}, "Print the recovery key once and keep it safe. It is needed to open the locked copy if this PC is lost."),
     el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
-  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Phones and notebooks"),
-    el("div", {}, "After the first sync: open ", el("b", {}, "clinic.abhilekh.org/remote/connect/"), " on your phone, install it, and scan the code this button shows. The phone then reads the synced copy with your PIN."),
-    el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the code to add a phone"),
-    el("div", { class: "muted", style: "margin-top:6px" }, `A lost phone: in the clinic's Google Account${acct ? " (" + acct + ")" : ""} → Security → Your devices, sign that phone out. It cannot open Aangan without your PIN.`)));
+  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Devices away from the clinic"),
+    el("div", {}, "After Sync, open ", el("b", {}, "clinic.abhilekh.org/remote/"), " on the device and scan or type the code below."),
+    el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the device code"),
+    d.folder ? el("div", {}, "Choose the Aangan mirror folder in Chrome or Edge, or paste a direct read-only link to index.aan.") : null));
   if (d.connected) {
     const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
@@ -1732,8 +1752,8 @@ async function showSync() {
       finally { previewButton.disabled = false; }
     } }, "Preview Sync");
     secs.push(el("section", {}, el("h2", {}, "Sync now ", el("span", { class: "muted" }, "सिङ्क")),
-      el("div", { class: "muted" }, `Last synced: ${d.synced_at ? fmtDate(d.synced_at.slice(0, 10)) + " " + d.synced_at.slice(11, 16) : "never"}. ` +
-        "Sends a locked copy of the register and today's new papers. The first time it sends every paper once and takes long: leave the PC on."),
+      el("div", { class: "muted" }, `Last good copy: ${copyTime(d.synced_at)}. ` +
+        "Click Sync now to send a locked copy and take in any changes from away."),
       running || d.state === "done" || d.state === "error" ? el("div", {}, el("div", {}, d.message + (running && d.total ? ` · ${d.done} of ${d.total}` : "")), bar) : null,
       d.error ? el("div", { class: "errors" }, d.error) : null,
       el("div", { id: "phonewait", class: "muted" }),
@@ -1745,8 +1765,6 @@ async function showSync() {
       el("div", { class: "muted" }, "The clinic PC's record was kept. Open the patient to apply the phone's change or set it aside."),
       el("ul", {}, ...held.map((x) => el("li", {}, x.patient_id ? el("a", { href: "#p/" + x.patient_id }, x.name) : el("b", {}, "new patient"),
         " · ", pendingWords(x), el("span", { class: "muted" }, " · " + x.reason))))));
-    if (!running) api("/api/mirror/waiting").then((w) => { const e = $("#phonewait");
-      if (e && w.ok && w.data.n) e.textContent = `${w.data.n} change${w.data.n > 1 ? "s" : ""} from the phone waiting: Sync takes ${w.data.n > 1 ? "them" : "it"} in.`; });
     if (running) syncTimer = setTimeout(() => { if (location.hash === "#sync") showSync(); }, 1500);
   }
   const backupDate = (value) => value ? fmtDate(value.slice(0, 10)) + " " + value.slice(11, 16) : "None yet";
@@ -1754,9 +1772,9 @@ async function showSync() {
     el("p", {}, "Last good local backup: " + backupDate(d.local_backup_at)),
     el("p", {}, "Last good cloud copy: " + backupDate(d.synced_at)),
     clinicUser()?.role === "owner" ? restorePanel(d) : null));
-  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, "Sync to Google Drive"),
+  $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, d.folder ? "Sync to a folder" : "Sync to Google Drive"),
     settings.version ? el("p", { class: "muted" }, `Aangan v${settings.version}`) : null,
-    el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. Google stores it but cannot read it."),
+    el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. The storage provider cannot read it."),
     ...secs.filter(Boolean));
   refreshSyncLink();
 }

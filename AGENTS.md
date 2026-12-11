@@ -263,6 +263,11 @@ B2 now means closing the gaps below. Build them as one PR each, in this order.
      | Everyone remotely | Not: edit forms, manage accounts, run Sync, or delete |
 
      Reports may run on the copy for doctors and the owner (read-only, the same counts as B4).
+   - Treat parity for supported clinical work as a release requirement. A synced record must show the
+     same recorded information as the clinic PC, including imported history, criteria, photos, and papers
+     when available in the copy. Tests must exercise changes to shared views or supported clinical actions
+     on the clinic PC and on an enrolled device, including the same role restrictions and an explicit
+     waiting state for edits that have yet to reach the clinic register.
    - Test in a desktop-width browser and at phone width.
 4. **B2d: other clouds.** Some clinics use OneDrive or Dropbox instead of Google Drive.
    - Add a "folder" option to Sync: the PC writes the same locked files into any folder the owner picks, for example

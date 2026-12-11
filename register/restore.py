@@ -10,7 +10,7 @@ import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from . import accounts, db, documents, mirror
+from . import accounts, db, documents, mirror, mirror_folder
 
 
 def open_readonly(path):
@@ -43,10 +43,10 @@ def local_copy(path, staged):
 def cloud_copy(drive, key, staged, *, isolated_root=None):
     root = drive.find_folder(mirror.ROOT_NAME) if isolated_root is None else isolated_root
     if not root:
-        raise ValueError("This Google account has no Aangan backup folder.")
+        raise ValueError("The selected storage has no Aangan backup folder.")
     index_id = next((fid for fid, name in drive.list(root) if name == "index.aan"), None)
     if not index_id:
-        raise ValueError("This Google account has no finished cloud copy.")
+        raise ValueError("The selected storage has no finished cloud copy.")
     try:
         index = json.loads(gzip.decompress(mirror.unseal(key, drive.get(index_id), "index")))
     except ValueError:
@@ -118,10 +118,15 @@ def apply(con, db_path, docs_dir, actor, request, drive=None, *, isolated_root=N
                 accounts.audit(recovered, {"id": None, "display_name": actor["display_name"]},
                                "backup.restored", source, snapshot.name)
                 if source == "cloud":
-                    recovered.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('mirror_synced_at',?)", (synced_at,))
+                    suffix = mirror._suffix(drive)
+                    recovered.execute("INSERT OR REPLACE INTO meta(k,v) VALUES (?,?)",
+                                      ("mirror_synced_at" + suffix, synced_at))
+                    if isolated_root is None:
+                        recovered.execute("INSERT OR REPLACE INTO meta(k,v) VALUES (?,?)",
+                                          (mirror_folder.SETTING, str(drive.root) if suffix else ""))
             if source == "cloud" and isolated_root is None:
                 mirror.save_key(data_dir, key)
-                mirror._save_manifest(data_dir, manifest)
+                mirror._save_manifest(data_dir, manifest, drive)
             recovered.backup(con)
     return snapshot.name
 
