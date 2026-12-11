@@ -1439,7 +1439,13 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900})
         ctx.add_init_script(FAKE)
         page = ctx.new_page()
-        enrol(page, synced["url"], synced["key"], synced["code"])
+        enrol(page, synced["url"], synced["key"])
+        assert page.get_by_role("link", name="Reports", exact=True).count() == 0
+        menu(page, "Lock")
+        page.locator("input.pin").fill("2468")
+        page.get_by_role("button", name="Add an editing code").click()
+        page.get_by_label("Editing code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use editing code").click()
         page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         page.locator("#q").fill("Sita Maharjan")
         page.locator(".r-name").filter(has_text="Sita Maharjan").click()
@@ -1469,9 +1475,15 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
             notes = [remote_access.verified_note(con, e) for e in envelopes]
             assert {n["path"].split("/")[-1] for n, _ in notes} == {"document", "encounter", "sign"}
             assert all(actor["display_name"] == "Test Clinician" for _, actor in notes)
-            for note, actor in notes:
-                result = outbox_mod.apply_note(con, note, str(tmp_path / "documents"), actor=actor)
-                assert result["status"] == "applied", result
+            page.wait_for_function("""async () => {
+              const keys = (await AL.store.keys()).filter((k) => k.startsWith("out:"));
+              return keys.length === 3 && (await Promise.all(keys.map((k) => AL.store.get(k)))).every((v) => v.sent);
+            }""")
+            drive = synced["drive"]
+            folder = mirror.outbox_folder(os.path.dirname(synced["dbp"]))
+            import_result = outbox_mod.take_in(con, drive, synced["key"], folder, str(tmp_path / "documents"))
+            assert import_result == {"applied": 3, "held": 0}, import_result
+            assert con.execute("SELECT count(*) FROM outbox WHERE status='applied'").fetchone()[0] == 3
         assert page.evaluate("""async () => (await fetch('/api/encounter/1/void', {method:'POST', body:'{}'})).status""") == 400
         for width in (1280, 390):
             page.set_viewport_size({"width": width, "height": 900})

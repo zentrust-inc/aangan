@@ -731,8 +731,8 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan Â
 <label>Clinic account <select id="account"><option value="">Read-only recovery key</option>{ACCOUNTS}</select></label>
 <button type="button" id="make">Make device code</button>
 <p id="message" role="status"></p><output id="code" style="overflow-wrap:anywhere"></output>
-<ol><li>On the phone, open clinic.abhilekh.org/remote/connect/ and tap <b>Scan the code on the clinic PC</b>.</li>
-<li>Point the phone at this code. Then choose a PIN on the phone.</li>
+<ol><li>On the phone, open clinic.abhilekh.org/remote/. For a new device, tap <b>Scan the code on the clinic PC</b>. If the app is already set up, use <b>Lock â†’ Add an editing code</b> in the app you use to view records.</li>
+<li>Point the phone at this code.</li>
 <li>Close this page when done.</li></ol>
 <div class="qr" id="qr">{QR}</div>
 <p><b>This code is the clinic key.</b> Show it only to your own phone, never photograph it with another camera,

@@ -56,26 +56,26 @@
       el("p", {}, "Aangan on this device shows the clinic PC's register, from the locked copy the PC sends to Google Drive when you click Sync. Only this device, with your PIN, can open it."),
       el("p", {}, "On the clinic PC: Aangan → ", el("b", {}, "Sync"), " → ", el("b", {}, "Show the code to add a phone"), ". Then:"),
       err(e),
-      el("div", { class: "row" }, el("button", { class: "btn primary", onclick: scan }, "Scan the code on the clinic PC"),
+      el("div", { class: "row" }, el("button", { class: "btn primary", onclick: () => scan() }, "Scan the code on the clinic PC"),
         el("button", { class: "btn", onclick: typeKey }, "Type the recovery key"))));
   }
 
-  async function scan() {
+  async function scan(onCode = enrolCode, back = welcome) {
     const video = el("video", { class: "scan", playsinline: true, muted: true, autoplay: true });
     let stream, alive = true;
     const stop = () => { alive = false; if (stream) stream.getTracks().forEach((t) => t.stop()); };
-    show(el("button", { type: "button", class: "text-action back", onclick: () => { stop(); welcome(); } }, "← back"), el("h1", {}, "Scan the code"),
+    show(el("button", { type: "button", class: "text-action back", onclick: () => { stop(); back(); } }, "← back"), el("h1", {}, "Scan the code"),
       el("section", {}, video, el("div", { class: "muted" }, "Point the camera at the code on the clinic PC.")));
     try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
-    catch (e) { return welcome("The camera could not be opened. Allow the camera for this app, or type the recovery key."); }
+    catch (e) { return back("The camera could not be opened. Allow the camera for this app, or type the code."); }
     video.srcObject = stream;
     const c = document.createElement("canvas"), ctx = c.getContext("2d", { willReadFrequently: true });
-    const tick = () => {
+    const tick = async () => {
       if (!alive) return;
       if (video.readyState >= 2) {
         c.width = video.videoWidth; c.height = video.videoHeight; ctx.drawImage(video, 0, 0);
         const code = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-        if (code && /^aangan:[12]:/.test(code.data)) { stop(); try { return enrolCode(code.data); } catch (x) { return welcome(x.message); } }
+        if (code && /^aangan:[12]:/.test(code.data)) { stop(); try { return await onCode(code.data); } catch (x) { return back(x.message); } }
       }
       setTimeout(tick, 200);
     };
@@ -92,11 +92,46 @@
         } }, "Next"))));
   }
 
-  function enrolCode(text) {
+  function parseCode(text) {
     const code = text.trim();
     const grant = /^aangan:2:([A-Za-z0-9_-]{43}):([0-9a-f]{48}\.[A-Za-z0-9_-]+)$/.exec(code);
     if (code.startsWith("aangan:2:") && !grant) throw new Error("That device code is incomplete.");
-    setPin(AL.keyFromText(grant ? "aangan:1:" + grant[1] : code), grant?.[2]);
+    return { raw: AL.keyFromText(grant ? "aangan:1:" + grant[1] : code), grant: grant?.[2] };
+  }
+
+  function enrolCode(text) {
+    const { raw, grant } = parseCode(text);
+    setPin(raw, grant);
+  }
+
+  function editingCode(key, error) {
+    const field = el("textarea", { class: "i", rows: 3, autocomplete: "off", spellcheck: "false" });
+    const message = el("div", { role: "status" }, err(error));
+    const apply = async (text) => {
+      const { raw, grant } = parseCode(text);
+      try {
+        if (!grant) throw new Error("Choose a clinic account on the PC and make an editing code.");
+        const candidate = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+        const check = await AL.seal(key, new Uint8Array([1]), "verify-editing-code");
+        try { await AL.unseal(candidate, check, "verify-editing-code"); }
+        catch { throw new Error("This code is for a different clinic."); }
+        await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
+      } finally { raw.fill(0); }
+      await open(key);
+    };
+    const back = (e) => editingCode(key, e);
+    show(el("button", { type: "button", class: "text-action back", onclick: () => lockScreen() }, "← back"),
+      el("h1", {}, "Add an editing code"),
+      el("section", {}, message,
+        el("button", { class: "btn", type: "button", onclick: () => scan(apply, back) }, "Scan the editing code"),
+        el("label", {}, "Editing code", field),
+        el("button", { class: "btn primary", type: "button", onclick: async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try { await apply(field.value); }
+          catch (x) { message.replaceChildren(err(x.message)); }
+          finally { button.disabled = false; }
+        } }, "Use editing code")));
   }
 
   function setPin(raw, grant) {
@@ -151,8 +186,12 @@
       try { key = await AL.unlock(pin.value); } catch (x) { return lockScreen(x.message); }
       try { await open(key); } catch (x) { connect(key, x.message); }
     } }, "Open");
+    const edit = el("button", { class: "btn", onclick: async () => {
+      edit.disabled = true;
+      try { editingCode(await AL.unlock(pin.value)); } catch (x) { lockScreen(x.message); }
+    } }, "Add an editing code");
     pin.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go.click(); });
-    show(el("h1", {}, "Locked"), el("section", {}, el("label", {}, "PIN", pin), err(e), el("div", { class: "row" }, go),
+    show(el("h1", {}, "Locked"), el("section", {}, el("label", {}, "PIN", pin), err(e), el("div", { class: "row" }, go, edit),
       el("p", { class: "muted" }, el("a", { href: "#", onclick: async (ev) => {
         ev.preventDefault();
         if (confirm("Remove the clinic key and the records from this device? To use Aangan here again, scan the code at the clinic.")) { await AL.store.clear(); welcome(); }
