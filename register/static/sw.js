@@ -16,7 +16,7 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-27";
+const SHELL = "aangan-shell-28";
 const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
