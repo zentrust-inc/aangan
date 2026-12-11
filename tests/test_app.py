@@ -46,10 +46,9 @@ def test_stops_when_the_last_window_closes_not_before(running, monkeypatch):
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
         one, two = b.new_page(), b.new_page()
-        one.goto(url)
-        two.goto(url)
-        one.wait_for_function("true")
-        time.sleep(1)
+        for page in (one, two):
+            with page.expect_response(lambda r: "/api/alive?w=" in r.url and r.ok):
+                page.goto(url)
         assert len(server.WINDOWS) == 2
         one.close(run_before_unload=True)   # one of two windows closed: Aangan keeps running
         time.sleep(2)
