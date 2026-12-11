@@ -103,7 +103,7 @@ def blank_patient(con: sqlite3.Connection) -> dict:
 
 def mirror_files(con: sqlite3.Connection, pid: int, data: dict, docs_dir: str | None) -> list:
     """The papers a patient's page names, for the mirror: (ref, identity, loader)."""
-    out = list(legacy_views.media(con, data)) if "photos" in data else []
+    out = list(legacy_views.media(con, data)) if "photos" in data and legacy_views.available(con) else []
 
     def stamp(path):
         try:
