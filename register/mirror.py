@@ -13,14 +13,17 @@ Aangan asks Google only for "drive.file": it can see the files it made, never th
 from __future__ import annotations
 
 import base64
+from contextlib import closing
 import datetime as dt
 import gzip
 import hashlib
 import hmac
 import json
 import os
+from pathlib import Path
 import secrets
 import sqlite3
+from tempfile import TemporaryDirectory
 import threading
 import time
 import urllib.error
@@ -209,8 +212,11 @@ class Drive:
     def find_folder(self, name: str, parent: str | None = None) -> str | None:
         q = f"name='{name}' and mimeType='{FOLDER}' and trashed=false" + (f" and '{parent}' in parents" if parent else "")
         r = self._call("GET", "https://www.googleapis.com/drive/v3/files?" + urllib.parse.urlencode({"q": q, "fields": "files(id)"}))
-        if r.get("files"):
-            return r["files"][0]["id"]
+        folders = r.get("files", [])
+        if len(folders) > 1:
+            raise DriveError(f"More than one {name} folder exists. The current cloud copy was kept.")
+        return folders[0]["id"] if folders else None
+
     def folder(self, name: str, parent: str | None = None) -> str:
         found = self.find_folder(name, parent)
         if found:
@@ -370,15 +376,169 @@ def _carry_clinic_views(previous: dict, pages: dict, refs: dict) -> str | None:
     return previous.get("thumbs_digest") if has_legacy_photos else None
 
 
+def _named(files, name):
+    matches = [file_id for file_id, filename in files if filename == name]
+    if len(matches) > 1:
+        raise DriveError(f"More than one {name} exists in this mirror. The current cloud copy was kept.")
+    return matches[0] if matches else None
+
+
+def _inventory(drive, manifest, key, isolated_root=None):
+    root = isolated_root or manifest["folders"].get("root")
+    if root and not drive.exists(root):
+        raise DriveError("The existing mirror folder cannot be reached. No new folder was created.")
+    if not root:
+        root = drive.find_folder(ROOT_NAME)
+    contents = drive.list(root) if root else []
+    index_id = _named(contents, "index.aan")
+    if manifest["folders"].get("index") and not index_id:
+        raise DriveError("The existing mirror index cannot be reached. The current cloud copy was kept.")
+    if index_id and not key:
+        raise DriveError("This mirror already contains a copy. Use its clinic key before syncing.")
+    previous = json.loads(gzip.decompress(unseal(key, drive.get(index_id), "index"))) if index_id else {}
+    files = drive.find_folder("files", root) if root else None
+    inventory = drive.list(files) if files else []
+    return root, files, index_id, previous, contents, inventory
+
+
+def _attachments(con, data_dir, patient_fn, files_fn):
+    from . import documents
+
+    pages, todo = {}, []
+    for (pid,) in con.execute("SELECT id FROM patients ORDER BY id"):
+        page = patient_fn(con, pid)
+        if page:
+            pages[str(pid)] = page
+            todo.extend(files_fn(con, pid, page))
+    papers = con.execute("SELECT DISTINCT sha256,mime FROM document_pages").fetchall()
+    for sha, mime in papers:
+        path = documents.page_path(os.path.join(data_dir, "documents"), sha, mime)
+        todo.append((f"backup:{sha}", f"page:{sha}", lambda p=path: _read_paper(p)))
+    return pages, todo, [sha for sha, _ in papers]
+
+
+def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
+    names = dict(inventory)
+    by_name = {}
+    for fid, name in inventory:
+        by_name.setdefault(name, []).append(fid)
+    pending, by_ref, reused, missing = {}, {}, {}, set()
+    for ref, identity, load in todo:
+        # Modern papers already have a verified content digest. Older callers may use a path in identity.
+        local = None
+        if identity.startswith("page:"):
+            digest = identity.removeprefix("page:")
+        else:
+            try:
+                local = load()
+            except OSError:
+                local = None
+            if local is None:
+                missing.add(ref)
+                continue
+            digest = hashlib.sha256(local).hexdigest()
+            identity = "content:" + digest
+        oid = object_id(key, identity) if key else identity
+        by_ref[ref] = oid
+        if oid in reused or oid in pending:
+            continue
+        fid = manifest["files"].get(oid)
+        if fid in names:
+            reused[oid] = fid
+            continue
+
+        # An interrupted upload may have reached Drive before the manifest was saved. Older
+        # indexes may also point to the same bytes under a path-based encrypted object name.
+        candidates = by_name.get(oid + ".aan", [])
+        ancestor = prior.get("files", {}).get(ref)
+        if not identity.startswith("page:") and isinstance(ancestor, str) and ancestor in names:
+            candidates = [*candidates, ancestor]
+        for candidate in dict.fromkeys(candidates):
+            try:
+                stored = unseal(key, drive.get(candidate), names[candidate].removesuffix(".aan"))
+            except ValueError:
+                continue
+            if hashlib.sha256(stored).hexdigest() == digest:
+                reused[oid] = candidate
+                break
+        if oid in reused:
+            continue
+        try:
+            data = local if local is not None else load()
+        except OSError:
+            data = None
+        if data is None or hashlib.sha256(data).hexdigest() != digest:
+            missing.add(oid)
+        else:
+            pending[oid] = (digest, load)
+
+    legacy_refs = {}
+    thumbnail_digest = _carry_clinic_views(prior, pages, legacy_refs)
+    patient_keys = {page["patient"]["key"] for page in pages.values()}
+    for page in prior.get("patients", {}).values():
+        if page["patient"]["key"] not in patient_keys:
+            continue
+        expected = [f"photo:{photo}" for photo in page.get("photos", [])]
+        expected.extend(f"doc:{paper['id']}" for paper in page.get("docs", []))
+        missing.update(ref for ref in expected if ref not in by_ref and ref not in legacy_refs)
+    for ref, value in legacy_refs.items():
+        fid = value if isinstance(value, str) else value.get("id")
+        if ref not in by_ref and fid not in names:
+            missing.add(ref)
+    if thumbnail_digest and legacy_refs:
+        thumb_id = _named(contents, "thumbs.aan")
+        if not thumb_id:
+            missing.add("thumbs")
+        else:
+            try:
+                data = gzip.decompress(unseal(key, drive.get(thumb_id), "thumbs"))
+                if hashlib.sha256(data).hexdigest() != thumbnail_digest:
+                    missing.add("thumbs")
+            except (OSError, ValueError):
+                missing.add("thumbs")
+    stats = {"reuse": len(set(reused.values()) | {
+                v if isinstance(v, str) else v.get("id") for ref, v in legacy_refs.items()
+                if ref not in by_ref and ref not in missing}),
+             "upload": len(pending), "missing": len(missing)}
+    return stats, reused, pending, by_ref, legacy_refs, thumbnail_digest
+
+
+def preview(db_path, drive, patient_fn, files_fn):
+    data_dir = os.path.dirname(os.path.abspath(db_path))
+    manifest = _manifest(data_dir)
+    key = load_key(data_dir, make=False)
+    _, _, _, prior, contents, inventory = _inventory(drive, manifest, key)
+    with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as con:
+        con.row_factory = sqlite3.Row
+        con.execute("BEGIN")
+        pages, todo, _ = _attachments(con, data_dir, patient_fn, files_fn)
+        return _plan(drive, key, manifest, prior, contents, inventory, pages, todo)[0]
+
+
+def _register_digest(snapshot, key):
+    """Compare the durable data without the old sync time and short-lived sign-in sessions."""
+    mac = hmac.new(key, b"register-digest-v1\n", hashlib.sha256)
+    for line in snapshot.iterdump():
+        if not line.startswith(("INSERT INTO \"clinic_sessions\" VALUES(", "INSERT INTO \"meta\" VALUES('mirror_synced_at',")):
+            mac.update(line.encode() + b"\n")
+    return mac.hexdigest()
+
+
+def _same_index(old, new):
+    def stable(index):
+        durable = {k: v for k, v in index.items() if k != "made_at"}
+        if "recovery" in durable:
+            durable["recovery"] = {k: v for k, v in durable["recovery"].items() if k != "db"}
+        if "/api/status" in durable.get("api", {}):
+            status = {k: v for k, v in durable["api"]["/api/status"].items() if k != "mirror_synced_at"}
+            durable["api"] = {**durable["api"], "/api/status": status}
+        return json.dumps(durable, sort_keys=True, default=str)
+    return stable(old) == stable(new)
+
+
 def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, search_fn=None,
          api_fn=None, take_in_fn=None, *, isolated_root=None, key=None) -> dict:
-    """patient_fn(con, pid) -> the patient page's data; files_fn(con, pid, data) -> [(ref, identity, loader)], where
-    ref is how the page names the file ("page:12"), identity changes when the file changes, loader() -> bytes.
-    search_fn(con) -> {pid: [[field, display, weight, raw, skel], ...]}: the desktop's search lines for the app.
-    api_fn(con) -> {"/api/forms": ..., ...}: the PC's own answers to the screens' read requests, so the app's copy of
-    the same screens gets the same answers.
-    take_in_fn(drive, outbox_folder) -> {"applied", "held"}: first, the changes saved on phones (outbox.py).
-    An isolated run uses a caller-created root and memory-only key, with a new manifest for each copy."""
+    """Publish the new index only once its paper files and recoverable register are ready."""
     data_dir = os.path.dirname(os.path.abspath(db_path))
     isolated = isolated_root is not None
     if isolated:
@@ -386,139 +546,103 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
             raise ValueError("An isolated copy requires its own root and recovery key.")
     elif key is not None:
         raise ValueError("A supplied key requires an isolated root.")
-    else:
-        key = load_key(data_dir)
-    status.set(state="running", done=0, total=0, message="Starting", error="")
-    con = sqlite3.connect(db_path, check_same_thread=False)
-    con.row_factory = sqlite3.Row
-    m = {"folders": {"root": isolated_root}, "files": {}} if isolated else _manifest(data_dir)
+    status.set(state="running", done=0, total=0, message="Checking the existing cloud copy", error="")
+    manifest = {"folders": {"root": isolated_root}, "files": {}} if isolated else _manifest(data_dir)
 
     def remember():
         if not isolated:
-            _save_manifest(data_dir, m)
+            _save_manifest(data_dir, manifest)
 
+    new_backup = None
+    publishing = False
     try:
-        root = m["folders"].get("root")
-        if not root or not drive.exists(root):
-            if isolated:
-                raise DriveError("The isolated copy folder is missing.")
+        key = key if isolated else load_key(data_dir, make=False)
+        root, files, index_id, prior, contents, inventory = _inventory(drive, manifest, key, isolated_root)
+        if not key:
+            key = load_key(data_dir)
+        if not root:
             root = drive.folder(ROOT_NAME)
-            m["folders"] = {"root": root}
-            m["files"] = {}  # a new folder: everything goes up again
-        if "files" not in m["folders"]:
-            m["folders"]["files"] = drive.folder("files", root)
-        files_dir = m["folders"]["files"]
-        if "outbox" not in m["folders"]:
-            m["folders"]["outbox"] = drive.folder("outbox", root)
+        folders = manifest["folders"]
+        folders["root"] = root
+        folders["files"] = files = files or drive.folder("files", root)
+        folders["outbox"] = outbox = drive.find_folder("outbox", root) or drive.folder("outbox", root)
         remember()
-        previous = {}
-        old_index = m["folders"].get("index")
-        if old_index and (m.get("legacy_clinic_views") is not False or m["folders"].get("thumbs_digest")):
-            status.set(message="Reading the earlier locked clinic copy")
-            previous = json.loads(gzip.decompress(unseal(key, drive.get(old_index), "index")))
 
-        # 0. what was saved on phones since the last sync, so it goes into the backup and the new index
         took = {"applied": 0, "held": 0}
         if take_in_fn:
             status.set(message="Taking in changes from the phone")
-            took = take_in_fn(drive, m["folders"]["outbox"])
+            took = take_in_fn(drive, outbox)
 
-        # 1. the whole register, as the off-site backup
-        status.set(message="Locking the register (backup)")
-        snap = os.path.join(data_dir, "backups", "mirror-snapshot.db.part")
-        os.makedirs(os.path.dirname(snap), exist_ok=True)
-        dst = sqlite3.connect(snap)
-        with dst:
-            con.backup(dst)
-        papers = dst.execute("SELECT DISTINCT sha256,mime FROM document_pages").fetchall()
-        dst.close()
-        with open(snap, "rb") as f:
-            blob = seal(key, gzip.compress(f.read(), 6), "register.db")
-        os.remove(snap)
-        status.set(message="Sending the register (backup)")
-        old_db = m["folders"].get("db")
-        new_db = drive.put("register.db.aan", blob, root)
-
-        # 2. every patient's page, and the papers they name
-        pids = [r[0] for r in con.execute("SELECT id FROM patients ORDER BY id")]
-        pages, todo = {}, []
-        status.set(message="Reading the patients", total=len(pids))
-        for i, pid in enumerate(pids, 1):
-            d = patient_fn(con, pid)
-            if d:
-                pages[str(pid)] = d
-                todo += files_fn(con, pid, d)
-            if i % 100 == 0:
-                status.set(done=i)
-        from . import documents
-
-        # A complete recovery includes papers the patient screen no longer shows.
-        for sha, mime in papers:
-            path = documents.page_path(os.path.join(data_dir, "documents"), sha, mime)
-            todo.append((f"backup:{sha}", f"page:{sha}", lambda p=path: _read_paper(p)))
-        refs: dict[str, str] = {}
-        sent = 0
-        new = [(ref, ident, load) for ref, ident, load in todo if object_id(key, ident) not in m["files"]]
-        for ref, ident, _ in todo:
-            oid = object_id(key, ident)
-            if oid in m["files"]:
-                refs[ref] = m["files"][oid]
-        status.set(message="Sending new papers", done=0, total=len(new))
-        for i, (ref, ident, load) in enumerate(new, 1):
-            oid = object_id(key, ident)
-            if oid in m["files"]:
-                refs[ref] = m["files"][oid]
-                continue
-            try:
+        with TemporaryDirectory(prefix="mirror-", dir=data_dir) as temp, closing(sqlite3.connect(db_path)) as con:
+            snap = Path(temp, "register.db")
+            with closing(sqlite3.connect(snap)) as snapshot:
+                con.backup(snapshot)
+                snapshot.row_factory = sqlite3.Row
+                digest = _register_digest(snapshot, key)
+                status.set(message="Checking papers and photos")
+                pages, todo, papers = _attachments(snapshot, data_dir, patient_fn, files_fn)
+                search = search_fn(snapshot) if search_fn else {}
+                api = api_fn(snapshot) if api_fn else {}
+                taken = _taken(snapshot)
+            stats, reused, pending, by_ref, refs, thumbs = _plan(drive, key, manifest, prior, contents, inventory, pages, todo)
+            if stats["missing"]:
+                raise DriveError("Some files for this mirror are missing or changed. The last complete cloud copy was kept.")
+            manifest["files"].update(reused)
+            status.set(message="Sending new papers and photos", done=0, total=len(pending))
+            for i, (oid, (sha, load)) in enumerate(pending.items(), 1):
                 data = load()
-            except OSError:
-                continue  # a file that went missing is simply not sent
-            if data is None:
-                continue
-            m["files"][oid] = refs[ref] = drive.put(oid + ".aan", seal(key, data, oid), files_dir)
-            sent += 1
-            status.set(done=i)
-            if i % 25 == 0:
+                if data is None or hashlib.sha256(data).hexdigest() != sha:
+                    raise DriveError("A local file changed during Sync. The last complete cloud copy was kept.")
+                reused[oid] = manifest["files"][oid] = drive.put(oid + ".aan", seal(key, data, oid), files)
+                status.set(done=i)
+                if i % 25 == 0:
+                    remember()
+            refs.update({ref: reused[oid] for ref, oid in by_ref.items()})
+            old_backup = prior.get("recovery", {}).get("db")
+            now = dt.datetime.now().isoformat(timespec="seconds")
+            recovery = {"db": old_backup, "folders": {"files": files, "outbox": outbox},
+                        "papers": {object_id(key, "page:" + sha): refs.pop(f"backup:{sha}") for sha in papers}}
+            index = {"version": 3, "made_at": now, "recovery": recovery, "patients": pages, "files": refs,
+                     "search": search, "api": api, "outbox": outbox, "taken_in": taken, "register_digest": digest}
+            if thumbs:
+                index["thumbs_digest"] = thumbs
+            heading = clinic.CRITERIA_HEADING or prior.get("criteria_heading")
+            if isinstance(heading, str) and heading.strip() and any(page.get("criteria") for page in pages.values()):
+                index["criteria_heading"] = heading.strip()[:100]
+            if not pending and old_backup and _same_index(prior, index) and drive.exists(old_backup):
+                folders["index"], folders["db"] = index_id, old_backup
                 remember()
-        remember()
+                status.set(state="done", message="The cloud copy is current. No files were uploaded.", done=0, total=0)
+                return {"patients": len(pages), "files_sent": 0, "unchanged": True, "synced_at": prior["made_at"], "phone": took}
 
-        missing = [sha for sha, _ in papers if f"backup:{sha}" not in refs]
-        if missing:
-            drive.delete(new_db)
-            raise DriveError("Some paper files are missing from this PC. The last complete cloud copy was kept.")
-        recovery = {"db": new_db, "folders": {k: m["folders"][k] for k in ("outbox", "files")},
-                    "papers": {object_id(key, "page:" + sha): refs.pop(f"backup:{sha}") for sha, _ in papers}}
-
-        thumbnail_digest = _carry_clinic_views(previous, pages, refs)
-        # 3. the index the app reads: every page, where each paper is, and the desktop's search lines
-        status.set(message="Sending the index")
-        now = dt.datetime.now().isoformat(timespec="seconds")
-        index = {"version": 3, "made_at": now, "recovery": recovery, "patients": pages, "files": refs,
-                 "search": search_fn(con) if search_fn else {},
-                 "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con)}
-        if thumbnail_digest:
-            index["thumbs_digest"] = thumbnail_digest
-        heading = clinic.CRITERIA_HEADING or previous.get("criteria_heading")
-        if isinstance(heading, str) and heading.strip() and any(page.get("criteria") for page in pages.values()):
-            index["criteria_heading"] = heading.strip()[:100]
-        blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
-        m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
-        m["legacy_clinic_views"] = any(page.get("criteria") or page.get("photos") or page.get("docs") for page in pages.values())
-        m["folders"]["db"] = new_db
-        remember()
-        if old_db:
-            drive.delete(old_db)
-        con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
-        con.commit()
+            status.set(message="Sending the register backup")
+            backup_name = (f"register-{secrets.token_hex(8)}.db.aan" if getattr(drive, "unique_backup_names", False)
+                           else "register.db.aan")
+            new_backup = drive.put(backup_name, seal(key, gzip.compress(snap.read_bytes(), 6), "register.db"), root)
+            recovery["db"] = new_backup
+            status.set(message="Publishing the complete copy")
+            blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
+            # A provider may accept a write even when the response is lost. Keep both backups in that case.
+            publishing = True
+            folders["index"] = drive.put("index.aan", blob, root, index_id)
+            older = folders.get("previous_db")
+            folders["db"], folders["previous_db"] = new_backup, old_backup
+            remember()
+            if older and older not in (old_backup, new_backup):
+                drive.delete(older)
+            con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES ('mirror_synced_at', ?)", (now,))
+            con.commit()
         phone = ""
         if took["applied"] or took["held"]:
-            phone = f" Took in {took['applied']} change{'s' * (took['applied'] != 1)} from the phone" + (
-                f"; {took['held']} wait{'s' * (took['held'] == 1)} in Review." if took["held"] else ".")
-        status.set(state="done", message=f"Synced at {now[11:16]}.{phone} You can shut down now.", done=len(new), total=len(new))
-        return {"patients": len(pages), "files_sent": sent, "synced_at": now, "phone": took}
-    except Exception as e:  # shown on the Sync page; the next Sync carries on where this one stopped
+            phone = f" Took in {took['applied']} change{'s' if took['applied'] != 1 else ''} from the phone."
+            if took["held"]:
+                phone += f" {took['held']} waiting in Review."
+        status.set(state="done", message=f"Synced at {now[11:16]}.{phone} You can shut down now.",
+                   done=len(pending), total=len(pending))
+        return {"patients": len(pages), "files_sent": len(pending), "synced_at": now, "phone": took}
+    except Exception as exc:
+        if new_backup and not publishing:
+            drive.delete(new_backup)
         remember()
-        status.set(state="error", error=str(e), message="Sync stopped. Nothing is lost: click Sync again to carry on.")
-        return {"error": str(e)}
-    finally:
-        con.close()
+        status.set(state="error", error=str(exc), message="Sync stopped. The previous cloud copy remains available.")
+        return {"error": str(exc)}

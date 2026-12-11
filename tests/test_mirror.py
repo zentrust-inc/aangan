@@ -1,5 +1,7 @@
 """The locked mirror, with made-up patients and a pretend Google Drive (no network)."""
 import gzip
+import hashlib
+from pathlib import Path
 import json
 import os
 import sys
@@ -82,7 +84,7 @@ def clinic(tmp_path):
 
 def _sync(clinic, drive):
     return mirror.sync(clinic["dbp"], drive, server.patient, lambda c, pid, d: server.mirror_files(c, pid, d, clinic["docs_dir"]),
-                       mirror.Status(), search_fn=server.search_rows)
+                       mirror.Status(), search_fn=server.search_rows, api_fn=server.read_api_all)
 
 
 def test_everything_sent_is_locked_and_opens_with_the_key(clinic):
@@ -115,7 +117,7 @@ def test_second_sync_sends_only_what_is_new(clinic):
     first = len(drive.puts)
     drive.puts.clear()
     res = _sync(clinic, drive)
-    assert res["files_sent"] == 0 and sorted(drive.puts) == ["index.aan", "register.db.aan"]  # papers already sent: not again
+    assert res["files_sent"] == 0 and res["unchanged"] and drive.puts == []
     assert first > 2
 
 
@@ -174,15 +176,16 @@ def test_desktop_upgrade_preserves_legacy_clinic_views(clinic, monkeypatch):
     patient_id, page = next(iter(old["patients"].items()))
     criteria = [{"name": "Sample value", "values": {"2026-12-05": 0}}]
     page.update(criteria=criteria, dates=["2026-12-05"], photos=[81], docs=[{"id": 17, "name": "Sample paper"}])
-    old["thumbs_digest"] = "sample-digest"
+    thumbnails = b'{"1": "sample"}'
+    old["thumbs_digest"] = hashlib.sha256(thumbnails).hexdigest()
     old["criteria_heading"] = "Imported sample measures"
     root = manifest["folders"]["root"]
+    drive.put("thumbs.aan", mirror.seal(key, gzip.compress(thumbnails), "thumbs"), root)
     for ref, blob in (("photo:81", b"sample-photo"), ("doc:17", b"sample-paper")):
-        old["files"][ref] = drive.put(ref + ".aan", mirror.seal(key, blob, ref), root)
+        old["files"][ref] = drive.put(ref + ".aan", mirror.seal(key, blob, ref), manifest["folders"]["files"])
     old["patients"]["999"] = {"patient": {"key": "different-patient"}, "photos": [444]}
     old["files"]["photo:444"] = "other-photo"
     drive.put("index.aan", mirror.seal(key, gzip.compress(json.dumps(old).encode()), "index"), root, index_id)
-    manifest.pop("legacy_clinic_views")
     mirror._save_manifest(clinic["data_dir"], manifest)
 
     for configured, expected in (("", "Imported sample measures"), ("Sample recovery measures", "Sample recovery measures"),
@@ -215,3 +218,110 @@ def test_desktop_upgrade_preserves_legacy_clinic_views(clinic, monkeypatch):
     drive.get = unreadable
     assert _sync(clinic, drive)["error"]
     assert get(index_id) == last_index and get(backup_id) == last_backup
+
+
+def test_moving_the_register_and_papers_uploads_nothing(clinic):
+    drive = FakeDrive()
+    assert _sync(clinic, drive)["files_sent"] == 1
+    old_folder = Path(clinic["data_dir"])
+    folder = old_folder.rename(old_folder.with_name("Renamed clinic register"))
+    clinic.update(data_dir=str(folder), dbp=str(folder / "register.db"), docs_dir=str(folder / "documents"))
+    # Recover the attachment map from Drive even if the old local manifest is unavailable.
+    (folder / mirror.MANIFEST_FILE).unlink()
+    cloud_before = dict(drive.files)
+    drive.puts.clear()
+
+    counts = mirror.preview(clinic["dbp"], drive, server.patient,
+                            lambda c, pid, d: server.mirror_files(c, pid, d, clinic["docs_dir"]))
+    assert counts == {"reuse": 1, "upload": 0, "missing": 0}
+    assert drive.files == cloud_before and not drive.puts
+    assert not (folder / mirror.MANIFEST_FILE).exists()
+
+    result = _sync(clinic, drive)
+    assert result["unchanged"] and result["files_sent"] == 0
+    assert drive.files == cloud_before and drive.puts == []
+
+
+def test_adopts_an_authenticated_legacy_photo_after_its_path_changes(clinic, tmp_path):
+    drive = FakeDrive()
+    assert _sync(clinic, drive)["patients"]
+    key = mirror.load_key(clinic["data_dir"])
+    manifest = mirror._manifest(clinic["data_dir"])
+    folders = manifest["folders"]
+    original_path = tmp_path / "original"
+    original_path.mkdir()
+    photo = original_path / "sample.jpg"
+    photo.write_bytes(b"sample encrypted photo contents")
+    old_oid = mirror.object_id(key, "photo:" + str(photo))
+    old_file = drive.put(old_oid + ".aan", mirror.seal(key, photo.read_bytes(), old_oid), folders["files"])
+    index = json.loads(gzip.decompress(mirror.unseal(key, drive.get(folders["index"]), "index")))
+    pid = str(clinic["sita"]["id"])
+    index["patients"][pid]["photos"] = [41]
+    index["files"]["photo:41"] = old_file
+    drive.put("index.aan", mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index"),
+              folders["root"], folders["index"])
+    renamed_photo = original_path.rename(tmp_path / "moved") / "sample.jpg"
+
+    def patient(con, patient_id):
+        page = server.patient(con, patient_id)
+        if str(patient_id) == pid:
+            page["photos"] = [41]
+        return page
+
+    def files(con, patient_id, page):
+        standard = server.mirror_files(con, patient_id, page, clinic["docs_dir"])
+        return standard + ([("photo:41", "photo:" + str(renamed_photo), renamed_photo.read_bytes)]
+                           if str(patient_id) == pid else [])
+
+    drive.puts.clear()
+    assert mirror.preview(clinic["dbp"], drive, patient, files) == {"reuse": 2, "upload": 0, "missing": 0}
+    assert not drive.puts
+    result = mirror.sync(clinic["dbp"], drive, patient, files, mirror.Status(), search_fn=server.search_rows)
+    assert result["files_sent"] == 0
+    updated = json.loads(gzip.decompress(mirror.unseal(key, drive.get(folders["index"]), "index")))
+    assert updated["files"]["photo:41"] == old_file
+
+    renamed_photo.write_bytes(b"different sample photo contents")
+    assert mirror.preview(clinic["dbp"], drive, patient, files)["upload"] == 1
+    assert mirror.sync(clinic["dbp"], drive, patient, files, mirror.Status(),
+                       search_fn=server.search_rows)["files_sent"] == 1
+    assert drive.exists(old_file)
+
+
+def test_missing_paper_blocks_replacement_of_last_good_mirror(clinic):
+    drive = FakeDrive()
+    assert _sync(clinic, drive)["patients"]
+    key = mirror.load_key(clinic["data_dir"])
+    folders = mirror._manifest(clinic["data_dir"])["folders"]
+    old_index, old_backup = drive.get(folders["index"]), drive.get(folders["db"])
+    index = json.loads(gzip.decompress(mirror.unseal(key, old_index, "index")))
+    drive.delete(next(iter(index["recovery"]["papers"].values())))
+    next(Path(clinic["docs_dir"]).rglob("*.jpg")).unlink()
+    drive.puts.clear()
+    assert mirror.preview(clinic["dbp"], drive, server.patient,
+                          lambda c, pid, page: server.mirror_files(c, pid, page, clinic["docs_dir"]))["missing"] >= 1
+    assert _sync(clinic, drive)["error"]
+    assert not drive.puts
+    assert drive.get(folders["index"]) == old_index and drive.get(folders["db"]) == old_backup
+
+
+
+def test_failed_index_upload_keeps_previous_backup(clinic, monkeypatch):
+    drive = FakeDrive()
+    assert _sync(clinic, drive)["patients"]
+    manifest = mirror._manifest(clinic["data_dir"])
+    old_index, old_backup = (manifest["folders"][key] for key in ("index", "db"))
+    encrypted = drive.get(old_index), drive.get(old_backup)
+    with db.connect(clinic["dbp"]) as con:
+        con.execute("UPDATE patients SET name=? WHERE id=?", ("Sample updated record", clinic["sita"]["id"]))
+    put = drive.put
+
+    def interrupted(name, data, parent, file_id=None):
+        if name == "index.aan":
+            raise mirror.DriveError("Simulated interrupted index upload")
+        return put(name, data, parent, file_id)
+
+    monkeypatch.setattr(drive, "put", interrupted)
+    assert _sync(clinic, drive)["error"]
+    assert (drive.get(old_index), drive.get(old_backup)) == encrypted
+    assert mirror._manifest(clinic["data_dir"])["folders"]["db"] == old_backup
