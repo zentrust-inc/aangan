@@ -878,7 +878,8 @@ async function showPatient(id) {
       const columns = el("tr", {}, el("th", {}, "Description"), ...dates.map((date) => el("th", {}, fmtDate(date))));
       const rows = d.criteria.map((row) => el("tr", {}, el("th", { scope: "row" }, row.name),
         ...dates.map((date) => el("td", {}, row.values?.[date] ?? ""))));
-      secs.push(el("section", {}, el("h2", {}, "Criteria for Health Restoration"),
+      const heading = typeof d.criteria_heading === "string" && d.criteria_heading.trim();
+      secs.push(el("section", {}, el("h2", {}, heading || "Recorded criteria"),
         el("p", { class: "muted" }, "Values carried forward from the clinic’s earlier register."),
         el("div", { class: "scroll" }, el("table", {}, el("thead", {}, columns), el("tbody", {}, ...rows)))));
     }

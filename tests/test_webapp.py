@@ -285,13 +285,20 @@ def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
         pg.fill("#q", "sita maharjan")
         pg.locator(".result").first.wait_for()
         assert pg.locator(".result img.thumb").count() == 0
+        pg.locator(".result").first.click()
+        pg.get_by_role("heading", name="Recorded criteria", exact=True).wait_for()
+        pg.go_back()
 
+        heading = "Sample clinic <b>follow-up</b>"
+        index["criteria_heading"] = heading
+        sealed = mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index")
+        drive.put("index.aan", sealed, root, names["index.aan"])
         drive.put("thumbs.aan", mirror.seal(key, gzip.compress(thumb), "thumbs"), root, names["thumbs.aan"])
         with pg.expect_navigation():
             menu(pg, "Get the latest sync")
         pg.wait_for_function("document.querySelector('img.thumb')?.naturalWidth > 0")
         pg.locator(".result").first.click()
-        pg.get_by_role("heading", name="Criteria for Health Restoration").wait_for()
+        pg.get_by_role("heading", name=heading, exact=True).wait_for()
         assert pg.get_by_role("row").filter(has_text="Sample measure").get_by_role("cell", name="0", exact=True).is_visible()
         pg.wait_for_function("document.querySelector('img.p-photo')?.naturalWidth > 0")
         pg.get_by_role("link", name="Patient photo").click()

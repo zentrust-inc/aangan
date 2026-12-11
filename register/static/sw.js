@@ -287,6 +287,7 @@ async function answer(req, url, clientId, skipId) {
     }
     if (parts[1] === "patient" && IX.patients[parts[2]]) {
       const d = Object.assign({}, IX.patients[parts[2]]);
+      d.criteria_heading = IX.criteria_heading;
       d.pending = await pendingFor(d.patient.key);
       return json(d);
     }

@@ -27,6 +27,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import clinic
+
 KEY_FILE = "clinic-key.json"
 CLIENT_FILE = "google-client.json"
 TOKEN_FILE = "google-token.json"
@@ -496,6 +498,9 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
                  "api": api_fn(con) if api_fn else {}, "outbox": m["folders"]["outbox"], "taken_in": _taken(con)}
         if thumbnail_digest:
             index["thumbs_digest"] = thumbnail_digest
+        heading = clinic.CRITERIA_HEADING or previous.get("criteria_heading")
+        if isinstance(heading, str) and heading.strip() and any(page.get("criteria") for page in pages.values()):
+            index["criteria_heading"] = heading.strip()[:100]
         blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
         m["folders"]["index"] = drive.put("index.aan", blob, root, m["folders"].get("index"))
         m["legacy_clinic_views"] = any(page.get("criteria") or page.get("photos") or page.get("docs") for page in pages.values())

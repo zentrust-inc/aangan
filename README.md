@@ -151,6 +151,10 @@ Set up once:
 Then click **Sync now** before shutting down. The first sync sends every paper once and takes long; later ones send
 only the day's new papers.
 
+For historical criteria already in a clinic copy, the clinic can set an optional
+`criteria_heading` in its local `config.ini`. Sync sends it inside the encrypted index.
+Copies without a supplied heading show “Recorded criteria.”
+
 **Phones and notebooks**: after the first sync, open `clinic.abhilekh.org/remote/` on the phone, install it, and scan the code
 from Sync → **Show the code to add a phone**. The phone reads the locked copy with its own PIN, and what is saved on
 it reaches the PC at the next Sync. The phone signs in to Google through that site's own Google client; it can open

@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fixtures import make_jpg, seed_clinic  # noqa: E402
-from register import db, mirror, server  # noqa: E402
+from register import clinic as clinic_settings, db, mirror, server  # noqa: E402
 
 
 class FakeDrive:
@@ -164,7 +164,7 @@ def test_index_carries_search_lines_but_not_the_lab_test_lines(clinic):
     assert "thumbs.aan" not in names and "thumbs_digest" not in index
 
 
-def test_desktop_upgrade_preserves_legacy_clinic_views(clinic):
+def test_desktop_upgrade_preserves_legacy_clinic_views(clinic, monkeypatch):
     drive = FakeDrive()
     assert _sync(clinic, drive)["patients"]
     key = mirror.load_key(clinic["data_dir"])
@@ -175,6 +175,7 @@ def test_desktop_upgrade_preserves_legacy_clinic_views(clinic):
     criteria = [{"name": "Sample value", "values": {"2026-12-05": 0}}]
     page.update(criteria=criteria, dates=["2026-12-05"], photos=[81], docs=[{"id": 17, "name": "Sample paper"}])
     old["thumbs_digest"] = "sample-digest"
+    old["criteria_heading"] = "Imported sample measures"
     root = manifest["folders"]["root"]
     for ref, blob in (("photo:81", b"sample-photo"), ("doc:17", b"sample-paper")):
         old["files"][ref] = drive.put(ref + ".aan", mirror.seal(key, blob, ref), root)
@@ -184,7 +185,9 @@ def test_desktop_upgrade_preserves_legacy_clinic_views(clinic):
     manifest.pop("legacy_clinic_views")
     mirror._save_manifest(clinic["data_dir"], manifest)
 
-    for _ in range(2):
+    for configured, expected in (("", "Imported sample measures"), ("Sample recovery measures", "Sample recovery measures"),
+                                 ("", "Sample recovery measures")):
+        monkeypatch.setattr(clinic_settings, "CRITERIA_HEADING", configured)
         assert _sync(clinic, drive)["patients"]
         updated = json.loads(gzip.decompress(mirror.unseal(key, drive.get(index_id), "index")))
         carried = updated["patients"][patient_id]
@@ -192,6 +195,7 @@ def test_desktop_upgrade_preserves_legacy_clinic_views(clinic):
         assert carried["criteria_dates"] == ["2026-12-05"]
         assert carried["docs"] == page["docs"]
         assert updated["thumbs_digest"] == old["thumbs_digest"]
+        assert updated["criteria_heading"] == expected
         assert updated["files"]["photo:81"] == old["files"]["photo:81"]
         assert updated["files"]["doc:17"] == old["files"]["doc:17"]
         assert "photo:444" not in updated["files"]
