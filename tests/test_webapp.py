@@ -304,6 +304,16 @@ def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
         pg.get_by_role("link", name="Patient photo").click()
         pg.frame_locator("iframe.viewer-frame").locator("img").wait_for()
         pg.get_by_role("button", name="← Back", exact=True).click()
+
+        # The provider publishes a newer index before publishing its thumbnail pack.
+        index["criteria_heading"] = "An incomplete new copy"
+        index["thumbs_digest"] = "0" * 64
+        drive.put("index.aan", mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index"),
+                  root, names["index.aan"])
+        menu(pg, "Get the latest sync")
+        pg.get_by_text("The new thumbnails are still arriving.", exact=False).wait_for()
+        assert pg.get_by_role("heading", name=heading, exact=True).is_visible()
+        assert pg.locator("img.p-photo").evaluate("(image) => image.naturalWidth > 0")
         menu(pg, "Lock")
         pg.wait_for_url("**/remote/")
         assert pg.evaluate("fetch('/photo/81').then((response) => response.status)") == 401
@@ -1205,3 +1215,40 @@ def test_owner_writes_nepali_choices_a_limit_and_clearing_choices(tmp_path):
         httpd.server_close()
         con.close()
         formdefs.load(db.connect(":memory:"))
+
+
+def test_owner_previews_sync_without_writing_to_the_mirror(synced, tmp_path, monkeypatch):
+    from register import accounts, db
+
+    drive = synced["drive"]
+    previous = dict(drive.files)
+    before = list(drive.puts)
+    drive.has_client = True
+    monkeypatch.setattr(mirror, "Drive", lambda directory: drive)
+    path = synced["dbp"]
+    con = db.connect(path)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE owner", "pin": "483027"})
+    docs = os.path.join(os.path.dirname(path), "documents")
+    handler = server.make_handler(con, threading.Lock(), docs, path, require_accounts=True)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/#sync")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_role("button", name="Preview Sync", exact=True).click()
+            page.get_by_text("Papers and photos: 1 already uploaded, 0 to upload, 0 missing.", exact=False).wait_for()
+            assert drive.files == previous and drive.puts == before
+            for width in (1280, 390):
+                page.set_viewport_size({"width": width, "height": 880})
+                page.get_by_role("button", name="Preview Sync").scroll_into_view_if_needed()
+                page.screenshot(path=tmp_path / f"sync-preview-{width}.png")
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()

@@ -323,6 +323,22 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             url = urllib.parse.urlparse(self.path)
             qs = urllib.parse.parse_qs(url.query)
             parts = [p for p in url.path.split("/") if p]
+            if parts == ["api", "mirror", "preview"] and db_path and data_dir:
+                with lock:
+                    _, allowed = self._authorize(parts)
+                    if not allowed:
+                        return
+                    if mirror.STATUS.as_dict()["state"] == "running":
+                        return self._json({"errors": ["Wait for the current Sync to finish."]}, 409)
+                drive = mirror.Drive(data_dir)
+                if not drive.connected:
+                    return self._json({"errors": ["Connect Google Drive first."]}, 400)
+                try:
+                    return self._json(mirror.preview(db_path, drive, patient,
+                                                     lambda c, pid, d: mirror_files(c, pid, d, docs_dir)))
+                except (OSError, ValueError, mirror.DriveError, sqlite3.Error) as exc:
+                    message = str(exc) if isinstance(exc, mirror.DriveError) else "The Sync preview could not be made."
+                    return self._json({"errors": [message]}, 400)
             with lock:
                 if not parts:
                     return self._file(os.path.join(STATIC, "index.html"))

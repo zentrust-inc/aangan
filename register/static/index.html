@@ -1713,12 +1713,31 @@ async function showSync() {
     const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
     const running = d.state === "running";
+    const preview = el("div", { role: "status", class: "muted" });
+    const previewButton = el("button", { class: "btn", type: "button", disabled: running, onclick: async () => {
+      previewButton.disabled = true;
+      preview.textContent = "Checking what Sync will send…";
+      try {
+        const result = await api("/api/mirror/preview");
+        if (!result.ok) {
+          preview.textContent = (result.data.errors || ["The Sync preview could not be made."]).join(" ");
+          return;
+        }
+        const counts = result.data;
+        preview.textContent = "Papers and photos: " + counts.reuse + " already uploaded, " +
+          counts.upload + " to upload, " + counts.missing + " missing." +
+          (counts.missing ? " Sync keeps the previous copy until the missing files are available." :
+            " A changed register also sends an encrypted backup and index.");
+      } catch (error) { preview.textContent = "The Sync preview could not be made."; }
+      finally { previewButton.disabled = false; }
+    } }, "Preview Sync");
     secs.push(el("section", {}, el("h2", {}, "Sync now ", el("span", { class: "muted" }, "सिङ्क")),
       el("div", { class: "muted" }, `Last synced: ${d.synced_at ? fmtDate(d.synced_at.slice(0, 10)) + " " + d.synced_at.slice(11, 16) : "never"}. ` +
         "Sends a locked copy of the register and today's new papers. The first time it sends every paper once and takes long: leave the PC on."),
       running || d.state === "done" || d.state === "error" ? el("div", {}, el("div", {}, d.message + (running && d.total ? ` · ${d.done} of ${d.total}` : "")), bar) : null,
       d.error ? el("div", { class: "errors" }, d.error) : null,
       el("div", { id: "phonewait", class: "muted" }),
+      previewButton, preview,
       el("button", { class: "btn primary", type: "button", disabled: running, onclick: async () => {
         await api("/api/mirror/sync", {}); showSync(); } }, running ? "Syncing…" : "Sync now")));
     const held = (await api("/api/outbox/held")).data || [];

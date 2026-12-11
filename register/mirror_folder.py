@@ -4,6 +4,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 class Folder:
+    unique_backup_names = True
+
     def __init__(self, path):
         self.root = Path(path).resolve()
         self.connected = self.root.is_dir()
@@ -16,6 +18,10 @@ class Folder:
 
     def exists(self, ref):
         return self._path(ref).exists()
+
+    def find_folder(self, name, parent=None):
+        ref = f"{parent}/{name}" if parent else name
+        return ref if self._path(ref).is_dir() else None
 
     def folder(self, name, parent=None):
         ref = f"{parent}/{name}" if parent else name

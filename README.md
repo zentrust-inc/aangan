@@ -148,8 +148,10 @@ Set up once:
 4. Sync → **Show and print the recovery key**; keep the paper at home. The clinic key itself is `clinic-key.json`
    in the register folder and never leaves the PC except to the phones you add.
 
-Then click **Sync now** before shutting down. The first sync sends every paper once and takes long; later ones send
-only the day's new papers.
+Choose **Preview Sync** to see how many papers and photos can be reused, need an upload, or are missing.
+Then click **Sync now** before shutting down. The first sync can take a while. Later runs reuse matching
+encrypted files, even if the register folder moved. An unchanged copy does not need another upload.
+If a file is missing or the upload stops, Sync keeps the previous complete index and backup.
 
 For historical criteria already in a clinic copy, the clinic can set an optional
 `criteria_heading` in its local `config.ini`. Sync sends it inside the encrypted index.
