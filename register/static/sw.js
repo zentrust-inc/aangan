@@ -11,14 +11,13 @@
  * it in on manual Sync, through its own saving code. Until then the patient's page lists it as waiting.
  *
  * The live demo: the same screens at /demo/app/. Their requests go to the open demo page (demo/bridge.js), which runs
- * Aangan's own Python in this browser with a made-up clinic. A browser that never received a clinic's copy is
- * sent to the demo's sign-in page (/demo/); the phone's set-up screen is at /remote/.
+ * Aangan's own Python in this browser with a made-up clinic. Visitors without a clinic copy choose at /welcome/.
  */
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-25";
-const SHELL_FILES = ["/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
+const SHELL = "aangan-shell-27";
+const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -287,7 +286,7 @@ async function answer(req, url, clientId, skipId) {
   }
   if (await fromDemo(clientId)) return demoAnswer(req, url, clientId);
   if (!IX && !(await AL.store.get("index"))) {  // never received a clinic's copy
-    if (req.mode === "navigate" && !["page", "photo", "doc"].includes(parts[0])) return Response.redirect("/demo/", 302);
+    if (req.mode === "navigate" && !["page", "photo", "doc"].includes(parts[0])) return Response.redirect("/welcome/?launch", 302);
     return demoAnswer(req, url, clientId);       // e.g. a demo paper opened in a new tab
   }
   if (!(await ready(clientId, skipId))) {
@@ -384,6 +383,10 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;                     // Google: never touched here
   const p = url.pathname;
+  if (e.request.mode === "navigate" && p === "/welcome/") {
+    e.respondWith(fetch(e.request).catch(() => caches.match("/welcome/")));
+    return;
+  }
   const ours = p.startsWith("/api/") || /^\/(page|photo|doc)\//.test(p) ||
     (e.request.mode === "navigate" && (p === "/" || p === "/index.html" || isDemoApp(e.request.url)));
   if (ours) {
