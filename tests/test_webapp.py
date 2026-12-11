@@ -162,6 +162,46 @@ def enrol(pg, url, key, code=None):
     pg.wait_for_selector("#q")
 
 
+def test_public_root_offers_login_and_demo(synced, tmp_path):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        page = browser.new_page()
+        page.add_init_script("window.AANGAN_FORCE_REMOTE = true;")
+        url = synced["url"]
+        page.goto(url)
+        page.wait_for_url("**/welcome/?launch")
+        for width in (1280, 390):
+            page.set_viewport_size({"width": width, "height": 850})
+            page.screenshot(path=tmp_path / f"clinic-entry-{width}.png")
+        page.get_by_role("link", name="Demo", exact=True).click()
+        page.wait_for_url("**/demo/")
+        page.get_by_role("heading", name="Demo accounts", exact=True).wait_for()
+        page.goto(url)
+        page.get_by_role("link", name="Clinic login", exact=True).click()
+        page.wait_for_url("**/remote/")
+        page.get_by_role("heading", name="Welcome", exact=True).wait_for()
+        page.goto(url)  # /remote/ installed the shared worker, but this device still has no clinic copy.
+        page.get_by_role("link", name="Clinic login", exact=True).wait_for()
+        browser.close()
+
+
+@pytest.mark.parametrize("standalone", [
+    "Object.defineProperty(navigator, 'standalone', {value:true});",
+    """const match = window.matchMedia.bind(window);
+       window.matchMedia = query => query === '(display-mode: standalone)' ? {matches:true} : match(query);""",
+])
+def test_legacy_clinic_shortcut_goes_to_login(synced, standalone):
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": 390, "height": 850})
+        page.add_init_script("window.AANGAN_FORCE_REMOTE = true; " + standalone)
+        for _ in range(2):  # first launch without a worker, then with the installed worker
+            page.goto(synced["url"])
+            page.wait_for_url("**/remote/")
+            page.get_by_role("heading", name="Welcome", exact=True).wait_for()
+        browser.close()
+
+
 def test_production_owner_builds_and_publishes_a_clinic_form(tmp_path):
     from register import db
     dbp = str(tmp_path / "register.db")
@@ -1432,8 +1472,8 @@ def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch
         con.close()
 
 
-@pytest.mark.parametrize("synced", ["doctor"], indirect=True)
-def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
+@pytest.mark.parametrize("synced", ["doctor", "owner"], indirect=True)
+def test_remote_clinician_queues_signature_and_paper(synced, tmp_path):
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
         ctx = browser.new_context(viewport={"width": 1280, "height": 900})
