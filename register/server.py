@@ -198,7 +198,7 @@ def read_api_all(con: sqlite3.Connection) -> dict:
     out["remote_grants"] = remote_access.grants(con)
     out["/api/reports/questions"] = reports.questions(con)
     out["report_data"] = reports.snapshot(con)
-    names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report"}
+    names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report", "story"}
     for n in sorted(names):
         f = dic.form(n)
         if f:

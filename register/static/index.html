@@ -927,7 +927,7 @@ function waitingViews(d, id) {
   if (d.pending && d.pending.length) out.push(el("div", { class: "waiting" },
     el("b", {}, "Waiting for the clinic PC"), el("span", { class: "muted" }, " · saved on this device and taken in at the next Sync"),
     el("ul", {}, ...d.pending.map((x) => el("li", {}, pendingWords(x), el("span", { class: "muted" },
-      ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · not sent yet: sign in to Google"}`))))));
+      ` · ${x.entered_by}, ${x.made_at.replace("T", " ").slice(0, 16)}${x.sent ? "" : " · saved here, waiting to send"}`))))));
   if (d.phone_held && d.phone_held.length) out.push(el("div", { class: "held" },
     el("b", {}, "Changes from the phone not applied"), el("span", { class: "muted" }, " · the clinic PC's record was kept"),
     ...d.phone_held.map((x) => el("div", { style: "margin-top:6px" },
@@ -1420,6 +1420,7 @@ function allergyLine(m) {
 
 function storyView(st, d, id, reload) {
   if (!st) return null;
+  const canEditStory = clinician() && canRegister();
   const yr = (x) => !x ? "" : x.year ? (x.about ? "about " : "") + x.year : (x.text || "");
   const holder = el("div");
   const ans = (CONCEPTS.condition || {}).answers || [];
@@ -1467,14 +1468,14 @@ function storyView(st, d, id, reload) {
       el("td", {}, ...changes),
       el("td", {}, ...r.now.map((m) => el("div", {}, m.medicine, m.dose ? el("span", { class: "muted" }, " " + m.dose) : "")),
         r.now.length || r.now_basis ? el("div", { class: "muted story-src" }, r.now_basis) : null),
-      el("td", {}, r.key === "antiplatelet" || !clinician() ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
+      el("td", {}, r.key === "antiplatelet" || !canEditStory ? null : el("button", { class: "btn small", type: "button", onclick: () => editor(r) }, "Correct"),
         r.corrected ? el("div", { class: "muted story-src" }, `corrected ${fmtDate(r.corrected.date)} · ${r.corrected.by || ""}`) : null));
   });
   const table = rows.length ? el("div", { class: "scroll" }, el("table", { class: "story" },
     el("thead", {}, el("tr", {}, ...["Condition", "Known since", "First medicine", "What changed", "Taking now", ""].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...rows))) : el("div", { class: "muted" }, "Nothing written yet about long-term conditions.");
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Story so far ", el("span", { class: "muted" }, "अहिलेसम्मको यात्रा")),
-    clinician() ? el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition") : null),
+    canEditStory ? el("button", { class: "btn small", type: "button", onclick: () => editor(null) }, "+ Add condition") : null),
     holder, table);
 }
 

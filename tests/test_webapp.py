@@ -1379,6 +1379,10 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
         })
         page.get_by_role("button", name="Save paper", exact=True).click()
         page.get_by_text("Paper: Lab report, 1 page", exact=False).wait_for()
+        page.get_by_role("button", name="+ Add condition", exact=True).click()
+        page.locator(".story-edit select").select_option("High blood pressure")
+        page.locator(".story-edit").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Story: a condition", exact=False).wait_for()
         envelopes = page.evaluate("""async () => {
           const key = await AL.unlock('2468');
           const names = (await AL.store.keys()).filter((k) => k.startsWith('out:'));
@@ -1387,7 +1391,7 @@ def test_remote_doctor_queues_signature_and_paper(synced, tmp_path):
         from register import db, remote_access
         with db.connect(synced["dbp"]) as con:
             notes = [remote_access.verified_note(con, e) for e in envelopes]
-            assert {n["path"].split("/")[-1] for n, _ in notes} == {"document", "sign"}
+            assert {n["path"].split("/")[-1] for n, _ in notes} == {"document", "encounter", "sign"}
             assert all(actor["display_name"] == "Test Clinician" for _, actor in notes)
             for note, actor in notes:
                 result = outbox_mod.apply_note(con, note, str(tmp_path / "documents"), actor=actor)
