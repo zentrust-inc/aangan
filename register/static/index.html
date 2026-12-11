@@ -22,6 +22,7 @@ if (window.DEMO) {
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/demo/?back"); }
   else document.write('<script src="/demo/accounts.js"><\/script><script src="/demo/bridge.js"><\/script>');
 } else if (window.REMOTE) {
+  document.querySelector('link[rel="manifest"]').href = "/remote/manifest.webmanifest";
   document.documentElement.classList.add("remote");
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/demo/"); }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
