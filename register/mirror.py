@@ -353,6 +353,22 @@ def outbox_folder(data_dir: str) -> str | None:
     return _manifest(data_dir)["folders"].get("outbox")
 
 
+def thumbnail(data: bytes, size: int = 96) -> bytes | None:
+    """A small square photo for the search list (a few KB)."""
+    try:
+        import io
+
+        from PIL import Image, ImageOps
+
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+        im = ImageOps.fit(im, (size, size))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=70, optimize=True)
+        return out.getvalue()
+    except Exception:  # an unreadable photo simply has no thumbnail
+        return None
+
+
 def _read_paper(path):
     with open(path, "rb") as paper:
         return paper.read()
@@ -431,13 +447,24 @@ def _attachments(con, data_dir, patient_fn, files_fn):
     return pages, todo, [sha for sha, _ in papers]
 
 
-def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
+def _plan(drive, key, manifest, prior, contents, inventory, pages, todo, thumbnail_data=None, prior_paths=None):
     names = dict(inventory)
     by_name = {}
     for fid, name in inventory:
         by_name.setdefault(name, []).append(fid)
     pending, by_ref, reused, missing = {}, {}, {}, set()
+    thumbnail_patients = {
+        f"photo:{page['photos'][0]}": pid for pid, page in pages.items() if page.get("photos")
+    } if thumbnail_data is not None else {}
     for ref, identity, load in todo:
+        old_objects = []
+        if key and identity.startswith(("photo:", "doc:")):
+            old_objects.append(object_id(key, identity))
+            if prior_paths and ref in prior_paths:
+                kind, _ = identity.split(":", 1)
+                _, size, timestamp = identity.rsplit(":", 2)
+                old_objects.extend(object_id(key, f"{kind}:{path}:{size}:{timestamp}")
+                                   for path in sorted(prior_paths[ref]))
         # Modern papers already have a verified content digest. Older callers may use a path in identity.
         local = None
         if identity.startswith("page:"):
@@ -450,6 +477,12 @@ def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
             if local is None:
                 missing.add(ref)
                 continue
+            if ref in thumbnail_patients:
+                small = thumbnail(local)
+                if not small:
+                    missing.add(ref)
+                    continue
+                thumbnail_data[thumbnail_patients[ref]] = base64.b64encode(small).decode("ascii")
             digest = hashlib.sha256(local).hexdigest()
             identity = "content:" + digest
         oid = object_id(key, identity) if key else identity
@@ -461,9 +494,20 @@ def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
             reused[oid] = fid
             continue
 
+        # Earlier desktop versions recorded completed uploads by path, size and modification time.
+        # Reuse that same authenticated object when the original source still has that identity.
+        if old_objects:
+            current_path_oid = old_objects[0]
+            legacy_file = manifest["files"].get(current_path_oid)
+            if names.get(legacy_file) == current_path_oid + ".aan":
+                reused[oid] = legacy_file
+                continue
+
         # An interrupted upload may have reached Drive before the manifest was saved. Older
         # indexes may also point to the same bytes under a path-based encrypted object name.
-        candidates = by_name.get(oid + ".aan", [])
+        candidates = [*by_name.get(oid + ".aan", [])]
+        for old_object in old_objects:
+            candidates.extend(by_name.get(old_object + ".aan", []))
         ancestor = prior.get("files", {}).get(ref)
         if not identity.startswith("page:") and isinstance(ancestor, str) and ancestor in names:
             candidates = [*candidates, ancestor]
@@ -500,7 +544,7 @@ def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
         if ref not in by_ref and fid not in names:
             missing.add(ref)
     if thumbnail_digest and legacy_refs:
-        thumb_id = _named(contents, "thumbs.aan")
+        thumb_id = _named(contents, prior.get("thumbs_file", "thumbs.aan"))
         if not thumb_id:
             missing.add("thumbs")
         else:
@@ -518,6 +562,7 @@ def _plan(drive, key, manifest, prior, contents, inventory, pages, todo):
 
 
 def preview(db_path, drive, patient_fn, files_fn):
+    from . import legacy_views
     data_dir = os.path.dirname(os.path.abspath(db_path))
     manifest = _manifest(data_dir, drive)
     key = load_key(data_dir, make=False)
@@ -526,7 +571,8 @@ def preview(db_path, drive, patient_fn, files_fn):
         con.row_factory = sqlite3.Row
         con.execute("BEGIN")
         pages, todo, _ = _attachments(con, data_dir, patient_fn, files_fn)
-        return _plan(drive, key, manifest, prior, contents, inventory, pages, todo)[0]
+        aliases = legacy_views.prior_paths(data_dir, con) if legacy_views.available(con) else None
+        return _plan(drive, key, manifest, prior, contents, inventory, pages, todo, prior_paths=aliases)[0]
 
 
 def _register_digest(snapshot, key):
@@ -553,6 +599,7 @@ def _same_index(old, new):
 def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, search_fn=None,
          api_fn=None, take_in_fn=None, *, isolated_root=None, key=None) -> dict:
     """Publish the new index only once its paper files and recoverable register are ready."""
+    from . import legacy_views
     data_dir = os.path.dirname(os.path.abspath(db_path))
     isolated = isolated_root is not None
     if isolated:
@@ -598,7 +645,19 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
                 search = search_fn(snapshot) if search_fn else {}
                 api = api_fn(snapshot) if api_fn else {}
                 taken = _taken(snapshot)
-            stats, reused, pending, by_ref, refs, thumbs = _plan(drive, key, manifest, prior, contents, inventory, pages, todo)
+                legacy = legacy_views.available(snapshot)
+                aliases = legacy_views.prior_paths(data_dir, snapshot) if legacy else None
+            thumbnails = {} if legacy else None
+            stats, reused, pending, by_ref, refs, thumbs = _plan(
+                drive, key, manifest, prior, contents, inventory, pages, todo,
+                thumbnail_data=thumbnails, prior_paths=aliases,
+            )
+            thumbnail_bytes = json.dumps(thumbnails, sort_keys=True).encode() if thumbnails else None
+            thumbnail_name = prior.get("thumbs_file")
+            if thumbnail_bytes:
+                thumbs = hashlib.sha256(thumbnail_bytes).hexdigest()
+                thumbnail_name = "thumbs-" + object_id(key, "thumbs:" + thumbs) + ".aan"
+            thumbnail_ready = not thumbnail_bytes or _named(contents, thumbnail_name) is not None
             if stats["missing"]:
                 raise DriveError("Some files for this mirror are missing or changed. The last complete cloud copy was kept.")
             manifest["files"].update(reused)
@@ -621,10 +680,15 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
                      **({"transport": "folder"} if _suffix(drive) else {})}
             if thumbs:
                 index["thumbs_digest"] = thumbs
+                if thumbnail_name:
+                    index["thumbs_file"] = thumbnail_name
             heading = clinic.CRITERIA_HEADING or prior.get("criteria_heading")
+            if not heading and legacy:
+                heading = "Criteria for Health Restoration"
             if isinstance(heading, str) and heading.strip() and any(page.get("criteria") for page in pages.values()):
                 index["criteria_heading"] = heading.strip()[:100]
-            if not pending and old_backup and _same_index(prior, index) and drive.exists(old_backup):
+            if (not pending and old_backup and thumbnail_ready and _same_index(prior, index)
+                    and drive.exists(old_backup)):
                 folders["index"], folders["db"] = index_id, old_backup
                 remember()
                 status.set(state="done", message="The cloud copy is current. No files were uploaded.", done=0, total=0)
@@ -635,6 +699,9 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
                            else "register.db.aan")
             new_backup = drive.put(backup_name, seal(key, gzip.compress(snap.read_bytes(), 6), "register.db"), root)
             recovery["db"] = new_backup
+            if not thumbnail_ready:
+                status.set(message="Publishing the encrypted thumbnails")
+                drive.put(thumbnail_name, seal(key, gzip.compress(thumbnail_bytes, 6), "thumbs"), root)
             status.set(message="Publishing the complete copy")
             blob = seal(key, gzip.compress(json.dumps(index, ensure_ascii=False, default=str).encode(), 6), "index")
             # A provider may accept a write even when the response is lost. Keep both backups in that case.

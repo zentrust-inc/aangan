@@ -153,9 +153,10 @@ Then click **Sync now** before shutting down. The first sync can take a while. L
 encrypted files, even if the register folder moved. An unchanged copy does not need another upload.
 If a file is missing or the upload stops, Sync keeps the previous complete index and backup.
 
-For historical criteria already in a clinic copy, the clinic can set an optional
-`criteria_heading` in its local `config.ini`. Sync sends it inside the encrypted index.
-Copies without a supplied heading show “Recorded criteria.”
+Aangan recognizes older Excel registers automatically. It shows the original history, photos,
+earlier papers, and Criteria for Health Restoration on the clinic PC and includes them in the
+encrypted copy on the next successful Sync. Keep the original photo and paper folders available
+to the clinic PC. Clinics can set their own `criteria_heading` in `config.ini`.
 
 **Working away**: on the clinic PC, open **Sync → Show the device code**, choose a clinic account, and click **Sync now**
 to publish that account's access. Open `clinic.abhilekh.org/remote/` on the other device and scan or type the device code.

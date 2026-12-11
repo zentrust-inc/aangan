@@ -31,7 +31,7 @@ from . import remote_access
 from . import reports
 from . import restore
 from . import saving
-from . import clinic
+from . import clinic, legacy_views
 from . import snap
 from . import story
 from . import version
@@ -80,7 +80,7 @@ def patient(con: sqlite3.Connection, pid: int) -> dict | None:
         "SELECT kind, detail, patient_ids FROM review WHERE ','||patient_ids||',' LIKE ?", (f"%,{pid},%",))]
     reg = con.execute("SELECT clinic_id FROM registry WHERE key=?", (p["key"],)).fetchone()
     meds = entries.medicine_timeline(con, p["key"])
-    return {"patient": dict(p), "dates": dates, "labs": rows, "review": review,
+    page = {"patient": dict(p), "dates": dates, "labs": rows, "review": review,
             "clinic_id": reg["clinic_id"] if reg else None,
             "encounters": [e for e in entries.encounters_for(con, p["key"]) if e["form"] != "story"],
             "changes": entries.history_of_changes(con, p["key"]),
@@ -89,6 +89,7 @@ def patient(con: sqlite3.Connection, pid: int) -> dict | None:
             "documents": documents.for_patient(con, p["key"]),
             "shared_records": abhilekh_share.for_patient(con, p["key"]),
             "phone_held": outbox.held_for(con, p["key"])}
+    return legacy_views.add_view(con, pid, page) if legacy_views.available(con) else page
 
 
 def blank_patient(con: sqlite3.Connection) -> dict:
@@ -102,7 +103,7 @@ def blank_patient(con: sqlite3.Connection) -> dict:
 
 def mirror_files(con: sqlite3.Connection, pid: int, data: dict, docs_dir: str | None) -> list:
     """The papers a patient's page names, for the mirror: (ref, identity, loader)."""
-    out = []
+    out = list(legacy_views.media(con, data)) if "photos" in data else []
 
     def stamp(path):
         try:
@@ -355,7 +356,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if parts == ["api", "session"]:
                     return self._json(self._session())
                 actor = None
-                if (parts[0] in {"api", "page", "enrol", "recovery-key", "oauth2callback"}
+                if (parts[0] in {"api", "page", "photo", "doc", "enrol", "recovery-key", "oauth2callback"}
                         and parts not in (["api", "alive"], ["api", "bs-calendar"])):
                     actor, allowed = self._authorize(parts)
                     if not allowed:
@@ -370,7 +371,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if len(parts) == 2 and parts[0] == "api" and parts[1] in READ_API:
                     return self._json(READ_API[parts[1]](con))
                 if parts == ["api", "search"]:
-                    return self._json(search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0]))
+                    matches = search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0])
+                    return self._json(legacy_views.search_photos(con, matches) if legacy_views.available(con) else matches)
                 if parts == ["api", "reports", "questions"]:
                     return self._json(reports.questions(con))
                 if parts in (["api", "reports", "run"], ["api", "reports", "csv"]):
@@ -472,6 +474,18 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if len(parts) == 2 and parts[0] == "page" and parts[1].isdigit() and docs_dir:
                     r = con.execute("SELECT sha256, mime FROM document_pages WHERE id=?", (int(parts[1]),)).fetchone()
                     return self._file(documents.page_path(docs_dir, r["sha256"], r["mime"]) if r else None)
+                if (len(parts) == 2 and parts[0] in {"photo", "doc"} and parts[1].isdigit()
+                        and legacy_views.available(con)):
+                    is_photo = parts[0] == "photo"
+                    table = "photos" if is_photo else "docs"
+                    row = con.execute(f"SELECT path FROM {table} WHERE id=?", (int(parts[1]),)).fetchone()
+                    if not is_photo:
+                        return self._file(row[0] if row else None)
+                    image = legacy_views.photo_at(row[0]) if row else None
+                    if image and "s" in qs:
+                        small = mirror.thumbnail(image[0])
+                        image = (small, "image/jpeg") if small else None
+                    return self._send(200, *image) if image else self._send(404, b"not found", "text/plain")
                 # the app's own files (icons, manifest, the phone's helpers): served here too, though only phones use them
                 path = os.path.normpath(os.path.join(STATIC, *parts))
                 if path.startswith(STATIC + os.sep) and os.path.isfile(path):

@@ -148,7 +148,7 @@ var AD = (function () {
       const cached = await AL.store.get("thumbs");
       let ready = cached?.digest === index.thumbs_digest;
       try {
-        const thumbnails = await api.drive.byName("thumbs.aan");
+        const thumbnails = await api.drive.byName(index.thumbs_file || "thumbs.aan");
         if (thumbnails) {
           const bytes = await AL.gunzip(await AL.unseal(key, thumbnails, "thumbs"));
           const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
