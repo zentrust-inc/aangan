@@ -15,7 +15,7 @@
 // There, a service worker answers every request these screens make (register/static/sw.js); things that only the
 // clinic PC can do are hidden (class "pc-only").
 // At /demo/app/ the same screens are the live demo: Aangan's own Python runs in the browser with a made-up clinic
-// (register/static/demo/). A browser that has not set up a clinic's phone copy goes to the demo's sign-in page.
+// (register/static/demo/). Visitors without the clinic copy start at the choice between clinic login and the demo.
 window.DEMO = /^\/demo\/app(\/|$)/.test(location.pathname);
 window.REMOTE = !window.DEMO && (location.hostname === "clinic.abhilekh.org" || !!window.AANGAN_FORCE_REMOTE);
 if (window.DEMO) {
@@ -23,7 +23,7 @@ if (window.DEMO) {
   else document.write('<script src="/demo/accounts.js"><\/script><script src="/demo/bridge.js"><\/script>');
 } else if (window.REMOTE) {
   document.documentElement.classList.add("remote");
-  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/demo/"); }
+  if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/welcome/?launch"); }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
 }
 </script>
