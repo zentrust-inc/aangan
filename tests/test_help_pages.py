@@ -91,3 +91,24 @@ def test_every_bold_button_name_is_still_on_a_screen():
         for label in set(re.findall(r"\*\*(.+?)\*\*", body)):
             bare = label.removeprefix("+ ").removeprefix("← ")
             assert label in source or bare in source, f"{path.name}: **{label}** is not on any screen"
+
+
+def test_screen_texts_and_first_day_guide_live_here_and_give_no_advice():
+    screens = json.loads((HELP / "screens.json").read_text(encoding="utf-8"))["screens"]
+    for key in ("signin", "search", "p", "new", "form", "account", "sync", "help"):
+        assert screens[key]["ne"] and screens[key]["en"], key
+    guide = json.loads((HELP / "first-day.json").read_text(encoding="utf-8"))
+    assert len(guide["steps"]) == 7
+    texts = [t for s in screens.values() for t in s.values()] + [x for s in guide["steps"] for x in s.values()]
+    for text in texts:
+        assert not ADVICE.search(text), text
+    used = {s.strip() for p in pages() for s in parse(p)[0]["screens"].split(",")}
+    assert used <= screens.keys(), used - screens.keys()
+
+
+def test_the_app_keeps_no_help_text_of_its_own_and_caches_every_help_file():
+    code = (ROOT / "register/static/screen-help.js").read_text(encoding="utf-8")
+    assert "SCREEN_HELP" not in code and "FIRST_DAY" not in code
+    worker = (ROOT / "register/static/sw.js").read_text(encoding="utf-8")
+    for name in ["index.json", "screens.json", "first-day.json", *(p.name for p in pages())]:
+        assert f'"/help/{name}"' in worker, name

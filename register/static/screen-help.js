@@ -1,66 +1,184 @@
-/* Plain-language help for the Aangan screens. Nepali copy awaits native review. */
+/* Help inside Aangan (C4). Every word of help lives in /help/: the task pages (*.md, listed in index.json), the
+   two-line text of each screen's Help panel (screens.json) and the first-day guide (first-day.json). This file only
+   shows them. It works offline: the service worker keeps /help/ with the app's other files.
+   The pages are rendered by a tiny renderer that knows only headings, lists, bold and paragraphs. Every word is
+   added as plain text, so nothing in a help file can become HTML. Nepali copy awaits native review. */
 "use strict";
 
-const SCREEN_HELP = {
-  signin: ["Sign in with your username and PIN. On a new PC, the clinic owner creates the first account.",
-    "आफ्नो प्रयोगकर्ता नाम र पिन राखेर प्रवेश गर्नुहोस्। नयाँ कम्प्युटरमा क्लिनिकका मालिकले पहिलो खाता बनाउनुहुन्छ।"],
-  search: ["Find a patient by name, phone or clinic number. Open a result to see the register entry.",
-    "नाम, फोन वा क्लिनिक नम्बरबाट बिरामी खोज्नुहोस्। अभिलेख हेर्न खोजीको नतिजा खोल्नुहोस्।"],
-  p: ["Use the patient page to find visits and papers already in the register. Open a visit to see what was recorded.",
-    "बिरामीको पानामा पहिलेका भेट र कागजात खोज्नुहोस्। लेखिएको विवरण हेर्न भेट खोल्नुहोस्।"],
-  new: ["Choose a form to register a new patient. Search for the patient first to find any existing record.",
-    "नयाँ बिरामी दर्ता गर्न फाराम छान्नुहोस्। पहिले दर्ता भएको छ कि भनेर खोज्नुहोस्।"],
-  form: ["Fill in the details for this visit and choose Save. The form shows the questions the clinic uses.",
-    "यो भेटको विवरण भरेर सेभ गर्नुहोस्। फाराममा क्लिनिकले प्रयोग गर्ने प्रश्नहरू देखिन्छन्।"],
-  print: ["Review the visit page, then choose Print or save as PDF. Your browser opens the print options.",
-    "भेटको पाना हेरेर प्रिन्ट गर्नुहोस् वा पीडीएफमा सेभ गर्नुहोस्। ब्राउजरमा प्रिन्टका विकल्प खुल्छन्।"],
-  account: ["The owner can add accounts and set their roles here. Use Sign out when leaving a shared PC.",
-    "मालिकले यहाँ खाता थप्न र भूमिका तोक्न सक्नुहुन्छ। साझा कम्प्युटर छोड्दा खाताबाट बाहिरिनुहोस्।"],
-  admin: ["The owner can edit a form, preview it and publish it for new visits. Open a form to see its questions.",
-    "मालिकले फाराम सच्याउन, पहिल्यै हेर्न र नयाँ भेटका लागि प्रकाशित गर्न सक्नुहुन्छ। प्रश्नहरू हेर्न फाराम खोल्नुहोस्।"],
-  reports: ["Choose dates and conditions to make a list from the register. The report shows recorded answers and counts.",
-    "अभिलेखबाट सूची बनाउन मिति र सर्तहरू छान्नुहोस्। रिपोर्टमा लेखिएका जवाफ र सङ्ख्या देखिन्छन्।"],
-  sync: ["Choose Sync now to send an encrypted copy. The backup section shows when each copy last finished.",
-    "गुप्तिकरण गरिएको प्रतिलिपि पठाउन अहिले सिङ्क गर्नुहोस्। ब्याकअप खण्डमा प्रतिलिपि बनेको पछिल्लो समय देखिन्छ।"],
-  pending: ["Open a waiting item to see the patient and the change sent by the other device.",
-    "अर्को उपकरणबाट आएको परिवर्तन र बिरामीको विवरण हेर्न पर्खिरहेको वस्तु खोल्नुहोस्।"],
-};
+const HELP_ROLES = { owner: "owner", doctor: "doctor", staff: "staff", read_only: "read-only", readonly: "read-only" };
+let helpData = null;
 
-const FIRST_DAY = [
-  ["Install", "Unzip the Windows release and open Start Aangan.bat. Keep the data folder somewhere you can find again."],
-  ["Set up the owner", "Create the first owner account with a private PIN. If using Sync, connect the clinic’s Google Drive, print the recovery key and keep it away from the PC."],
-  ["Choose forms", "Open Forms and choose the usual forms or start blank. Preview a new form before publishing it."],
-  ["Add staff", "Open your account, choose Add an account and give each person the role they use."],
-  ["Register a patient", "Search first. If there is no match, choose New patient, fill in the form and save."],
-  ["Print a visit", "Open the patient's visit and choose Print or save as PDF. Check the name and date before printing."],
-  ["Make a copy", "Open Sync and choose Sync now if Drive is connected. Check the local and cloud backup dates after it finishes."],
-];
+function helpLoad() {
+  if (!helpData) helpData = (async () => {
+    const json = async (path) => { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); };
+    const [index, screens, firstDay] = await Promise.all([json("/help/index.json"), json("/help/screens.json"),
+      json("/help/first-day.json")]);
+    const pages = await Promise.all(index.pages.map(async (name) => {
+      const r = await fetch("/help/" + name);
+      if (!r.ok) throw new Error(name + " " + r.status);
+      return helpParse(await r.text());
+    }));
+    pages.sort((a, b) => a.order - b.order);
+    return { pages, screens: screens.screens, firstDay };
+  })().catch((error) => { helpData = null; throw error; });
+  return helpData;
+}
+
+function helpParse(text) {
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replace(/\r\n/g, "\n"));
+  const head = {};
+  for (const line of (match ? match[1] : "").split("\n")) {
+    const at = line.indexOf(":");
+    if (at > 0) head[line.slice(0, at).trim()] = line.slice(at + 1).split("#")[0].trim();
+  }
+  const sections = {};
+  let name = null;
+  for (const line of (match ? match[2] : text).split("\n")) {
+    const heading = /^## (.+)$/.exec(line);
+    if (heading) { name = heading[1].trim(); sections[name] = []; } else if (name) sections[name].push(line);
+  }
+  return {
+    id: head.id, titleNe: head.title_ne || "", titleEn: head.title_en || "", order: Number(head.order) || 0,
+    roles: (head.roles || "").split(",").map((r) => r.trim()).filter(Boolean),
+    screens: (head.screens || "").split(",").map((s) => s.trim()).filter(Boolean),
+    pending: head.nepali_review !== "done",
+    ne: (sections["नेपाली"] || []).join("\n"), en: (sections["English"] || []).join("\n"),
+  };
+}
+
+/* **bold** becomes <b>; everything else stays plain text. */
+function helpInline(text) {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? el("b", {}, part) : part);
+}
+
+/* Paragraphs, numbered lists, dotted lists (one level under a numbered step), and bold. */
+function helpRender(markdown, lang) {
+  const out = [];
+  let list = null, item = null, sub = null, para = [];
+  const flush = () => { if (para.length) out.push(el("p", { lang }, ...helpInline(para.join(" ")))); para = []; };
+  for (const raw of markdown.split("\n")) {
+    const numbered = /^(\d+)\. (.*)$/.exec(raw), dotted = /^(\s*)- (.*)$/.exec(raw);
+    if (numbered) {
+      flush();
+      if (!list) { list = el("ol", { lang }); out.push(list); }
+      item = el("li", {}, ...helpInline(numbered[2])); list.append(item); sub = null;
+    } else if (dotted && item && dotted[1].length) {
+      if (!sub) { sub = el("ul"); item.append(sub); }
+      sub.append(el("li", {}, ...helpInline(dotted[2])));
+    } else if (dotted) {
+      flush(); list = null; item = null;
+      if (!sub) { sub = el("ul", { lang }); out.push(sub); }
+      sub.append(el("li", {}, ...helpInline(dotted[2])));
+    } else if (!raw.trim()) {
+      flush(); list = null; item = null; sub = null;
+    } else {
+      list = null; item = null; sub = null; para.push(raw.trim());
+    }
+  }
+  flush();
+  return out;
+}
+
+function helpRole() {
+  let user = typeof clinicUser === "function" ? clinicUser() : null;
+  if (!user && window.DEMO) { // the live demo keeps its pretend sign-in in the tab (demo/bridge.js)
+    try { user = JSON.parse(sessionStorage.getItem("aanganDemo") || "null"); } catch (e) { user = null; }
+  }
+  return user ? HELP_ROLES[user.role] || user.role : null; // no accounts on this PC: every page
+}
+
+const helpVisible = (page) => !helpRole() || page.roles.includes(helpRole());
+
+function helpTopic(routeKey) {
+  const key = routeKey.split("/")[0];
+  if (routeKey === "signin") return "signin";
+  if (key === "new" && routeKey === "new") return "new";
+  if (["new", "edit", "visit"].includes(key)) return "form";
+  if (key === "s" || key === "") return "search";
+  return key;
+}
 
 function screenHelp(routeKey) {
   const panel = document.getElementById("screen-help");
   const key = routeKey.split("/")[0];
-  const topic = routeKey === "signin" ? "signin" : key === "new" && routeKey === "new" ? "new"
-    : ["new", "edit", "visit"].includes(key) ? "form" : key === "s" ? "search" : key;
-  const [english, nepali] = SCREEN_HELP[topic] || SCREEN_HELP.search;
+  const topic = helpTopic(routeKey);
   panel.hidden = key === "first-day";
   panel.open = false;
-  panel.replaceChildren(
-    el("summary", {}, "Help ", el("span", { lang: "ne", "data-translation-review": "pending" }, "· मद्दत")),
-    el("p", {}, english),
-    el("p", { lang: "ne", "data-translation-review": "pending" }, nepali),
-    el("small", {}, "Nepali text awaits native review."),
-    key === "signin" ? null : el("p", {}, el("a", { href: "#first-day" }, "Your first day with Aangan")),
+  panel.dataset.topic = topic;
+  panel.replaceChildren(el("summary", {}, "Help ", el("span", { lang: "ne", "data-translation-review": "pending" }, "· मद्दत")));
+  helpLoad().then((help) => {
+    if (panel.dataset.topic !== topic) return; // the person has already moved to another screen
+    const text = help.screens[topic] || help.screens.search;
+    const pages = topic === "signin" || topic === "help" ? [] : help.pages.filter((p) => p.screens.includes(topic) && helpVisible(p));
+    panel.append(
+      el("p", { lang: "ne", "data-translation-review": "pending" }, text.ne),
+      el("p", {}, text.en),
+      el("small", {}, "Nepali text awaits native review."),
+      pages.length ? el("ul", { class: "help-links" }, ...pages.map((p) =>
+        el("li", {}, el("a", { href: "#help/" + p.id }, p.titleNe + " · " + p.titleEn)))) : null,
+      topic === "signin" ? null : el("p", {}, el("a", { href: "#help" }, "All help · सबै मद्दत"),
+        " · ", el("a", { href: "#first-day" }, "Your first day with Aangan")),
+    );
+  }).catch(() => panel.append(el("p", {}, "The help files could not be opened.")));
+}
+
+async function showHelp(rest) {
+  document.body.classList.add("patient", "help-screen");
+  const main = document.getElementById("main");
+  let help;
+  try { help = await helpLoad(); } catch (e) {
+    return main.replaceChildren(el("div", { class: "empty" }, "The help files could not be opened."));
+  }
+  const id = decodeURIComponent(rest || "");
+  const page = id && help.pages.find((p) => p.id === id && helpVisible(p));
+  if (id && !page) return location.replace("#help");
+  if (page) return showHelpPage(page);
+  const search = el("input", { class: "i", type: "search", "aria-label": "Search the help", autocomplete: "off",
+    placeholder: "Search the help · मद्दत खोज्नुहोस्" });
+  const list = el("ul", { class: "help-list" });
+  const draw = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = help.pages.filter(helpVisible).filter((p) => {
+      const text = [p.titleNe, p.titleEn, p.ne, p.en].join(" ").toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+    list.replaceChildren(...found.map((p) => el("li", {}, el("a", { href: "#help/" + p.id },
+      el("span", { lang: "ne" }, p.titleNe), el("span", { class: "muted" }, p.titleEn)))));
+    if (!found.length) list.append(el("li", { class: "muted" }, "No help page has every word. · कुनै पानामा सबै शब्द छैनन्।"));
+  };
+  search.addEventListener("input", draw);
+  draw();
+  main.replaceChildren(el("section", { class: "help-home" },
+    el("h2", {}, el("span", { lang: "ne" }, "मद्दत"), " · Help"),
+    el("p", {}, el("a", { href: "#first-day" }, "Your first day with Aangan"), el("span", { class: "muted" }, " · printable")),
+    search, list));
+}
+
+function showHelpPage(page) {
+  document.body.classList.add("printing");
+  document.getElementById("main").replaceChildren(
+    el("div", { class: "vpage-bar" }, el("a", { class: "btn", href: "#help" }, "← All help · सबै मद्दत"),
+      el("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print or save as PDF")),
+    el("article", { class: "vpage help-page", "data-help": page.id },
+      el("h1", {}, el("span", { lang: "ne" }, page.titleNe), el("br"), el("span", { class: "help-en-title" }, page.titleEn)),
+      el("div", { class: "help-lang", lang: "ne", "data-translation-review": page.pending ? "pending" : "done" }, ...helpRender(page.ne, "ne")),
+      page.pending ? el("small", { class: "muted" }, "Nepali text awaits native review.") : null,
+      el("hr"),
+      el("div", { class: "help-lang", lang: "en" }, ...helpRender(page.en, "en"))),
   );
 }
 
-function showFirstDay() {
+async function showFirstDay() {
   document.body.classList.add("patient", "printing", "first-day");
+  let guide;
+  try { guide = (await helpLoad()).firstDay; } catch (e) {
+    return document.getElementById("main").replaceChildren(el("div", { class: "empty" }, "The help files could not be opened."));
+  }
   document.getElementById("main").replaceChildren(
     el("div", { class: "vpage-bar" }, el("a", { class: "btn", href: "#" }, "Back to search"),
       el("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print or save as PDF")),
     el("article", { class: "vpage first-day-guide" },
-      el("h1", {}, "Your first day with Aangan"),
-      el("ol", {}, ...FIRST_DAY.map(([title, directions]) =>
-        el("li", {}, el("h2", {}, title), el("p", {}, directions))))),
+      el("h1", {}, guide.title),
+      el("ol", {}, ...guide.steps.map((step) => el("li", {}, el("h2", {}, step.title), el("p", {}, step.text))))),
   );
 }

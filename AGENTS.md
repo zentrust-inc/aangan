@@ -379,11 +379,11 @@ A backup is only real if it restores.
 - **Native Nepali review:** mark every Nepali string that has had no native review, and list them in the PR, so
   native speakers can review them in one sitting.
 
-**Built so far:** the short Help panel on each screen and the first-day guide (`static/screen-help.js`). The task
-pages are written in `register/static/help/` (PR `c4-help-pages`). Their rules for writers are in that folder's
-`README.md`.
+**Built:** the task pages, the screen panel texts and the first-day guide all live in `register/static/help/` (rules
+for writers in that folder's `README.md`). `static/screen-help.js` only shows them: the Help panel on each screen, the
+Help page at `#help` (C4b) and the first-day guide. Native review of the Nepali is still open.
 
-### C4b. The Help page, built from the help files (do this next in C4)
+### C4b. The Help page, built from the help files (built 12 Dec 2026, PR `c4b-help-page`)
 
 **Why:** the people using Aangan are laypeople. When they are stuck, they look at the screen they are on. They do not
 open a wiki. So the help lives inside the app, works offline, and has **one home**: the files in

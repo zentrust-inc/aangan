@@ -122,7 +122,8 @@ async function clinicAccounts() {
   if (!user) return;
   document.body.classList.add("patient");
   const header = el("section", {}, el("h2", {}, user.display_name),
-    el("div", { class: "muted" }, roles[user.role]), builderBtn("Sign out", clinicSignOut));
+    el("div", { class: "muted" }, roles[user.role]), builderBtn("Sign out", clinicSignOut),
+    el("p", {}, el("a", { href: "#help" }, "Help · मद्दत")));
   $("#main").replaceChildren(header);
   if (user.role !== "owner") return;
   const users = await api("/api/accounts");

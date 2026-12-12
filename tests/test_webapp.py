@@ -1210,6 +1210,78 @@ def test_owner_opens_help_and_the_first_day_guide(tmp_path, width):
 
 
 @pytest.mark.parametrize("width", [1280, 390])
+def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
+    """C4b: the Help page reads /help/, shows only the role's pages, searches, and the screen panels link to it."""
+    from register import accounts, db
+
+    path = tmp_path / "register.db"
+    seed_clinic(str(path))
+    con = db.connect(path)
+    owner = accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE Owner", "pin": "483027"})[0]
+    accounts.create(con, owner, {"username": "staff", "display_name": "SAMPLE Staff", "role": "staff", "pin": "105739"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+        con, threading.Lock(), db_path=str(path), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}/"
+
+    def sign_in(browser, username, pin):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.set_default_timeout(10_000)
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            staff = sign_in(browser, "staff", "105739")
+            staff.goto(url + "#help")
+            items = staff.locator(".help-list li")
+            items.first.wait_for()
+            titles = items.all_inner_texts()
+            assert any("Register a new patient" in t for t in titles)
+            assert not any("Add an account" in t for t in titles)
+            staff.get_by_label("Search the help", exact=True).fill("scan")
+            staff.get_by_role("link", name="Add a paper", exact=False).wait_for()
+            assert items.count() == 1
+            staff.goto(url + "#help/add-account")
+            staff.wait_for_url("**/#help")  # not for this role
+            staff.locator("#q").fill("Sita Maharjan")
+            staff.locator(".r-name").filter(has_text="Sita Maharjan").click()
+            staff.locator(".p-name").filter(has_text="Sita Maharjan").wait_for()
+            panel = staff.locator("#screen-help")
+            panel.locator("summary").click()
+            panel.get_by_role("link", name="Add a paper", exact=False).click()
+            article = staff.locator("article.help-page[data-help=add-paper]")
+            article.wait_for()
+            assert article.locator(".help-lang[lang=ne] ol > li").count() == 5
+            assert article.locator(".help-lang[lang=en] ol > li").count() == 5
+            assert article.locator("b", has_text="Save paper").count() == 2
+            assert article.get_by_text("Nepali text awaits native review.").is_visible()
+            staff.emulate_media(media="print")
+            assert not staff.get_by_role("button", name="Print or save as PDF").is_visible()
+            staff.emulate_media(media="screen")
+
+            boss = sign_in(browser, "owner", "483027")
+            boss.goto(url + "#help")
+            boss.locator(".help-list li").first.wait_for()
+            assert boss.locator(".help-list li").count() == 7
+            boss.goto(url + "#account")
+            boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
+            boss.locator(".help-list li").first.wait_for()
+            boss.get_by_role("link", name="Add an account", exact=False).click()
+            boss.locator("article.help-page[data-help=add-account] .help-lang[lang=en] ul li").first.wait_for()
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
 def test_about_lists_licence_and_source_notices(tmp_path, width):
     httpd = server.start(str(tmp_path / "register.db"), port=0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
