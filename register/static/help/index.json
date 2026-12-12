@@ -1,0 +1,12 @@
+{
+  "format": "aangan.help.v1",
+  "pages": [
+    "find-patient.md",
+    "register-patient.md",
+    "record-vitals.md",
+    "add-lab-report.md",
+    "add-paper.md",
+    "add-account.md",
+    "back-up.md"
+  ]
+}

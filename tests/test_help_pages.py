@@ -1,0 +1,93 @@
+"""The help pages in register/static/help are the one home of Aangan's help text (C4).
+
+They are written for laypeople, so the checks keep them short, bilingual, free of advice, and in step with the
+screens: a bold button name that no longer exists in the app fails the test.
+"""
+import json
+from pathlib import Path
+import re
+
+from test_advice_words import ADVICE
+
+ROOT = Path(__file__).resolve().parents[1]
+HELP = ROOT / "register/static/help"
+ROLES = {"owner", "doctor", "staff", "read-only"}
+FIELDS = {"id", "title_ne", "title_en", "roles", "screens", "order", "nepali_review"}
+
+
+def pages():
+    index = json.loads((HELP / "index.json").read_text(encoding="utf-8"))
+    assert index["format"] == "aangan.help.v1"
+    return [HELP / name for name in index["pages"]]
+
+
+def parse(path):
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
+    assert match, f"{path.name}: no header"
+    head = {}
+    for line in match.group(1).splitlines():
+        key, _, value = line.partition(":")
+        head[key.strip()] = value.split("#")[0].strip()
+    return head, match.group(2)
+
+
+def sections(body):
+    parts = re.split(r"^## (.+)$", body, flags=re.M)
+    return {parts[i].strip(): parts[i + 1] for i in range(1, len(parts), 2)}
+
+
+def app_text():
+    static = ROOT / "register/static"
+    dictionary = ROOT / "register/dictionary"  # labels of the usual forms' questions
+    files = [static / "index.html", *static.glob("*.js"), *dictionary.glob("*.csv"), dictionary / "__init__.py"]
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
+
+
+def test_index_lists_every_page_and_only_pages():
+    listed = {p.name for p in pages()}
+    on_disk = {p.name for p in HELP.glob("*.md")} - {"README.md"}
+    assert listed == on_disk
+    assert all(p.exists() for p in pages())
+
+
+def test_each_page_has_a_valid_header():
+    orders = []
+    for path in pages():
+        head, _ = parse(path)
+        assert FIELDS <= head.keys(), f"{path.name}: missing {FIELDS - head.keys()}"
+        assert head["id"] == path.stem
+        roles = {r.strip() for r in head["roles"].split(",")}
+        assert roles and roles <= ROLES, f"{path.name}: roles {roles}"
+        assert head["nepali_review"] in {"pending", "done"}
+        orders.append(int(head["order"]))
+    assert len(orders) == len(set(orders))
+
+
+def test_nepali_first_then_english_with_at_most_five_steps():
+    for path in pages():
+        _, body = parse(path)
+        found = sections(body)
+        assert list(found) == ["नेपाली", "English"], f"{path.name}: sections {list(found)}"
+        for name, text in found.items():
+            steps = re.findall(r"^\d+\. ", text, flags=re.M)
+            assert 1 <= len(steps) <= 5, f"{path.name} ({name}): {len(steps)} steps"
+        ne = len(re.findall(r"^\d+\. ", found["नेपाली"], flags=re.M))
+        en = len(re.findall(r"^\d+\. ", found["English"], flags=re.M))
+        assert ne == en, f"{path.name}: Nepali and English have different steps"
+
+
+def test_help_gives_no_advice():
+    for path in pages():
+        head, body = parse(path)
+        text = " ".join([head["title_ne"], head["title_en"], body])
+        assert not ADVICE.search(text), f"{path.name}: {ADVICE.search(text).group()!r}"
+
+
+def test_every_bold_button_name_is_still_on_a_screen():
+    source = app_text()
+    for path in pages():
+        _, body = parse(path)
+        for label in set(re.findall(r"\*\*(.+?)\*\*", body)):
+            bare = label.removeprefix("+ ").removeprefix("← ")
+            assert label in source or bare in source, f"{path.name}: **{label}** is not on any screen"
