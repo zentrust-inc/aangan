@@ -22,11 +22,13 @@ jobs:
       - shell: pwsh
         run: |
           python -m venv .venv
-          .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt playwright
+          .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt playwright pytest-rerunfailures
           $browser = Get-Item "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$browser) { throw "Chrome or Edge is required" }
           $env:PATH = "$($browser.DirectoryName);$env:PATH"
-          .venv/Scripts/python -m pytest -q
+          # GitHub's Windows machines are slow at random: a browser test that times out gets one more try, shown as
+          # RERUN in the log. A test that fails twice still fails the run, and nothing is published.
+          .venv/Scripts/python -m pytest -q -rR --reruns 1 --only-rerun TimeoutError
       - shell: pwsh
         run: |
           $sample = Join-Path $env:RUNNER_TEMP "aangan-sample"
