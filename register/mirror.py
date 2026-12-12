@@ -123,6 +123,21 @@ class DriveError(Exception):
     pass
 
 
+RESTORE_FIRST = ("This installation has no clinic key. Restore the existing clinic first. "
+                 "Sync is disabled to protect your cloud backup.")
+WRONG_KEY = ("This PC's clinic key does not open the existing cloud copy. Restore the existing clinic first. "
+             "Sync is disabled to protect your cloud backup.")
+
+
+def needs_restore(data_dir: str, drive) -> str | None:
+    """Restore before Sync (D0a). A fresh install has no clinic key and no Sync history. If the clinic's cloud folder
+    already exists, a Sync here would make a new key and write into that folder, and the printed recovery key could
+    no longer open the copy. So this answers the refusal, before anything could make a key. None: safe to go on."""
+    if load_key(data_dir, make=False) is not None or _manifest(data_dir, drive)["folders"].get("root"):
+        return None
+    return RESTORE_FIRST if drive.find_folder(ROOT_NAME) else None
+
+
 class Drive:
     """The few Google Drive calls Aangan needs, with the clinic PC's own sign-in (the "Desktop app" client)."""
 
@@ -425,7 +440,10 @@ def _inventory(drive, manifest, key, isolated_root=None):
         raise DriveError("The existing mirror index cannot be reached. The current cloud copy was kept.")
     if index_id and not key:
         raise DriveError("This mirror already contains a copy. Use its clinic key before syncing.")
-    previous = json.loads(gzip.decompress(unseal(key, drive.get(index_id), "index"))) if index_id else {}
+    try:
+        previous = json.loads(gzip.decompress(unseal(key, drive.get(index_id), "index"))) if index_id else {}
+    except ValueError:
+        raise DriveError(WRONG_KEY) from None
     files = drive.find_folder("files", root) if root else None
     inventory = drive.list(files) if files else []
     return root, files, index_id, previous, contents, inventory
@@ -565,6 +583,9 @@ def preview(db_path, drive, patient_fn, files_fn):
     from . import legacy_views
     data_dir = os.path.dirname(os.path.abspath(db_path))
     manifest = _manifest(data_dir, drive)
+    refusal = needs_restore(data_dir, drive)
+    if refusal:
+        raise DriveError(refusal)
     key = load_key(data_dir, make=False)
     _, _, _, prior, contents, inventory = _inventory(drive, manifest, key)
     with closing(sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)) as con:
@@ -617,6 +638,10 @@ def sync(db_path: str, drive, patient_fn, files_fn, status: Status = STATUS, sea
     new_backup = None
     publishing = False
     try:
+        if not isolated:
+            refusal = needs_restore(data_dir, drive)  # before anything below could make a key
+            if refusal:
+                raise DriveError(refusal)
         key = key if isolated else load_key(data_dir, make=False)
         root, files, index_id, prior, contents, inventory = _inventory(drive, manifest, key, isolated_root)
         if not key:

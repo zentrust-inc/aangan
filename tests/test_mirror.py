@@ -140,6 +140,7 @@ def test_drive_asks_only_for_its_own_files(tmp_path):
 
 def test_sync_page_routes(clinic):
     import threading
+    import urllib.error
     import urllib.request
     from http.server import ThreadingHTTPServer
     con = db.connect(clinic["dbp"])
@@ -149,8 +150,10 @@ def test_sync_page_routes(clinic):
     try:
         st = json.loads(urllib.request.urlopen(base + "/api/mirror").read())
         assert st["has_client"] is False and st["connected"] is False and st["synced_at"] is None
-        page = urllib.request.urlopen(base + "/recovery-key").read().decode()
-        assert "recovery key" in page and os.path.exists(os.path.join(clinic["data_dir"], "clinic-key.json"))
+        with pytest.raises(urllib.error.HTTPError) as refused:  # D0a: no key before Aangan can check the cloud
+            urllib.request.urlopen(base + "/recovery-key")
+        assert refused.value.code == 409 and "Connect Google Drive first" in refused.value.read().decode()
+        assert not os.path.exists(os.path.join(clinic["data_dir"], "clinic-key.json"))
     finally:
         httpd.shutdown()
 

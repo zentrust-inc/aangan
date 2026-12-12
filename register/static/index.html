@@ -1682,10 +1682,12 @@ function restorePanel(d) {
   const pathField = el("label", { class: "f" }, "Full backup file path", path);
   const keyField = el("label", { class: "f", hidden: true }, "Printed recovery key", key);
   const status = el("p", { role: "status" });
-  source.addEventListener("change", () => {
+  const showSource = () => {
     pathField.hidden = source.value !== "local";
     keyField.hidden = source.value !== "cloud";
-  });
+  };
+  source.addEventListener("change", showSource);
+  if (d.restore_first) { source.value = "cloud"; showSource(); }  // D0a: this clinic's copy is in the cloud
   const confirm = el("input", { type: "checkbox" });
   const submit = el("button", { class: "btn", type: "button", onclick: async () => {
     if (!confirm.checked) { status.textContent = "Tick the box to confirm the restore."; confirm.focus(); return; }
@@ -1701,7 +1703,7 @@ function restorePanel(d) {
       submit.disabled = false;
     }
   } }, "Restore register");
-  return el("details", {}, el("summary", {}, "Restore a backup"),
+  return el("details", d.restore_first ? { open: "" } : {}, el("summary", {}, "Restore a backup"),
     el("p", {}, "Aangan first saves a copy of this PC’s current register. Keep a local backup file next to its documents folder. For a Drive copy, connect to the clinic’s Google account and have the printed recovery key ready."),
     el("label", { class: "f" }, "Restore from", source), pathField, keyField,
     el("p", {}, el("label", {}, confirm, " Replace this PC’s register with the selected backup")),
@@ -1736,19 +1738,23 @@ async function showSync() {
        el("button", { class: "btn primary", type: "button", onclick: async () => {
          const c = await api("/api/mirror/connect"); if (c.ok) { window.open(c.data.url, "_blank"); setTimeout(showSync, 4000); } } }, "Connect Google Drive"),
        el("div", { class: "muted" }, "A Google tab opens; when it says “connected”, come back here.")], d.connected));
-  if (d.connected) secs.push(step(3, "Recovery key", [
+  if (d.connected && d.restore_first) secs.push(el("section", {}, el("h2", {}, "Restore first"),
+    el("div", { class: "errors", role: "alert" }, d.restore_first),
+    el("div", {}, "This clinic already has a cloud copy. Open ", el("b", {}, "Restore a backup"),
+      " under Backup copies, choose the cloud copy and type the printed recovery key.")));
+  else if (d.connected) secs.push(step(3, "Recovery key", [
     el("div", {}, "Print the recovery key once and keep it safe. It is needed to open the locked copy if this PC is lost."),
     el("a", { class: "btn", href: "/recovery-key", target: "_blank" }, "Show and print the recovery key")], false));
-  if (d.connected) secs.push(el("section", {}, el("h2", {}, "Devices away from the clinic"),
+  if (d.connected && !d.restore_first) secs.push(el("section", {}, el("h2", {}, "Devices away from the clinic"),
     el("div", {}, "After Sync, open ", el("b", {}, "clinic.abhilekh.org/remote/"), " on the device and scan or type the code below."),
     el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the device code"),
     d.folder ? el("div", {}, "Choose the Aangan mirror folder in Chrome or Edge, or paste a direct read-only link to index.aan.") : null));
   if (d.connected) {
     const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
-    const running = d.state === "running";
+    const running = d.state === "running", blocked = Boolean(d.restore_first);
     const preview = el("div", { role: "status", class: "muted" });
-    const previewButton = el("button", { class: "btn", type: "button", disabled: running, onclick: async () => {
+    const previewButton = el("button", { class: "btn", type: "button", disabled: running || blocked, onclick: async () => {
       previewButton.disabled = true;
       preview.textContent = "Checking what Sync will send…";
       try {
@@ -1772,7 +1778,7 @@ async function showSync() {
       d.error ? el("div", { class: "errors" }, d.error) : null,
       el("div", { id: "phonewait", class: "muted" }),
       previewButton, preview,
-      el("button", { class: "btn primary", type: "button", disabled: running, onclick: async () => {
+      el("button", { class: "btn primary", type: "button", disabled: running || blocked, onclick: async () => {
         await api("/api/mirror/sync", {}); showSync(); } }, running ? "Syncing…" : "Sync now")));
     const held = (await api("/api/outbox/held")).data || [];
     if (held.length) secs.push(el("section", {}, el("h2", {}, "Changes from the phone waiting in Review"),

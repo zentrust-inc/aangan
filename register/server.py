@@ -227,6 +227,25 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
         def _mirror_destination(self):
             folder = mirror_folder.selected(con)
             return (mirror_folder.Folder(folder) if folder else mirror.Drive(data_dir)), folder
+
+        def _clinic_key(self):
+            """The clinic key, made the first time only when that is safe (D0a): (key, None) or (None, why not)."""
+            key = mirror.load_key(data_dir, make=False)
+            if key:
+                return key, None
+            dr, folder = self._mirror_destination()
+            if not dr.connected:
+                return None, ("Open the selected folder first" if folder else "Connect Google Drive first") + \
+                    ", so Aangan can check for an existing clinic copy before it makes a clinic key."
+            try:
+                refusal = mirror.needs_restore(data_dir, dr)
+            except (OSError, ValueError, mirror.DriveError):
+                return None, "Aangan could not check the cloud copy just now. Try again when the connection works."
+            return (None, refusal) if refusal else (mirror.load_key(data_dir), None)
+
+        def _key_refused(self, why):
+            page = f"<!doctype html><meta charset=utf-8><body style='font:18px sans-serif;padding:40px'><p>{escape(why)}</p>"
+            return self._send(409, page.encode(), "text/html; charset=utf-8")
         def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
             pass
 
@@ -392,9 +411,16 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._json(data) if data else self._json({"error": "not found"}, 404)
                 if parts == ["api", "mirror"] and data_dir:  # the Sync page
                     dr, folder = self._mirror_destination()
+                    has_key = mirror.load_key(data_dir, make=False) is not None
+                    restore_first = None
+                    if not has_key and dr.connected:
+                        try:
+                            restore_first = mirror.needs_restore(data_dir, dr)
+                        except (OSError, ValueError, mirror.DriveError):
+                            restore_first = None  # Sync and the key pages check again and refuse on their own
                     return self._json({**mirror.STATUS.as_dict(), "has_client": getattr(dr, "has_client", False),
-                                       "connected": dr.connected, "folder": folder,
-                                       "has_key": mirror.load_key(data_dir, make=False) is not None,
+                                       "connected": dr.connected, "folder": folder, "restore_first": restore_first,
+                                       "has_key": has_key,
                                        "synced_at": mirror.last_synced(con, dr), "local_backup_at": restore.last_local(data_dir),
                                        "data_dir": data_dir})
                 if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
@@ -435,13 +461,17 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._send(200, f"<!doctype html><meta charset=utf-8><body style='font:18px sans-serif;padding:40px'>{msg}".encode(),
                                       "text/html; charset=utf-8")
                 if parts == ["enrol"] and data_dir:  # the QR code a phone scans, once, to receive the clinic key
-                    key = mirror.load_key(data_dir)
+                    key, why = self._clinic_key()
+                    if not key:
+                        return self._key_refused(why)
                     options = "".join(f'<option value="{u["id"]}">{escape(u["display_name"])} ({u["role"]})</option>'
                                       for u in accounts.users(con) if not u["disabled"])
                     page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key)).replace("{ACCOUNTS}", options)
                     return self._send(200, page.encode(), "text/html; charset=utf-8")
                 if parts == ["recovery-key"] and data_dir:  # printed once and kept at home
-                    key = mirror.load_key(data_dir)
+                    key, why = self._clinic_key()
+                    if not key:
+                        return self._key_refused(why)
                     page = RECOVERY_PAGE.replace("{KEY}", mirror.recovery_text(key)).replace("{DATE}", dt.date.today().isoformat())
                     return self._send(200, page.encode(), "text/html; charset=utf-8")
                 if parts == ["api", "drugs"]:
@@ -575,8 +605,10 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     res = {"ok": bool(made), "copies": len(made)}
                 elif parts == ["api", "mirror", "enrol"] and data_dir:
                     try:
+                        key, why = self._clinic_key()
+                        if not key:
+                            return self._json({"errors": [why]}, 409)
                         grant = remote_access.issue(con, actor, int(body.get("user_id", "")))
-                        key = mirror.load_key(data_dir)
                         res = {"code": mirror.device_code(key, grant), "qr": mirror.enrol_qr_svg(key, grant)}
                     except (TypeError, ValueError):
                         return self._json({"errors": ["Choose an active clinic account."]}, 400)
