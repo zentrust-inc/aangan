@@ -1,0 +1,39 @@
+# Contributing to Aangan
+
+Aangan is open source under AGPL-3.0. Clinics depend on it, so every change goes through the same steps.
+
+## Who decides
+
+- **Release authority.** The maintainer reviews and merges every pull request and publishes every release. A backup
+  maintainer, named in the maintainers' own records, acts when the maintainer is unavailable. Agents and other
+  contributors never merge, tag or publish.
+- **Spending.** No change may spend money or start a paid service without the maintainer's written yes.
+- **No names.** Files, commits and pull requests name roles ("the maintainer", "a tester who is not the developer"),
+  never people.
+
+## How a change is made
+
+1. **One change, one branch, one pull request.** Never push to `main`.
+2. **Keep the eight invariants** in `ARCHITECTURE.md`. A pull request that touches one says how it stays true.
+3. **No real patient data** anywhere in the repository: tests and the demo use made-up people, and every made-up
+   paper is stamped `SAMPLE · नमूना`. `tests/test_repo.py` checks this.
+4. **No advice.** Show what was recorded, nothing about what it means. `tests/test_advice_words.py` checks this.
+5. **Help stays in step.** A change to a screen's buttons or steps updates its page in `register/static/help/`
+   (rules in that folder's `README.md`).
+6. **Tests.** `pip install -r requirements.txt -r requirements-dev.txt playwright`, then `python -m pytest -q`. All
+   must pass, three runs in a row. Add a test for every change, and a browser test for a new screen.
+7. **Look at it.** Check a new screen in a browser at PC width and at phone width (390 px), and in the demo.
+8. **Write the pull request in plain words:** what the clinic gets, **Checked**, **Not checked** (always including
+   "a real Windows PC" until one is used), **Next** (one step), and a dated **Status log entry**.
+
+## Releases
+
+1. `register/version.py` holds the version. `RELEASE-NOTES.md` says in plain words what changed.
+2. The maintainer pushes the tag `vX.Y.Z` that matches the version. The Windows workflow runs every test on
+   Windows, then publishes `Aangan-vX.Y.Z-Windows.zip` with its SHA-256 checksum.
+3. A database change ships with a numbered migration and a test that opens a register made by every earlier
+   release. Aangan copies the register (`register.db.before-vX.Y.Z`) before it migrates.
+
+## Security problems
+
+Report them privately: see `SECURITY.md`.
