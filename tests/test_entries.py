@@ -317,3 +317,23 @@ def test_editing_an_old_visit_keeps_answers_the_form_no_longer_asks(clinic):
     assert not entries.save(con, edit, encounter_id=eid).get("errors")
     kept = {r["concept"] for r in con.execute("SELECT concept FROM entries WHERE encounter_id=? AND voided=0", (eid,))}
     assert "other_info" in kept
+
+
+def test_the_whole_nepal_medicine_list_ships_with_aangan():
+    """Every install finds registered brands, with no drug_index setting and no Drive folder."""
+    n = dic.load_drug_index(None)
+    assert n > 20000
+    hits = [h for h in dic.find_drugs("glycomet") if h["system"] == "allopathic"]
+    assert hits and all(h["generic"].startswith("metformin") for h in hits if h["brand"].upper() == "GLYCOMET")
+    assert {"500 mg", "850 mg"} <= {h["strength"] for h in hits if h["brand"].upper() == "GLYCOMET"}
+    assert dic.load_drug_index("no/such/file.zip") == n  # a missing setting falls back to the shipped list
+    assert any(d["valid"] for d in dic._DRUGS)  # DDA writes "yes" for a current registration
+
+
+def test_demo_medicine_box_finds_registered_brands(tmp_path):
+    import json
+    from register import demo
+    dic._DRUGS = None
+    s = demo.open_demo(str(tmp_path))
+    found = json.loads(s.handle("GET", "/api/drugs?q=glycomet")["body"])
+    assert any(h["brand"].upper() == "GLYCOMET" for h in found)

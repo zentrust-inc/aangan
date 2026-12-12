@@ -25,7 +25,8 @@ database file is committed, or if one clinic's name or account appears in the co
      patient; numbers already given never change.
    - `data_dir`: where the register (one file), the papers and the daily backups are kept.
      The default is `C:\Aangan\Register`.
-   - Optional: `drug_index` (the DDA Nepal registered-drug list, a `.zip`, for medicine names while typing),
+   - Optional: `drug_index` (a newer copy of the DDA Nepal registered-drug list, a `.zip`; Aangan ships with the
+     25 November 2026 list in `register/dictionary/nepal_drugs.csv` and uses it when this is blank),
      `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
      (for Sync, below).
 4. Close Aangan and start it again, so it reads the new settings.
@@ -50,7 +51,7 @@ kept), with the papers, and also into `backup_dir` if you set one.
   [local-states-nepal](https://github.com/sagautam5/local-states-nepal), MIT), or type a few letters in
   *Find place*. Tole suggestions come from the clinic's own records.
 - **Medicines** (Bahmni-style drug orders): the medicine (a short common list of generic names, then generic +
-  strength + form, then brands from the DDA register if `drug_index` is set), dose pattern like `1-0-1-0-0`, unit,
+  strength + form, then every registered brand from the DDA list that ships with Aangan), dose pattern like `1-0-1-0-0`, unit,
   how often, with food, route, what for, start, how long, stop + reason. One-tap favourites are learnt from the
   clinic's own use. A follow-up carries over *Medicines now*; change what changed, press **Stop** for what stopped.
   Allergies are recorded as the patient tells them.

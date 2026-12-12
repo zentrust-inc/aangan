@@ -205,6 +205,9 @@ def open_demo(data_dir: str) -> Server:
     os.makedirs(docs_dir, exist_ok=True)
     if not os.path.exists(db_path):
         seed(db_path, docs_dir)
+    from . import dictionary
+    if not dictionary._DRUGS:  # the medicine box finds every registered brand, as on a clinic PC
+        dictionary.load_drug_index(None)
     return Server(db_path, docs_dir)
 
 
