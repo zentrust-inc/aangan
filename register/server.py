@@ -38,6 +38,8 @@ from . import version
 from .search import search
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
+# Routes that read the register or the clinic's keys. Everything else under STATIC is the app's own files.
+REGISTER_ROUTES = {"api", "page", "photo", "doc", "enrol", "recovery-key", "oauth2callback"}
 mimetypes.add_type("application/manifest+json", ".webmanifest")  # so Edge and Chrome offer "Install Aangan"
 mimetypes.add_type("image/x-icon", ".ico")
 
@@ -367,16 +369,27 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 except (OSError, ValueError, mirror.DriveError, sqlite3.Error) as exc:
                     message = str(exc) if isinstance(exc, mirror.DriveError) else "The Sync preview could not be made."
                     return self._json({"errors": [message]}, 400)
+            # The page, the app's own files and the open-window signal touch no register, so they never wait for the
+            # register lock: a slow request elsewhere must not stop a window from loading or saying it is open.
+            if not parts:
+                return self._file(os.path.join(STATIC, "index.html"))
+            if parts == ["api", "alive"]:  # an open Aangan window
+                wid = (qs.get("w") or [""])[0][:40]
+                if wid:
+                    with WINDOWS_LOCK:
+                        WINDOWS[wid] = time.time()
+                return self._json({"ok": True})
+            if parts[0] not in REGISTER_ROUTES:
+                path = os.path.normpath(os.path.join(STATIC, *parts))
+                if path.startswith(STATIC + os.sep) and os.path.isfile(path):
+                    return self._file(path)
             with lock:
-                if not parts:
-                    return self._file(os.path.join(STATIC, "index.html"))
                 if parts == ["api", "display-preferences"] and data_dir:
                     return self._json({"text_size": preferences.read(data_dir)})
                 if parts == ["api", "session"]:
                     return self._json(self._session())
                 actor = None
-                if (parts[0] in {"api", "page", "photo", "doc", "enrol", "recovery-key", "oauth2callback"}
-                        and parts not in (["api", "alive"], ["api", "bs-calendar"])):
+                if parts[0] in REGISTER_ROUTES and parts != ["api", "bs-calendar"]:
                     actor, allowed = self._authorize(parts)
                     if not allowed:
                         return
@@ -427,12 +440,6 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     since = (qs.get("from") or ["0"])[0]
                     res = snap.received(parts[2], int(since) if since.isdigit() else 0)
                     return self._json(res, 404 if res.get("errors") else 200)
-                if parts == ["api", "alive"]:  # an open Aangan window
-                    wid = (qs.get("w") or [""])[0][:40]
-                    if wid:
-                        with WINDOWS_LOCK:
-                            WINDOWS[wid] = time.time()
-                    return self._json({"ok": True})
                 if parts == ["api", "outbox", "held"]:  # changes from the phone the PC did not apply
                     return self._json([dict(r) for r in con.execute(
                         "SELECT o.id, o.path, o.made_at, o.device, o.entered_by, o.reason, o.patient_key, p.id AS patient_id, p.name "
