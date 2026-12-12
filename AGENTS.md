@@ -134,7 +134,9 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
 | B10 | #19 | Merged and checked live. Offline NHS medicine reference. |
 | B11, B12 | — | Skipped. |
 | Part C specification | #24 | Merged. C0–C6 may proceed. C7 requires the owner's decision. |
-| Part D (v1.0 operationally proven) | this PR | Approved 10 Dec 2026. Start with D0a, the restore-before-sync guard (section 6D). |
+| Part D (v1.0 operationally proven) | #36 | Approved 10 Dec 2026 (section 6D). |
+| D0a restore before Sync | #51 | Merged 12 Dec 2026. `mirror.needs_restore`; the key pages make no key over an existing clinic copy. |
+| D0b v1.0 and safety documents | `d0b-v1-docs` | ARCHITECTURE.md, SECURITY.md, CONTRIBUTING.md, Dependabot, release notes. The maintainer pushes the `v1.0.0` tag after merge. |
 | C4 help (12 Dec 2026) | #47, #48 | Merged and live. Help pages in `register/static/help/`, the Help page at `#help`, panels on every screen. Nepali awaits native review. |
 | Medicine list (12 Dec 2026) | #49 | Merged. The whole DDA Nepal list ships in `register/dictionary/nepal_drugs.csv` (refresh with `tools/make_nepal_drugs.py`). Its redistribution licence is still unverified. |
 
