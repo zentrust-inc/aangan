@@ -1,0 +1,55 @@
+name: Delete merged branches
+# The maintainer runs this from the Actions tab. It deletes a branch only when every pull request from it was merged
+# and the branch has no commit after the last merged pull request. It never touches main, a branch with an open pull
+# request, a branch whose pull request was closed without merging, or a branch that never had a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type delete to delete. Anything else only lists what would be deleted.'
+        required: false
+        default: 'list'
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          gh api --paginate "repos/$REPO/branches?per_page=100" --jq '.[] | [.name, .commit.sha] | @tsv' > branches.tsv
+          gh api --paginate "repos/$REPO/pulls?state=all&per_page=100" \
+            --jq '.[] | [.head.ref, .state, (.merged_at != null), .head.sha] | @tsv' > pulls.tsv
+          python3 - <<'PY'
+          import os, subprocess
+          pulls = {}
+          for line in open("pulls.tsv"):
+              ref, state, merged, sha = line.rstrip("\n").split("\t")
+              pulls.setdefault(ref, []).append((state, merged == "true", sha))
+          delete, keep = [], []
+          for line in open("branches.tsv"):
+              name, sha = line.rstrip("\n").split("\t")
+              found = pulls.get(name, [])
+              if name == "main" or not found:
+                  keep.append((name, "no merged pull request" if name != "main" else "main"))
+              elif any(state == "open" for state, _, _ in found):
+                  keep.append((name, "open pull request"))
+              elif not all(merged for _, merged, _ in found):
+                  keep.append((name, "a pull request was closed without merging"))
+              elif sha not in {head for _, _, head in found}:
+                  keep.append((name, "has commits after its merged pull request"))
+              else:
+                  delete.append(name)
+          for name, why in keep:
+              print(f"keep    {name} ({why})")
+          go = os.environ.get("CONFIRM") == "delete"
+          for name in delete:
+              print(("deleted " if go else "would delete ") + name)
+              if go:
+                  subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{os.environ['REPO']}/git/refs/heads/{name}"], check=True)
+          print(f"{len(delete)} branches {'deleted' if go else 'to delete; type delete to delete them'}; {len(keep)} kept.")
+          PY
