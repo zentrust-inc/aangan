@@ -78,6 +78,10 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
     as `doctor`/`demo` or `owner`/`demo`.
 - **After a merge,** check the Cloudflare build: clinic.abhilekh.org must serve the new files. A one-off 404 just
   after a deploy has been seen before; try again.
+- **Help stays in step with the screens.** A PR that renames a button, moves a link or changes the steps of a task
+  updates the matching page in `register/static/help/` in the same PR. Follow that folder's `README.md`: Nepali
+  first, at most 5 steps, the exact button words in bold, no advice. `tests/test_help_pages.py` fails when a bold
+  button name is no longer on any screen. A new task a clinic does gets a new help page.
 - **New static files:**
   - add a `<script>` tag in `register/static/index.html`
   - add the file to the cache list in `register/static/sw.js`
@@ -374,6 +378,53 @@ A backup is only real if it restores.
   - Sync
 - **Native Nepali review:** mark every Nepali string that has had no native review, and list them in the PR, so
   native speakers can review them in one sitting.
+
+**Built so far:** the short Help panel on each screen and the first-day guide (`static/screen-help.js`). The task
+pages are written in `register/static/help/` (PR `c4-help-pages`). Their rules for writers are in that folder's
+`README.md`.
+
+### C4b. The Help page, built from the help files (do this next in C4)
+
+**Why:** the people using Aangan are laypeople. When they are stuck, they look at the screen they are on. They do not
+open a wiki. So the help lives inside the app, works offline, and has **one home**: the files in
+`register/static/help/`. No help text is copied into a wiki, a Drive document or the JavaScript.
+
+**Build:**
+- **Help page** at `#help`. Reach it from a link "All help · सबै मद्दत" in every screen's Help panel, and from the
+  account menu.
+- **Read the files:** `help/index.json` lists the pages, in the `aangan.help.v1` format. Fetch each `.md` file. It
+  must work with no internet, so:
+  - add `/help/index.json` and every page to `SHELL_FILES` in `register/static/sw.js`
+  - check that `tools/demo_build.mjs` copies the folder, so the demo has the same help
+- **Show the page safely:** write a tiny renderer for only what the pages use: `##` headings, numbered and dotted
+  lists (one level of nesting), `**bold**` and paragraphs. Escape everything else as plain text. No HTML passes
+  through. No markdown library.
+- **Nepali first.** Follow the language setting on the form screen (English / नेपाली / Both) if it is remembered;
+  otherwise show both, Nepali on top.
+- **By role:** list only the pages whose `roles` include the signed-in person's role, ordered by `order`. Read-only
+  sees "Find a patient" only. This is a convenience, not a lock: help is not clinic data. The server needs no change.
+- **Search box** at the top filters the pages by title and text, in both languages.
+- **Under a page with `nepali_review: pending`,** show "Nepali text awaits native review" in small grey text.
+- **Print:** each page has a "Print or save as PDF" button, like the first-day guide.
+- **Help panel on each screen:**
+  - Move the two-line texts out of `SCREEN_HELP` into `help/screens.json` (same keys, `ne` and `en`), so this
+    folder is the only home.
+  - Show Nepali first.
+  - Under the two lines, link to every page whose `screens` include this screen.
+- Keep the first-day guide. Link to it from the top of the Help page.
+
+**Tests:**
+- `tests/test_help_pages.py` already checks the files. Keep it passing.
+- Add a browser test:
+  - staff sees the staff pages and not "Add an account"
+  - the owner sees all pages
+  - search narrows the list
+  - the patient page's Help panel links to "Add a paper", and that link opens it
+  - a page shows its numbered steps
+- Check at PC width and at phone width (390 px), and in the demo as `owner`/`demo` and `staff`/`demo`.
+
+**Not in C4b:** videos, screenshots in the pages (later, and only of the made-up clinic, stamped SAMPLE), and any
+online wiki.
 
 ### C5. Rules check and licences
 
