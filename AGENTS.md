@@ -114,7 +114,7 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
 | `codes/` | Codes shared with Abhilekh: `labs.csv` with LOINC, the exchange format `zentrust.exchange.v1` |
 | `tests/` | `fixtures.py` (made-up clinic); `test_webapp.py` (browser); one test file per area |
 
-## 5. State on 10 Dec 2026
+## 5. State on 12 Dec 2026
 
 | Phase | Pull requests | State |
 |---|---|---|
@@ -135,6 +135,8 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
 | B11, B12 | — | Skipped. |
 | Part C specification | #24 | Merged. C0–C6 may proceed. C7 requires the owner's decision. |
 | Part D (v1.0 operationally proven) | this PR | Approved 10 Dec 2026. Start with D0a, the restore-before-sync guard (section 6D). |
+| C4 help (12 Dec 2026) | #47, #48 | Merged and live. Help pages in `register/static/help/`, the Help page at `#help`, panels on every screen. Nepali awaits native review. |
+| Medicine list (12 Dec 2026) | #49 | Merged. The whole DDA Nepal list ships in `register/dictionary/nepal_drugs.csv` (refresh with `tools/make_nepal_drugs.py`). Its redistribution licence is still unverified. |
 
 ## 6. The next parts, in order
 
