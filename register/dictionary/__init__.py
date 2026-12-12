@@ -233,11 +233,20 @@ UNIT_SHORT = {"MILLIGRAM": "mg", "MICROGRAM": "mcg", "GRAM": "g", "MILLILITER": 
               "INTERNATIONAL UNIT": "IU", "UNIT": "units", "PERCENT": "%", "% W/W": "% w/w", "% W/V": "% w/v"}
 
 
-def load_drug_index(path: str | None) -> int:
-    """Read the DDA Nepal registered-drug list (abhilekh-nepal-drugs.zip or its drugs.csv). Returns rows loaded."""
+BUNDLED_DRUGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nepal_drugs.csv")
+
+
+def load_drug_index(path: str | None = None) -> int:
+    """Read the DDA Nepal registered-drug list. Returns rows loaded.
+
+    `path` (the drug_index setting) may point to a newer abhilekh-nepal-drugs.zip or its drugs.csv. Without it, or if
+    that file is missing, Aangan reads the list it ships with (nepal_drugs.csv, made by tools/make_nepal_drugs.py), so
+    every install has the whole registered list with no Drive folder needed."""
     global _DRUGS, _GENERICS, _DDA_IX
     _DRUGS, _GENERICS, _DDA_IX = [], None, None
     if not path or not os.path.exists(path):
+        path = BUNDLED_DRUGS
+    if not os.path.exists(path):
         return 0
     import io
     import zipfile
@@ -265,7 +274,7 @@ def load_drug_index(path: str | None) -> int:
         seen.add(k)
         _DRUGS.append({"brand": brand, "generic": gen, "strength": strength, "form": r["dosage_form"].lower(),
                        "system": "ayurvedic" if r["system"] == "AYURVEDIC" else "allopathic",
-                       "atc": r.get("atc_codes", ""), "maker": (r.get("manufacturer") or "").strip().title(), "valid": r.get("registration_valid") in ("1", "True", "true"),
+                       "atc": r.get("atc_codes", ""), "maker": (r.get("manufacturer") or "").strip().title(), "valid": str(r.get("registration_valid") or "").strip().lower() in ("1", "true", "yes"),
                        "_k": re.sub(r"[^a-z0-9]", "", brand.lower()), "_g": re.sub(r"[^a-z0-9]", "", gen),
                        "strength_note": ""})
     check_strengths(_DRUGS)

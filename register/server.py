@@ -681,7 +681,8 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
     version.before_update(db_path)
     con = dbm.connect(db_path)
     n = dic.load_drug_index(drug_index)
-    print(f"Medicine list: {n} registered products" if n else "Medicine list: the common list only (drug_index not set or not found)")
+    where = "from the drug_index setting" if drug_index and os.path.exists(drug_index) else "the list that ships with Aangan"
+    print(f"Medicine list: {n} registered products ({where})" if n else "Medicine list: the common list only")
     lock = threading.Lock()
     if backup_dirs:
         def daily():
