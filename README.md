@@ -215,6 +215,13 @@ It comes with no warranty (sections 15 and 16 of the licence); each clinic is re
 
 ### Restore a backup
 
+> **Restore before Sync.** On a new or reinstalled PC for a clinic that already has a cloud copy, restore first and
+> Sync afterwards. Aangan enforces this: while this install has no clinic key and the clinic's cloud folder already
+> exists, Sync, Preview Sync, the recovery-key page and the device code all refuse, with the message *"This
+> installation has no clinic key. Restore the existing clinic first. Sync is disabled to protect your cloud
+> backup."* A Sync from such an install would make a new key, and the printed recovery key could no longer open
+> the copy. After a cloud restore, this PC holds the original key again and Sync continues where it left off.
+
 Sign in as the owner on the clinic PC. Open **Sync → Backup copies → Restore a backup**.
 On a fresh install, set up a temporary owner account first. After restoring, sign in with
 an owner account from the restored register.
