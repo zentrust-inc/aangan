@@ -48,7 +48,7 @@ jobs:
           & ".\Pilot drill.bat" --fake-drive
           if ($LASTEXITCODE -ne 0) { throw "The pilot drill failed" }
           Get-Content -Encoding UTF8 'Aangan pilot drill report.txt'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: aangan-pilot-drill-fake-drive
