@@ -13,8 +13,8 @@ var AD = (function () {
     if (t && t.exp > Date.now()) { TOKEN = t.token; TOKEN_EXP = t.exp; }
   } catch (e) {}
 
-  function loadGoogle() {
-    if (mode !== "google" || window.AANGAN_DRIVE) return Promise.resolve();
+  function loadGoogle(source = mode) {
+    if (source !== "google" || window.AANGAN_DRIVE) return Promise.resolve();
     if (GIS) return GIS;
     GIS = new Promise((res, rej) => {
       const s = document.createElement("script");
@@ -26,9 +26,9 @@ var AD = (function () {
   }
   const ready = () => !!TOKEN && Date.now() < TOKEN_EXP;
   // call straight from a tap, so the Google window may open
-  function signIn() {
-    if (mode === "folder") return folder ? Promise.resolve() : Promise.reject(new Error("Choose the mirror folder again."));
-    if (mode === "link") return shared ? Promise.resolve() : Promise.reject(new Error("Enter the shared link again to refresh the copy."));
+  function signIn(source = mode) {
+    if (source === "folder") return folder ? Promise.resolve() : Promise.reject(new Error("Choose the mirror folder again."));
+    if (source === "link") return shared ? Promise.resolve() : Promise.reject(new Error("Enter the shared link again to refresh the copy."));
     if (window.AANGAN_DRIVE) return Promise.resolve("pretend");  // tests
     if (ready()) return Promise.resolve(TOKEN);
     return new Promise((res, rej) => {
