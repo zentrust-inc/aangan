@@ -243,6 +243,18 @@ if (window.DEMO) {
   #screen-help p { margin: 6px 0; }
   #screen-help a { color: var(--accent); }
   #screen-help small { color: var(--muted); }
+  #screen-help .help-links { margin: 6px 0; padding-left: 20px; }
+  .help-home { max-width: 680px; }
+  .help-home .i { width: 100%; margin: 8px 0 12px; }
+  .help-list { list-style: none; padding: 0; margin: 0; }
+  .help-list li a { display: block; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); color: var(--fg); text-decoration: none; }
+  .help-list li a span { display: block; }
+  .help-list li a span[lang=ne] { font-weight: 600; color: var(--accent); }
+  .help-page h1 { margin: 0 0 12px; line-height: 1.3; }
+  .help-page .help-en-title { font-size: .7em; font-weight: 500; }
+  .help-page ol { padding-left: 24px; } .help-page li { margin-bottom: 6px; break-inside: avoid; }
+  .help-page hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   .first-day-guide h1 { margin: 0 0 12px; }
   .first-day-guide h2 { font-size: 1em; margin: 0; }
   .first-day-guide li { margin-bottom: 10px; break-inside: avoid; }
@@ -574,9 +586,10 @@ async function route() {
   const h = location.hash.slice(1);
   screenHelp(h);
   if (document.body.dataset.lang !== "both") setLang("both");
-  document.body.classList.remove("patient", "printing", "first-day");
+  document.body.classList.remove("patient", "printing", "first-day", "help-screen");
   document.body.classList.toggle("has-q", h.startsWith("s/"));
   if (h === "first-day") return showFirstDay();
+  if (h === "help" || h.startsWith("help/")) return showHelp(h.slice(5));
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
   if (h.startsWith("print/")) { const [, pid, eid] = h.split("/"); return showVisitPage(pid, eid); }

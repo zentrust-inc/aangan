@@ -1,0 +1,54 @@
+{
+  "format": "aangan.help.screens.v1",
+  "nepali_review": "pending",
+  "screens": {
+    "signin": {
+      "ne": "आफ्नो प्रयोगकर्ता नाम र पिन राखेर प्रवेश गर्नुहोस्। नयाँ कम्प्युटरमा क्लिनिकका मालिकले पहिलो खाता बनाउनुहुन्छ।",
+      "en": "Sign in with your username and PIN. On a new PC, the clinic owner creates the first account."
+    },
+    "search": {
+      "ne": "नाम, फोन वा क्लिनिक नम्बरबाट बिरामी खोज्नुहोस्। अभिलेख हेर्न खोजीको नतिजा खोल्नुहोस्।",
+      "en": "Find a patient by name, phone or clinic number. Open a result to see the register entry."
+    },
+    "p": {
+      "ne": "बिरामीको पानामा पहिलेका भेट र कागजात खोज्नुहोस्। लेखिएको विवरण हेर्न भेट खोल्नुहोस्।",
+      "en": "Use the patient page to find visits and papers already in the register. Open a visit to see what was recorded."
+    },
+    "new": {
+      "ne": "नयाँ बिरामी दर्ता गर्न फाराम छान्नुहोस्। पहिले दर्ता भएको छ कि भनेर खोज्नुहोस्।",
+      "en": "Choose a form to register a new patient. Search for the patient first to find any existing record."
+    },
+    "form": {
+      "ne": "यो भेटको विवरण भरेर सेभ गर्नुहोस्। फाराममा क्लिनिकले प्रयोग गर्ने प्रश्नहरू देखिन्छन्।",
+      "en": "Fill in the details for this visit and choose Save. The form shows the questions the clinic uses."
+    },
+    "print": {
+      "ne": "भेटको पाना हेरेर प्रिन्ट गर्नुहोस् वा पीडीएफमा सेभ गर्नुहोस्। ब्राउजरमा प्रिन्टका विकल्प खुल्छन्।",
+      "en": "Review the visit page, then choose Print or save as PDF. Your browser opens the print options."
+    },
+    "account": {
+      "ne": "मालिकले यहाँ खाता थप्न र भूमिका तोक्न सक्नुहुन्छ। साझा कम्प्युटर छोड्दा खाताबाट बाहिरिनुहोस्।",
+      "en": "The owner can add accounts and set their roles here. Use Sign out when leaving a shared PC."
+    },
+    "admin": {
+      "ne": "मालिकले फाराम सच्याउन, पहिल्यै हेर्न र नयाँ भेटका लागि प्रकाशित गर्न सक्नुहुन्छ। प्रश्नहरू हेर्न फाराम खोल्नुहोस्।",
+      "en": "The owner can edit a form, preview it and publish it for new visits. Open a form to see its questions."
+    },
+    "reports": {
+      "ne": "अभिलेखबाट सूची बनाउन मिति र सर्तहरू छान्नुहोस्। रिपोर्टमा लेखिएका जवाफ र सङ्ख्या देखिन्छन्।",
+      "en": "Choose dates and conditions to make a list from the register. The report shows recorded answers and counts."
+    },
+    "sync": {
+      "ne": "गुप्तिकरण गरिएको प्रतिलिपि पठाउन अहिले सिङ्क गर्नुहोस्। ब्याकअप खण्डमा प्रतिलिपि बनेको पछिल्लो समय देखिन्छ।",
+      "en": "Choose Sync now to send an encrypted copy. The backup section shows when each copy last finished."
+    },
+    "pending": {
+      "ne": "अर्को उपकरणबाट आएको परिवर्तन र बिरामीको विवरण हेर्न पर्खिरहेको वस्तु खोल्नुहोस्।",
+      "en": "Open a waiting item to see the patient and the change sent by the other device."
+    },
+    "help": {
+      "ne": "आफूले गर्न खोजेको काम छान्नुहोस्। हरेक काममा थोरै चरण छन्। माथिको बाकसमा खोज्न पनि सकिन्छ।",
+      "en": "Choose the task you want to do. Each task has a few steps. You can also search in the box at the top."
+    }
+  }
+}
