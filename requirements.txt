@@ -1,7 +1,7 @@
 pycryptodomex==3.21.0
 qrcode==8.0
 Pillow==11.0.0
-xlrd==2.0.1
+xlrd==2.0.2
 # Aangan's own window on the clinic PC (Edge WebView2, built into Windows) and its icon
 pywebview==5.4; sys_platform == "win32"
 pywin32==308; sys_platform == "win32"
