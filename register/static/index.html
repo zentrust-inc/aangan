@@ -26,6 +26,16 @@ if (window.DEMO) {
   if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { window.AANGAN_LEAVING = true; location.replace("/welcome/?launch"); }
   else document.write('<script src="/remote/lock.js"><\/script><script src="/remote/drive.js"><\/script><script src="/remote/bridge.js"><\/script>');
 }
+// On the clinic PC: tell Aangan this window is open (and when it closes), so the Aangan icon can stop Aangan when its
+// last window is closed. A minimised window still says so, about once a minute. This runs first, before the rest of
+// the page loads, so a slow screen never makes an open window look closed.
+if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
+  const WID = Math.random().toString(36).slice(2, 12);
+  const here = () => fetch("/api/alive?w=" + WID, { cache: "no-store" }).catch(() => {});
+  here(); setInterval(here, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) here(); });
+  window.addEventListener("pagehide", () => { navigator.sendBeacon && navigator.sendBeacon("/api/bye?w=" + WID, ""); });
+}
 </script>
 <style>
   /* the colours of the Aangan tree: forest green and gold on warm paper */
@@ -2096,16 +2106,6 @@ function questionEditor(box, q, key, formName, err) {
       forgetForms(); await adminSection(key, formName);
     } }, isNew ? "Add the question" : "Save the question"), el("button", { class: "btn", onclick: () => box.replaceChildren() }, "Cancel"))));
   en.focus();
-}
-
-// on the clinic PC: tell Aangan this window is open (and when it closes), so the Aangan icon can stop Aangan
-// when its last window is closed. A minimised window still says so, about once a minute.
-if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
-  const WID = Math.random().toString(36).slice(2, 12);
-  const here = () => fetch("/api/alive?w=" + WID, { cache: "no-store" }).catch(() => {});
-  here(); setInterval(here, 5000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) here(); });
-  window.addEventListener("pagehide", () => { navigator.sendBeacon && navigator.sendBeacon("/api/bye?w=" + WID, ""); });
 }
 
 if (!window.AANGAN_LEAVING) {
