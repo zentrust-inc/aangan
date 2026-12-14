@@ -1219,6 +1219,10 @@ function durationInput(value) {
   return wrap;
 }
 
+const sameNationalIdText = (same) => "This National ID number is already on " +
+  same.map((p) => `${p.name || "another patient"} (clinic no. ${p.clinic_id || "?"})`).join(", ") +
+  ". · यो राष्ट्रिय परिचय नम्बर अर्को बिरामीमा पहिले नै छ।";
+
 function field(c, value) {
   // returns [element, getter]
   const label = (inner) => el("label", { class: "f" }, el("span", { class: c.name_ne ? "en" : "" }, c.name_en, c.units ? ` (${c.units})` : ""),
@@ -1637,6 +1641,8 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       if (!managed.find((section) => section.section.set === k)?.card.hidden) payload.rows[k] = g();
     }
     if (patient && !enc) payload.patient_key = patient.patient.key;
+    const same = await sameNationalId(payload.values.national_id);
+    if (same.length && !confirm(sameNationalIdText(same) + "\n\nSave anyway? The owner sees this in the audit trail.")) return;
     save.disabled = true;
     const r = await api(enc ? `/api/encounter/${enc.id}` : "/api/encounter", payload);
     save.disabled = false;
@@ -1655,6 +1661,24 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
   const formBody = el("div", { class: "clinic-visit-form" }, ...secs);
+  // directive 2081, §18: one person, one National ID. Say so at once if the number is already on another patient.
+  const ninNote = el("div", { class: "errors", hidden: true, role: "status" });
+  let ninSeen = getters.national_id ? getters.national_id() : null;
+  const ninPatientKey = patient ? patient.patient.key : "";
+  const sameNationalId = async (n) => {
+    if (!n) return [];
+    const r = await api(`/api/national-id?n=${encodeURIComponent(n)}&key=${encodeURIComponent(ninPatientKey)}`).catch(() => null);
+    return r && r.ok ? r.data.same || [] : [];  // the phone copy and the demo have no check: the clinic PC does it at Sync
+  };
+  formBody.addEventListener("change", async () => {
+    const n = getters.national_id ? getters.national_id() : null;
+    if (n === ninSeen) return;
+    ninSeen = n;
+    const same = await sameNationalId(n);
+    ninNote.hidden = !same.length;
+    ninNote.replaceChildren(...(same.length ? [el("div", {}, sameNationalIdText(same)), ...same.map((p) =>
+      el("div", {}, el("a", { href: "#p/" + p.patient_id, target: "_blank" }, `Open ${p.name || "that patient"} (clinic no. ${p.clinic_id || "?"})`)))] : []));
+  });
   if (form.managed) {
     for (const event of ["input", "change", "click"])
       formBody.addEventListener(event, () => refreshManagedForm(managed, getters));
@@ -1667,6 +1691,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     langChoice(),
     el("h2", { class: "p-name", style: "margin-top:10px" }, title),
     errors,
+    ninNote,
     el("section", {}, el("div", { class: "grid" },
       el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),

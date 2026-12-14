@@ -80,6 +80,14 @@ def _highlight(display: str, term_romans: list[str]) -> str:
 
 
 def search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str | None = None) -> list[dict]:
+    found = _search(con, q, limit, cat)
+    # a number read off a card in groups ("123 456 7890"): the register keeps IDs such as the NIN as one run of digits
+    if not found and re.fullmatch(r"[\d\s\-]+", (q or "").strip()) and re.search(r"[\s\-]", (q or "").strip()):
+        found = _search(con, re.sub(r"\D", "", q), limit, cat)
+    return found
+
+
+def _search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str | None = None) -> list[dict]:
     allowed = CATEGORIES.get(cat or "")
     terms = _query_terms(q)
     if not terms:

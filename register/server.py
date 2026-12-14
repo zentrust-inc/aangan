@@ -415,6 +415,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if parts == ["api", "search"]:
                     matches = search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0])
                     return self._json(legacy_views.search_photos(con, matches) if legacy_views.available(con) else matches)
+                if parts == ["api", "national-id"]:  # is this NIN already on another patient? (directive 2081, §18)
+                    return self._json({"same": entries.national_id_owners(
+                        con, (qs.get("n") or [""])[0], except_key=(qs.get("key") or [""])[0] or None)})
                 if parts == ["api", "reports", "questions"]:
                     return self._json(reports.questions(con))
                 if parts in (["api", "reports", "run"], ["api", "reports", "csv"]):

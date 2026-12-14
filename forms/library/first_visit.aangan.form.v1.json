@@ -362,6 +362,31 @@
         "show_if": null,
         "concepts": [
           {
+            "id": "national_id",
+            "class": "Demographic",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "National ID number (NIN)",
+            "name_ne": "राष्ट्रिय परिचय नम्बर",
+            "synonyms": [
+              "NIN, NID, national identity card, rastriya parichaya patra"
+            ],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "id_documents",
+            "note": "The 10 digits on the National Identity Card",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": null
+          },
+          {
             "id": "health_id",
             "class": "Demographic",
             "ring": "",
@@ -399,7 +424,6 @@
             ],
             "answers": [
               "Health insurance card",
-              "National identity card",
               "Citizenship certificate",
               "Voter ID card",
               "Driving licence",
@@ -408,7 +432,7 @@
             "absolute_low": null,
             "absolute_high": null,
             "set": "id_documents",
-            "note": "When there is no Health ID",
+            "note": "When there is no National ID or Health ID",
             "snomed": "",
             "loinc": "",
             "dimension": "",
