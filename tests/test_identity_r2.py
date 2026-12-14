@@ -65,3 +65,28 @@ def test_none_of_it_is_required(tmp_path):
                            "patient_key": res["patient_key"], "values": {"weight": 60}})
     assert not r.get("errors"), r
     con.close()
+
+def test_adding_health_id_to_registration_keeps_clinic_number_and_follow_up(tmp_path):
+    con = _clinic(tmp_path)
+    registration = {"form": "first_visit", "date": "2026-12-01", "entered_by": WHO,
+                    "values": {"name": "SAMPLE Asha Gurung", "id_document_type": "Citizenship certificate",
+                               "id_document_number": "SAMPLE-OLD-ID"}}
+    first = entries.save(con, registration)
+    assert not first.get("errors"), first
+    key, pid = first["patient_key"], first["patient_id"]
+    clinic_id = server.patient(con, pid)["clinic_id"]
+    later = entries.save(con, {"form": "follow_up", "date": "2026-12-02", "entered_by": WHO,
+                              "patient_key": key, "values": {"weight": 60}})
+    assert not later.get("errors"), later
+    previous = next(e for e in entries.encounters_for(con, key) if e["date"] == "2026-12-02")
+
+    registration["values"]["health_id"] = "SAMPLE-NEW-HID"
+    corrected = entries.save(con, registration, encounter_id=first["encounter_id"])
+    assert not corrected.get("errors"), corrected
+    assert corrected == first
+    assert server.patient(con, pid)["clinic_id"] == clinic_id
+    assert search.search(con, "SAMPLE-NEW-HID")[0]["name"] == "SAMPLE Asha Gurung"
+    visits = entries.encounters_for(con, key)
+    assert len(visits) == 2
+    assert next(e for e in visits if e["date"] == "2026-12-02") == previous
+    con.close()

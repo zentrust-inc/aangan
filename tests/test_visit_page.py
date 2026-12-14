@@ -209,3 +209,14 @@ def test_print_opens_the_visit_page_and_prints_only_the_page(tmp_path):
         httpd.server_close()
         con.close()
         formdefs.load(db.connect(":memory:"))
+
+def test_public_to_patient_visit_model_omits_official_ids_in_all_layouts():
+    values = {"health_id": "SAMPLE-HID", "id_document_type": "Citizenship certificate",
+              "id_document_number": "SAMPLE-ID-NUMBER", "payer": "Health insurance"}
+    for form in (None, dic.form("first_visit")):
+        result = page({"form": "first_visit", "date": "2026-12-01", "values": values,
+                       "rows": {"example": [{"id_document_number": "SAMPLE-ROW-ID"}]}}, form)
+        rendered = json.dumps(result)
+        for field in ("SAMPLE-HID", "SAMPLE-ID-NUMBER", "SAMPLE-ROW-ID", "Citizenship certificate"):
+            assert field not in rendered
+        assert "Health insurance" in rendered

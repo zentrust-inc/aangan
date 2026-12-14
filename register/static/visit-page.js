@@ -8,8 +8,11 @@
  */
 "use strict";
 
-// Shown in the page's heading instead (the patient's name and clinic number).
-const VISIT_PAGE_SKIP = new Set(["name", "first_name", "middle_name", "last_name", "prefix", "clinic_id"]);
+// The heading carries the clinic identity. Official IDs stay in the authorised clinic record.
+const VISIT_PAGE_SKIP = new Set([
+  "name", "first_name", "middle_name", "last_name", "prefix", "clinic_id",
+  "health_id", "id_document_type", "id_document_number",
+]);
 const VISIT_PAGE_WIDE = 4;  // a repeating section with more answered columns than this prints row by row
 
 function visitPageBlank(v) {
@@ -79,7 +82,8 @@ function visitPageModel(enc, { concepts = {}, form = null, date = (d) => d, form
     if (!list.length) return null;
     if (set === "medicines")
       return { kind: "medicines", ...title, rows: list.map((m) => visitPageMedicine(m, date)) };
-    const answered = new Set(list.flatMap((r) => Object.keys(r).filter((k) => !visitPageBlank(r[k]))));
+    const answered = new Set(list.flatMap((r) => Object.keys(r).filter((k) => !VISIT_PAGE_SKIP.has(k) && !visitPageBlank(r[k]))));
+    if (!answered.size) return null;
     const order = questions.map((q) => q.id).filter((k) => answered.has(k));
     for (const k of answered) if (!order.includes(k)) order.push(k);  // kept on the visit, no longer on the form
     const columns = order.map((k) => ({ id: k, ...label(concept(k)) }));
@@ -101,8 +105,8 @@ function visitPageModel(enc, { concepts = {}, form = null, date = (d) => d, form
     const items = answersOf(s.concepts);
     if (items.some((i) => i.kind === "answer")) blocks.push({ kind: "section", ...title, items });
   }
-  // Older visits (saved before forms were kept with the visit), and answers the form no longer asks: nothing a
-  // visit recorded is left off the page.
+  // Older visits (saved before forms were kept with the visit), and answers the form no longer asks: apply the same
+  // print exclusions when rendering those answers.
   for (const set of Object.keys(rows)) {
     if (done.has(set)) continue;
     const first = concepts[Object.keys(rows[set][0] || {})[0]] || {};
