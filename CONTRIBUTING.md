@@ -11,6 +11,18 @@ Aangan is open source under AGPL-3.0. Clinics depend on it, so every change goes
 - **No names.** Files, commits and pull requests name roles ("the maintainer", "a tester who is not the developer"),
   never people.
 
+## Sign-off (Developer Certificate of Origin)
+
+Every commit carries a sign-off line, added with `git commit -s`:
+
+    Signed-off-by: your-github-name <your-email>
+
+By signing off you state that you wrote the change, or have the right to send it, under AGPL-3.0, as the Developer
+Certificate of Origin 1.1 (https://developercertificate.org) says. Your GitHub identity is enough; no real name is
+needed. A check on every pull request refuses commits without a sign-off. Dependabot's updates are exempt.
+
+How the project is run, and who may say "Aangan Certified": `GOVERNANCE.md`. Help and paid services: `SUPPORT.md`.
+
 ## How a change is made
 
 1. **One change, one branch, one pull request.** Never push to `main`.

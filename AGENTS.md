@@ -290,20 +290,26 @@ B2 now means closing the gaps below. Build them as one PR each, in this order.
 - **A lost key means the cloud copy can't be opened**, but the PC register is untouched. Say this plainly on the Sync
   screen.
 
-### B11. Decision support. Do not build.
+### B11. Decision support: a plugin, outside the core (decided 14 Dec 2026)
 
-This is a separate product decision. It would change Aangan from recording to suggesting.
+Replaces "do not build". Nepal's Integrated EMR Operation and Management Directives, 2081 (Annex 3, item 4) asks an
+EMR to offer a way to add decision support, so Aangan offers one, as a plugin (section 6R, R7):
+- Built from Nepal's own Standard Treatment Protocols (Basic Health Services Package 2078 and Emergency Health Service
+  Package 2078), through CDS Hooks. Each prompt shows its protocol source; the doctor decides.
+- Doctors only. Off by default; only the owner switches it on.
+- Never printed on the patient's visit page, never in reports or the CSV, never sent to Abhilekh.
+- The core keeps rule 1: record and show, never advise. `tests/test_advice_words.py` keeps scanning the core.
 
-B12 (encrypted database on disk) was skipped by decision on 10 Dec 2026.
+B12 (encrypted database on disk) stays skipped (10 Dec 2026): BitLocker and folder permissions protect the data (D5).
 
-Not planned: billing, pharmacy stock, insurance, telemedicine.
+Billing, pharmacy stock, insurance, telemedicine, lab and images: not in the core; offered as plugins (section 6R).
 
 ## 6C. Part C: ready for a real clinic (added 10 Dec 2026, after Part B)
 
 **Finish Part B first:**
 - PRs #22 (B2a) and #23 (B2b) wait for the maintainer's merge.
 - Then build B2c and B2d.
-- B8 (SMS), B11 and B12 stay as section 6 says. Don't start them.
+- B8 (SMS) and B12 stay as section 6 says. Don't start them. B11 is now a plugin, built in section 6R order.
 
 **C0. PRD v1.4 (docs only, do this first).** Codex can't reach the Drive PRD, so:
 - Open a docs-only PR that updates section 5 of this file to the true state: every phase, with its PR number and
@@ -618,6 +624,41 @@ Never rewrite the record model for speed: `entries.materialize` is a cost behind
   - claiming CVE status without an actual check
   - automatic Sync
   - hosting clinic data on our side
+
+## 6R. Part R: the 2081 directive, robust first (decided 14 Dec 2026)
+
+**Rule:** build a robust system first; the paperwork comes out of it. Every directive clause Aangan meets gets an
+automated test, and the registration answers are generated from the test results. The full mapping of the directive's
+19 modules (§22(2)) is in the maintainer's PRD v1.4, Part C.
+
+**Decisions (maintainer, 14 Dec 2026). Don't reopen them:**
+
+| Question | Decision |
+|---|---|
+| FHIR | The core stays FHIR-free. A FHIR gateway is an add-on, switched on when a clinic registers its system (R5). |
+| Decision support | Built, as a plugin (section 6, B11). |
+| Billing, pharmacy, store, insurance (openIMIS), telemedicine, lab (OpenELIS), images (Orthanc) | Plugins, never in the core. A plugin is a separate program that talks to Aangan only through the plugin API (R5), so the AGPL core stays clean. |
+| Backups inside Nepal | Add an in-Nepal backup target. Government facilities must keep data on government servers or servers inside Nepal (directive §39(3)). Google Drive stays available to clinics that choose it. |
+| Second factor | Authenticator-app codes (TOTP) for the owner's actions (§46(10)). Works offline, no SMS. |
+| Governance | `GOVERNANCE.md`, `SUPPORT.md`, `IMPLEMENTERS.md`. Commits are signed off (DCO). |
+
+**Order, after Part D:** one PR each.
+1. **R1 · Nothing is lost.** v1.0.0 published; an in-Nepal backup target; the restore drill on every release.
+2. **R2 · Identity.** A Unique Identity Number and its QR for every patient; a Health ID field and the fallback IDs
+   the directive lists (§18: insurance, national ID, citizenship, voter, licence, senior-citizen card); who pays each
+   visit (self, insurance, SSF, other).
+3. **R3 · Codes.** ICD-10 entered by the owner (B7 rules stand); DDA drug codes; facility and staff codes (§22(3)).
+4. **R4 · Integrity.** A correction needs a reason and the owner's approval (§35); TOTP for owner actions; the
+   printed summary checked against Public Health Service Regulations 2077, Schedule 6.
+5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then the FHIR
+   gateway on it, following the Nepal FHIR Core Profile once the ministry publishes it (§47).
+6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the
+   registration answers (Annex 2 and 3) from the results.
+7. **R7 · Decision-support plugin** (section 6, B11).
+8. **R8 · Reporting and forms.** HMIS export; usual forms for emergency, referral, discharge, births and deaths,
+   minor procedures (builder only, no code).
+
+**Stop and ask** before: any plugin that handles money; any change to what leaves the clinic PC.
 
 ## 7. Open questions for the maintainer (don't decide these yourself)
 
