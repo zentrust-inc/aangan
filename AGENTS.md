@@ -648,6 +648,8 @@ automated test, and the registration answers are generated from the test results
    the directive lists (§18: insurance, national ID, citizenship, voter, licence, senior-citizen card); who pays each
    visit (self, insurance, SSF, other).
 3. **R3 · Codes.** ICD-10 entered by the owner (B7 rules stand); DDA drug codes; facility and staff codes (§22(3)).
+   Added 14 Dec 2026 (maintainer): owners may also enter **ICD-11** codes beside each choice (`icd11`, same rules as
+   `icd10`, never mapped from it). NP Core requires ICD-11 on Condition, so only an ICD-11 code earns that claim.
 4. **R4 · Integrity.** A correction needs a reason and the owner's approval (§35); TOTP for owner actions; the
    printed summary checked against Public Health Service Regulations 2077, Schedule 6.
 5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR

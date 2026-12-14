@@ -35,6 +35,7 @@ def con(tmp_path):
     finally:
         clinic.FACILITY_CODE, clinic.NAME = old
         c.close()
+        formdefs.load(db.connect(":memory:"))  # forms published in a test must not leak into the next one
 
 
 def _clinic(con):
@@ -256,3 +257,49 @@ def test_the_export_is_for_doctors_and_the_owner_and_the_register_for_the_owner_
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def _code_type2(con, icd11=None, icd10=None):
+    """The owner sets answer codes for "Type 2 diabetes" on the New patient form and publishes it."""
+    from copy import deepcopy
+
+    from register import builder
+    owner = {"id": None, "display_name": "SAMPLE Owner", "role": "owner"}
+    form = deepcopy(builder.workspace(con, "first_visit")["definition"])
+    q = next(q for s in form["sections"] for q in s["concepts"] if q["id"] == "condition")
+    if icd11:
+        q["icd11"] = {"Type 2 diabetes": icd11}
+    if icd10:
+        q["icd10"] = {"Type 2 diabetes": icd10}
+    draft = builder.save_draft(con, form, 0, owner)
+    return builder.publish(con, "first_visit", draft["revision"], owner)["version"]
+
+
+@pytest.mark.directive("22(3)")
+def test_an_owner_entered_icd11_code_makes_the_health_problem_np_core(con):
+    version = _code_type2(con, icd11="xa9z", icd10="x99.9")  # test values for the format, not real codes
+    res = entries.save(con, {"form": "first_visit", "date": "2026-12-14", "entered_by": WHO, "form_version": version,
+                             "values": {"name": "SAMPLE Coded"},
+                             "rows": {"conditions": [{"condition": "Type 2 diabetes"}, {"condition": "Asthma"}]}})
+    assert not res.get("errors"), res
+    con.commit()
+    b, report = fhir.bundle(con, res["patient_key"])
+    conds = {c["code"]["text"]: c for c in _by_type(b)["Condition"]}
+    coded = conds["Type 2 diabetes"]
+    assert _profile(coded) == "np-core-condition"
+    assert coded["code"]["coding"] == [{"system": "http://id.who.int/icd/release/11/mms", "code": "XA9Z"},
+                                       {"system": "http://hl7.org/fhir/sid/icd-10", "code": "X99.9"}]
+    assert "meta" not in conds["Asthma"]  # no ICD-11 entered: exported as written, no claim, nothing mapped
+    assert report["claiming_np_core_profile"]["Condition"] == 1
+    assert [x["count"] for x in report["without_profile_claim"] if x["reason"] == "condition_icd11"] == [1]
+
+
+@pytest.mark.directive("22(3)")
+def test_an_icd10_code_alone_is_never_turned_into_icd11(con):
+    version = _code_type2(con, icd10="x99.9")
+    res = entries.save(con, {"form": "first_visit", "date": "2026-12-14", "entered_by": WHO, "form_version": version,
+                             "values": {"name": "SAMPLE Ten only"}, "rows": {"conditions": [{"condition": "Type 2 diabetes"}]}})
+    con.commit()
+    cond = _by_type(fhir.bundle(con, res["patient_key"])[0])["Condition"][0]
+    assert cond["code"]["coding"] == [{"system": "http://hl7.org/fhir/sid/icd-10", "code": "X99.9"}]
+    assert "meta" not in cond

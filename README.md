@@ -130,7 +130,8 @@ sections.
 - Form files contain definitions only. Export an in-progress form from the editor, or reuse an imported
   question with the same meaning. Use **Sharing details** to set the author, licence and description before export.
   The default for the form definition is CC BY 4.0. Standard codes carry their own terms.
-- Set or clear a question’s LOINC code and a choice’s optional ICD-10 code in **Question settings**.
+- Set or clear a question’s LOINC code, and a choice’s optional ICD-11 and ICD-10 codes, in **Question settings**.
+  NP Core FHIR needs the ICD-11 code for a health problem to count as NP Core.
   ICD-10 fields start blank. The codes travel with exported forms and stay with the version used to record a visit.
 - Staff register patients and record vitals or lab reports. Doctors and owners can edit and sign clinical
   notes. An edit to a signed visit requires a new signature. When named accounts are active, changes from the

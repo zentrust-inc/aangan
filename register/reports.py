@@ -303,7 +303,7 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
             schemas[visit_id] = {q["id"]: q for s in schema.get("sections", []) for q in s["concepts"] if q["id"] in wanted}
         q = schemas[visit_id].get(r["concept"], {})
         choices = _checked(r["value"]) if kind == CHECKLIST else [r["value"]]
-        codes = [q.get("loinc", ""), *((q.get("icd10") or {}).get(answer, "") for answer in choices)]
+        codes = [q.get("loinc", ""), *((q.get(key) or {}).get(answer, "") for answer in choices for key in ("icd11", "icd10"))]
         return "; ".join(dict.fromkeys(code for code in codes if code))
 
     found = []

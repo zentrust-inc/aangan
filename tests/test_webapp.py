@@ -1044,9 +1044,15 @@ def test_owner_changes_concept_codes_in_question_settings(tmp_path):
             page.screenshot(path=tmp_path / "b7-desktop.png")
 
             condition.click()
-            page.get_by_text("Answer codes (ICD-10)", exact=True).click()
+            page.get_by_text("Answer codes (ICD-11, ICD-10)", exact=True).click()
             icd = page.get_by_label("ICD-10 · Type 2 diabetes", exact=True)
-            assert icd.input_value() == ""
+            icd11 = page.get_by_label("ICD-11 · Type 2 diabetes", exact=True)
+            assert icd.input_value() == "" and icd11.input_value() == ""
+            icd11.fill("io00")  # no I or O in ICD-11
+            page.get_by_role("button", name="Save draft", exact=True).click()
+            page.get_by_text("Other health problem, Type 2 diabetes (ICD-11): enter a code like BA00 or 5A11 or leave it blank.",
+                             exact=True).wait_for()
+            icd11.fill("xa99")  # a test value for the format check, not a real code
             icd.fill("X99.99")
             page.once("dialog", lambda dialog: dialog.accept())
             with page.expect_response(lambda r: r.url.endswith("/api/admin/builder/publish")) as published:
@@ -1056,8 +1062,8 @@ def test_owner_changes_concept_codes_in_question_settings(tmp_path):
             page.set_viewport_size({"width": 390, "height": 844})
             page.reload()
             condition.click()
-            page.get_by_text("Answer codes (ICD-10)", exact=True).click()
-            assert icd.input_value() == "X99.99"
+            page.get_by_text("Answer codes (ICD-11, ICD-10)", exact=True).click()
+            assert icd.input_value() == "X99.99" and icd11.input_value() == "XA99"
             icd.scroll_into_view_if_needed()
             page.screenshot(path=tmp_path / "b7-phone.png")
             weight.click()

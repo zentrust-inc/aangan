@@ -8,7 +8,7 @@ and writes FHIR resources, so the same code gives:
 Aangan is an NP Core *Creator* (the IG's actor for an EMR that produces NP Core resources). The rules here:
   - Record and show, never advise: every value is exported as recorded. No reference ranges, no interpretation, no
     derived diagnoses, no codes guessed. A code goes out only where the clinic recorded it (LOINC from the dictionary,
-    ICD-10 the owner set, ATC from the DDA medicine list).
+    ICD-11 and ICD-10 the owner set, ATC from the DDA medicine list). ICD-10 is never mapped to ICD-11.
   - A resource claims an NP Core profile (meta.profile) only when it meets that profile. When it can't (for example a
     health problem with no ICD-11 code, which NP Core requires), the resource is still exported, without the claim,
     and the reason is counted in the conformance report. Nothing is left out to make the numbers look better.
@@ -40,6 +40,8 @@ LOINC = "http://loinc.org"
 UCUM = "http://unitsofmeasure.org"
 ATC = "http://www.whocc.no/atc"
 ICD10 = "http://hl7.org/fhir/sid/icd-10"
+# As NP Core's own Condition example writes it: this system, with the short MMS code (e.g. BA00) as the code.
+ICD11 = "http://id.who.int/icd/release/11/mms"
 OBS_CATEGORY = "http://terminology.hl7.org/CodeSystem/observation-category"
 # Aangan's own clinic number. Not a national identifier, so it lives under Aangan's namespace, not a ministry one.
 CLINIC_NUMBER = "https://clinic.abhilekh.org/fhir/NamingSystem/clinic-number"
@@ -78,8 +80,8 @@ CONDITION_SET, MEDICINE_SET, ALLERGY_SET = "conditions", "medicines", "allergies
 
 # Reasons a resource is exported without an NP Core profile claim (shown in the report, in plain words).
 WHY = {
-    "condition_icd11": "NP Core requires an ICD-11 code on every health problem. Aangan records the problem as "
-                       "written, with an ICD-10 code only where the owner set one. No ICD-11 code is guessed.",
+    "condition_icd11": "NP Core requires an ICD-11 code on every health problem. These problems had none: the owner "
+                       "can add one beside each choice in Forms (Answer codes). No code is guessed or mapped.",
     "encounter_facility": "NP Core asks each visit to carry an identifier under the clinic's NHFR code. "
                           "Set facility_code in config.ini.",
     "practitioner_council": "NP Core asks each practitioner for a council registration number written as "
@@ -346,10 +348,12 @@ class Export:
         r = g["condition"]
         q = self._code_of(ctx, "condition")
         icd = (q.get("icd10") or {}).get(r["value"], "")
+        icd11 = (q.get("icd11") or {}).get(r["value"], "")
         res = {"resourceType": "Condition", "id": f"{ctx['eid']}-condition-{row}",
                "category": [_cc(None, {"system": "http://terminology.hl7.org/CodeSystem/condition-category",
                                        "code": "encounter-diagnosis", "display": "Encounter Diagnosis"})],
-               "code": _cc(r["value"], {"system": ICD10, "code": icd} if icd else None),
+               "code": _cc(r["value"], {"system": ICD11, "code": icd11} if icd11 else None,
+                           {"system": ICD10, "code": icd} if icd else None),
                "subject": _ref("Patient", ctx["pid"]), "encounter": _ref("Encounter", ctx["eid"]),
                "recordedDate": ctx["date"]}
         if ctx["voided"]:
@@ -363,7 +367,9 @@ class Export:
         note = self._note(g, {"condition", "condition_since", "condition_certainty"})
         if note:
             res["note"] = note
-        return self._done(res, why="condition_icd11")  # NP Core binds Condition.code to ICD-11 (required)
+        if icd11:  # NP Core binds Condition.code to ICD-11 (required): only an ICD-11 code earns the claim
+            return self._done(res, "np-core-condition")
+        return self._done(res, why="condition_icd11")
 
     def _medicine(self, ctx, row, g) -> dict:
         val = lambda cid: (g.get(cid) or {"value": None})["value"]  # noqa: E731
@@ -450,8 +456,9 @@ class Export:
             elif c["datatype"] == "Multi" or str(r["value"] or "").startswith("["):
                 res["valueString"] = "; ".join(_checked(r["value"]))
             elif c["datatype"] == "Coded":
-                ans = (q.get("icd10") or {}).get(r["value"])
-                res["valueCodeableConcept"] = _cc(r["value"], {"system": ICD10, "code": ans} if ans else None)
+                c11, c10 = ((q.get(k) or {}).get(r["value"]) for k in ("icd11", "icd10"))
+                res["valueCodeableConcept"] = _cc(r["value"], {"system": ICD11, "code": c11} if c11 else None,
+                                                  {"system": ICD10, "code": c10} if c10 else None)
             else:
                 res["valueString"] = str(r["value"])
             out.append(self._done(res, profile))
