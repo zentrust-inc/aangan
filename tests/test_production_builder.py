@@ -170,9 +170,11 @@ def test_each_form_says_which_roles_may_fill_it(clinic):
     assert saving.apply(con, "/api/encounter", visit, None, actor=doctor)["errors"]
     assert saving.apply(con, "/api/encounter", visit, None, actor=viewer)["errors"]
     assert "encounter_id" in saving.apply(con, "/api/encounter", visit, None, actor=owner)
-    edit = {**visit, "values": {"chief_complaint": "Changed"}}
+    edit = {**visit, "values": {"chief_complaint": "Changed"},
+            "correction": {"kind": "entry_mistake", "reason": "SAMPLE typo"}}  # directive 2081 §35
     assert saving.apply(con, f"/api/encounter/{saved['encounter_id']}", edit, None, actor=doctor)["errors"]
-    assert "encounter_id" in saving.apply(con, f"/api/encounter/{saved['encounter_id']}", edit, None, actor=staff)
+    # staff may ask for the correction on a form they may fill; it waits for the owner (R4)
+    assert saving.apply(con, f"/api/encounter/{saved['encounter_id']}", edit, None, actor=staff)["pending_correction"]
     # signing is still a clinician's act, whoever filled the form
     assert entries.sign(con, saved["encounter_id"], staff)["errors"]
     assert entries.sign(con, saved["encounter_id"], doctor)["ok"]

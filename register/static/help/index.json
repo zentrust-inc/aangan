@@ -8,6 +8,7 @@
     "add-paper.md",
     "add-account.md",
     "back-up.md",
-    "export-fhir.md"
+    "export-fhir.md",
+    "correct-visit.md"
   ]
 }

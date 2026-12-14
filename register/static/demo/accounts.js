@@ -21,6 +21,11 @@ window.DEMO_REFUSE = function (role, method, path, body) {
   if (path === "/api/reports/csv" && role !== "owner") return "Only the clinic owner can open this.";
   if (method !== "POST" || path === "/api/admin/logout") return null;
   if (role === "readonly") return "This is a read-only account: it can look at everything but change nothing.";
+  if (path.startsWith("/api/corrections") && role !== "owner") return "Only the clinic owner approves corrections.";
+  // directive 2081 §35: at a clinic, a correction from another role waits for the owner; the demo has one register
+  // and no waiting list per person, so only the owner corrects saved visits here
+  if (/^\/api\/encounter\/\d+(\/void)?$/.test(path) && role !== "owner")
+    return "In the demo, only the owner corrects a saved visit. At a clinic, other people's corrections wait for the owner's approval.";
   if (role === "staff" && /^\/api\/encounter(\/\d+)?$/.test(path)) {
     let form = "";
     try { form = JSON.parse(body || "{}").form || ""; } catch (e) {}

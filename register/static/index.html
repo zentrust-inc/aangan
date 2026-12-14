@@ -904,7 +904,7 @@ async function showPatient(id) {
   const mv = medicinesView(d.medicines, d);
   if (mv) secs.push(mv);
   if (d.encounters.length) secs.push(el("section", {}, el("h2", {}, "Visits"),
-    ...d.encounters.map((e) => encounterView(e, id))));
+    ...d.encounters.map((e) => encounterView({ ...e, corrections: (d.corrections || {})[e.id] || [] }, id))));
   if (d.labs.length) {
     const thead = el("tr", {}, el("th", {}, "Test"), ...d.dates.map((x) => el("th", {}, fmtDate(x), el("br"), el("span", { class: "bs" }, fmtBS(x)))), el("th", {}, ""));
     const rows = d.labs.map((row) => {
@@ -1041,12 +1041,37 @@ function encounterView(e, pid) {
     }
   }
   const voidBtn = el("button", { class: "btn small", onclick: async () => {
-    const reason = prompt("Why remove this visit? (it is kept in the record, only hidden)");
+    const reason = prompt("Why remove this visit? It was saved by mistake because… (it is kept in the record, only hidden)");
     if (!reason) return;
     const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
-    const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, reason });
+    const r = await api(`/api/encounter/${e.id}/void`, { entered_by: who, correction: { kind: "entry_mistake", reason } });
+    if (r.ok && r.data.pending_correction) alert(r.data.message);
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not remove"]).join("\n"));
   } }, "Remove");
+  // directive 2081, §35: what was asked to change on this visit, and the owner's decision
+  const waiting = e.corrections.find((c) => c.status === "pending");
+  const owner = !clinicUser() || clinicUser().role === "owner";
+  const decide = (approve) => async () => {
+    const note = approve ? "" : prompt("Why is the correction declined? The person who asked will see this.");
+    if (!approve && !note) return;
+    if (approve && !confirm("Make this correction now? The old values stay in the record.")) return;
+    const r = await api(`/api/corrections/${waiting.id}`, { decision: approve ? "approve" : "decline", note });
+    if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not decide"]).join("\n"));
+  };
+  const correctionLine = (c) => el("div", { class: "muted" },
+    `${c.action === "void" ? "Removal" : "Correction"} asked by ${c.requested_by}, ${c.requested_at.replace("T", " ").slice(0, 16)}: ` +
+    `${c.kind_text}. “${c.reason}”` + (c.evidence ? ` Evidence: ${c.evidence}.` : "") +
+    (c.status === "approved" || c.status === "applied" ? ` · Made${c.decided_by ? ", permitted by " + c.decided_by : ""}.`
+      : c.status === "declined" ? ` · Declined by ${c.decided_by}: “${c.decision_note}”.` : ""));
+  const correctionBox = waiting ? el("div", { class: "notice", role: "status" },
+    el("div", {}, el("b", {}, waiting.action === "void" ? "Removal waiting for the owner" : "Correction waiting for the owner"),
+      " · मालिकको स्वीकृति पर्खँदै"),
+    correctionLine(waiting),
+    el("div", { class: "muted" }, "The visit below is shown as it was saved until the owner decides."),
+    owner && !window.REMOTE ? el("div", { class: "row" },
+      el("button", { class: "btn small primary", type: "button", onclick: decide(true) }, "Approve correction"),
+      el("button", { class: "btn small", type: "button", onclick: decide(false) }, "Decline")) : null) : null;
+  const pastCorrections = e.corrections.filter((c) => c !== waiting);
   const sign = clinicUser() && canRegister() && clinician() && !e.signed_at ? builderBtn("Sign note", async () => {
     if (!confirm("Sign this visit note as " + clinicUser().display_name + "?")) return;
     const r = await api(`/api/encounter/${e.id}/sign`, {});
@@ -1060,6 +1085,7 @@ function encounterView(e, pid) {
       el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
       clinician() && !window.REMOTE ? voidBtn : null, sign),
     e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
+    correctionBox, ...pastCorrections.map(correctionLine),
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
     meds.length ? el("div", {}, el("div", { class: "muted" }, "Medicines"), el("ul", {}, ...meds)) : null,
     conds.length ? el("div", {}, el("div", { class: "muted" }, "Other health problems"), el("ul", {}, ...conds)) : null,
@@ -1207,6 +1233,8 @@ function medicineBox(input, onPick) {
 }
 
 // tap buttons for a short list (Bahmni style): one tap picks, tapping the picked one clears it. Acts like a <select>.
+const FIX_KINDS = ["A mistake when it was entered", "The patient's own details changed"];
+
 function choice(answers, value, nepali) {
   const box = el("div", { class: "choice" });
   let cur = value || "";
@@ -1650,6 +1678,10 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       if (!managed.find((section) => section.section.set === k)?.card.hidden) payload.rows[k] = g();
     }
     if (patient && !enc) payload.patient_key = patient.patient.key;
+    if (enc) {  // directive 2081, §35: a saved visit is corrected only with a reason
+      payload.correction = { kind: { [FIX_KINDS[0]]: "entry_mistake", [FIX_KINDS[1]]: "patient_details" }[fixKind.value] || "",
+        reason: fixReason.value.trim(), evidence: fixEvidence.value.trim() };
+    }
     const same = await sameNationalId(payload.values.national_id);
     if (same.length && !confirm(sameNationalIdText(same) + "\n\nSave anyway? The owner sees this in the audit trail.")) return;
     save.disabled = true;
@@ -1667,9 +1699,26 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       const all = new Set(JSON.parse(localStorage.getItem("enteredByAll") || "[]")); all.add(payload.entered_by);
       localStorage.setItem("enteredByAll", JSON.stringify([...all]));
     }
+    if (r.data.pending_correction) alert(r.data.message);
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
   const formBody = el("div", { class: "clinic-visit-form" }, ...secs);
+  // a saved visit: why it is changed (directive 2081, §35); the owner's own correction is made at once, anyone
+  // else's waits for the owner
+  const fixKind = choice(FIX_KINDS, "", { [FIX_KINDS[0]]: "प्रविष्ट गर्दा भएको गल्ती", [FIX_KINDS[1]]: "बिरामीको आफ्नै विवरण (प्रमाण सहित)" });
+  const fixReason = el("input", { class: "i", placeholder: "e.g. weight typed as 16 instead of 61" });
+  const fixEvidence = el("input", { class: "i", placeholder: "e.g. citizenship certificate seen" });
+  const evidenceLabel = el("label", { class: "f", hidden: true }, el("span", {}, "Evidence the patient showed"),
+    el("span", { class: "ne" }, "बिरामीले देखाएको प्रमाण"), fixEvidence);
+  fixKind.addEventListener("change", () => { evidenceLabel.hidden = fixKind.value !== FIX_KINDS[1]; });
+  const owner = !clinicUser() || clinicUser().role === "owner";
+  const fixBox = enc && !preview ? el("section", { class: "correction-box" },
+    el("h2", {}, "Why is this saved visit changed? ", el("span", { class: "muted ne" }, "यो भेट किन सच्याउने?")),
+    el("p", { class: "muted" }, owner ? "Your correction is made at once and kept with its reason. The old values stay in the record."
+      : "Your correction goes to the clinic owner. The visit stays as it was until the owner approves it."),
+    fixKind,
+    el("label", { class: "f" }, el("span", {}, "Reason"), el("span", { class: "ne" }, "कारण"), fixReason),
+    evidenceLabel) : null;
   // directive 2081, §18: one person, one National ID. Say so at once if the number is already on another patient.
   const ninNote = el("div", { class: "errors", hidden: true, role: "status" });
   let ninSeen = getters.national_id ? getters.national_id() : null;
@@ -1705,6 +1754,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
     formBody,
+    fixBox,
     preview ? null : el("div", { class: "row", style: "margin:16px 0" }, save, el("span", { class: "muted" }, "Nothing is ever deleted: changes are kept with your name and the time."))].filter(Boolean));
   if (!previewHost) window.scrollTo(0, 0);
 }

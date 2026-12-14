@@ -1318,7 +1318,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 8  # every page, including the NP Core FHIR export
+            assert boss.locator(".help-list li").count() == 9  # every page, including FHIR export and corrections
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
@@ -1964,6 +1964,72 @@ def test_doctor_downloads_a_patient_and_the_owner_the_register_as_np_core_fhir(t
                 button.click()
             names = zipfile.ZipFile(io.BytesIO(open(got.value.path(), "rb").read())).namelist()
             assert "Patient.ndjson" in names and "report.json" in names
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+@pytest.mark.directive("35")
+def test_a_doctors_correction_waits_for_the_owner_who_approves_it_on_the_visit(tmp_path):
+    """R4 (directive 2081, §35): a doctor corrects a saved visit with a reason; it waits, the visit unchanged, until
+    the owner approves it on the visit; the visit then shows who asked, why, and who permitted it."""
+    from register import accounts, db, entries
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "pin": "160285", "role": "doctor"})
+    made = entries.save(con, {"form": "first_visit", "date": "2026-12-14", "entered_by": "Test Doctor",
+                              "values": {"name": "SAMPLE Asha Gurung", "weight": 16}})
+    con.commit()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+
+    def sign_in(browser, username, pin, width=1280):
+        page = browser.new_context(viewport={"width": width, "height": 900}).new_page()
+        page.set_default_timeout(10_000)
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    def weight():
+        return con.execute("SELECT value FROM entries WHERE encounter_id=? AND concept='weight' AND voided=0",
+                           (made["encounter_id"],)).fetchone()[0]
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            doc = sign_in(browser, "doctor", "160285")
+            doc.goto(f"{url}/#edit/{made['patient_id']}/{made['encounter_id']}")
+            doc.locator("label", has_text="Weight").locator("input").fill("61")
+            doc.get_by_role("button", name="Save", exact=True).click()
+            doc.get_by_text("Choose why the saved visit is changed", exact=False).wait_for()
+            doc.get_by_role("button", name="A mistake when it was entered", exact=False).click()
+            doc.locator("label", has_text="Reason").locator("input").fill("SAMPLE weight typed as 16 instead of 61")
+            doc.screenshot(path=tmp_path / "r4-ask-desktop.png", full_page=True)
+            doc.once("dialog", lambda d: d.accept())
+            doc.get_by_role("button", name="Save", exact=True).click()
+            doc.get_by_text("Correction waiting for the owner", exact=False).wait_for()
+            assert weight() == "16.0"  # unchanged until the owner decides
+            assert doc.get_by_role("button", name="Approve correction").count() == 0
+
+            boss = sign_in(browser, "owner", "483027", width=390)
+            boss.goto(f"{url}/#account")
+            boss.get_by_text("Corrections waiting for you", exact=False).wait_for()
+            boss.get_by_role("link", name="SAMPLE Asha Gurung").click()
+            boss.get_by_role("button", name="Approve correction", exact=True).wait_for()
+            boss.screenshot(path=tmp_path / "r4-approve-phone.png", full_page=True)
+            boss.once("dialog", lambda d: d.accept())
+            boss.get_by_role("button", name="Approve correction", exact=True).click()
+            boss.get_by_text("permitted by Test Owner", exact=False).wait_for()
+            assert weight() == "61.0"
             browser.close()
     finally:
         httpd.shutdown()

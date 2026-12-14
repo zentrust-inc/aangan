@@ -652,6 +652,13 @@ automated test, and the registration answers are generated from the test results
    `icd10`, never mapped from it). NP Core requires ICD-11 on Condition, so only an ICD-11 code earns that claim.
 4. **R4 · Integrity.** A correction needs a reason and the owner's approval (§35); TOTP for owner actions; the
    printed summary checked against Public Health Service Regulations 2077, Schedule 6.
+   - **R4a (built 14 Dec 2026, `register/corrections.py`):** §35 read from the scan: a record may not be amended,
+     except the patient's own details (on application, with evidence) or an entry mistake, permitted by the head of
+     the institution on the recommendation of the person concerned. Every edit or removal of a saved visit goes
+     through `saving.apply` → `corrections.request` with a kind and a reason. The owner's own is made at once;
+     anyone else's waits (the visit unchanged) until the owner approves on the visit; declining needs a reason.
+     A single-user install (no accounts) applies it at once and keeps the reason. Schema 3.
+   - R4b: TOTP (§46(10) says two-factor authentication for sensitive matters). R4c: Schedule 6.
 5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR
    gateway on it that sends NP Core resources to a server (§47). The export (`register/fhir.py`) already writes them.
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the

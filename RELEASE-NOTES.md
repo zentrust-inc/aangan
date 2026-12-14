@@ -12,6 +12,11 @@ New in this release:
   card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit (self, health
   insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either number. None of
   it is required.
+- **Corrections need a reason and the owner's permission.** Nepal's EMR directive (§35) says a saved record is
+  not amended, except to change the patient's own details (with evidence) or to fix a mistake, with the permission
+  of the head of the health institution. Editing or removing a saved visit now asks why. The owner's own correction
+  is made at once. Anyone else's waits, with the visit unchanged, until the owner approves it on the visit or under
+  Account. The old values always stay in the record, and the visit shows who asked, why, and who decided.
 - **ICD-11 codes.** Beside each health-problem choice, the owner can now enter an ICD-11 code as well as ICD-10
   (Forms › Question settings › Answer codes). Nepal's NP Core FHIR needs ICD-11 on health problems. Aangan never
   converts one into the other.

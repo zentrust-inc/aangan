@@ -56,7 +56,8 @@ def test_phone_changes_are_taken_in_once_and_the_pc_wins(clinic):
     _post(drive, key, folder, "/api/encounter", {"form": "follow_up", "date": "2026-12-08", "entered_by": "Dr M",
                                                  "patient_key": sita["patient"]["key"], "values": {"weight": 61}}, base)
     fix = _post(drive, key, folder, f"/api/encounter/{eid}", {"form": "follow_up", "date": "2026-12-01", "entered_by": "Dr M",
-                                                             "values": {"weight": 59}}, base)
+                                                             "values": {"weight": 59}, "correction": {  # §35
+                                                                 "kind": "entry_mistake", "reason": "typed wrong"}}, base)
     # meanwhile, on the PC, the same visit is corrected: the PC's version must stay
     entries.save(con, {"form": "follow_up", "date": "2026-12-01", "entered_by": "Staff", "values": {"weight": 62}}, encounter_id=eid)
     _post(drive, key, folder, "/api/mirror/sync", {"entered_by": "x"}, base)  # not something a phone may ask
