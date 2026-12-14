@@ -37,7 +37,28 @@ def name(actor):
 
 
 def public(row):
-    return {k: row[k] for k in ("id", "username", "display_name", "role", "disabled")}
+    out = {k: row[k] for k in ("id", "username", "display_name", "role", "disabled")}
+    out["council_no"] = row["council_no"] if "council_no" in row.keys() else ""
+    return out
+
+
+# A professional council registration number (directive 2081 §22(3)), as the person writes it, e.g. "NMC 12345".
+_COUNCIL_NO = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ./-]{0,29}")
+
+
+def _council_no(value):
+    value = " ".join(str(value or "").split())
+    if value and not _COUNCIL_NO.fullmatch(value):
+        raise ValueError("Write the council registration number with letters, numbers, spaces, dots, dashes or slashes.")
+    return value
+
+
+def signature(actor):
+    """The name a signed note keeps: the display name, and the council number when the account has one."""
+    if not isinstance(actor, dict):
+        return actor
+    number = actor.get("council_no") or ""
+    return f"{actor['display_name']} ({number})" if number else actor["display_name"]
 
 
 def _pin(pin):
@@ -91,9 +112,11 @@ def _create(con, body, role):
         raise ValueError(err)
     if role not in ROLES or con.execute("SELECT 1 FROM clinic_users WHERE username=?", (username,)).fetchone():
         raise ValueError("Choose a role and a username that is not already in use.")
-    user_id = con.execute("INSERT INTO clinic_users(username,display_name,role,pin_hash) VALUES (?,?,?,?)",
-                          (username, display, role, formdefs._hash(pin, secrets.token_bytes(16)))).lastrowid
-    return {"id": user_id, "username": username, "display_name": display, "role": role, "disabled": 0}
+    council = _council_no(body.get("council_no"))
+    user_id = con.execute("INSERT INTO clinic_users(username,display_name,role,pin_hash,council_no) VALUES (?,?,?,?,?)",
+                          (username, display, role, formdefs._hash(pin, secrets.token_bytes(16)), council)).lastrowid
+    return {"id": user_id, "username": username, "display_name": display, "role": role, "disabled": 0,
+            "council_no": council}
 
 
 def bootstrap(con, body):
@@ -153,11 +176,13 @@ def update(con, actor, user_id, body):
     display = str(body.get("display_name", old["display_name"])).strip()[:80]
     if not display:
         raise ValueError("Enter a display name.")
+    council = _council_no(body.get("council_no", old["council_no"]))
     pin = body.get("pin")
     with con:
         if pin is not None:
             reset_pin(con, old, pin, actor)
-        con.execute("UPDATE clinic_users SET role=?,disabled=?,display_name=? WHERE id=?", (role, disabled, display, user_id))
+        con.execute("UPDATE clinic_users SET role=?,disabled=?,display_name=?,council_no=? WHERE id=?",
+                    (role, disabled, display, council, user_id))
         if role != old["role"] or disabled:
             con.execute("DELETE FROM clinic_sessions WHERE user_id=?", (user_id,))
         audit(con, actor, "account.updated", user_id, ("Disabled, " if disabled else "") + role)

@@ -1102,7 +1102,8 @@ async function showVisitPage(pid, eid) {
     el("div", { class: "vp-head" + (d.clinic_qr ? " has-qr" : "") },
       d.clinic_qr ? (() => { const q = el("div", { class: "vp-qr", title: "Clinic number: scan it at the next visit" });
         q.innerHTML = d.clinic_qr; q.append(el("div", {}, d.clinic_id)); return q; })() : null,
-      st.clinic_name ? el("div", { class: "vp-clinic" }, st.clinic_name) : null,
+      st.clinic_name || st.facility_code ? el("div", { class: "vp-clinic" }, st.clinic_name || "",
+        st.facility_code ? el("span", { class: "vp-ne" }, (st.clinic_name ? " · " : "") + "Facility code " + st.facility_code) : null) : null,
       el("div", { class: "vp-form" }, ...two(m.form)),
       el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
     ...(blocks.length ? blocks : [el("p", {}, "Nothing was recorded on this visit.")]),

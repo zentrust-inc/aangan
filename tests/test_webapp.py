@@ -1848,3 +1848,54 @@ def test_the_same_national_id_on_a_new_patient_is_flagged_before_saving(tmp_path
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+def test_owner_sets_a_council_number_and_the_signed_note_carries_it(tmp_path):
+    """R3 (directive 2081, §22(3)): the owner records a doctor's council registration number; notes the doctor signs
+    keep it, on screen and on the printed page."""
+    from register import accounts, db
+
+    dbp = str(tmp_path / "register.db")
+    patient = seed_clinic(dbp)["sita"]
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "pin": "160285", "role": "doctor"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+
+    def sign_in(browser, username, pin):
+        page = browser.new_context().new_page()
+        page.set_default_timeout(10_000)
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            boss = sign_in(browser, "owner", "483027")
+            boss.goto(url + "/#account")
+            row = boss.locator(".account-row").filter(has=boss.locator("b", has_text="doctor")).last
+            row.get_by_label("Council registration number", exact=True).fill("NMC 12345")
+            row.get_by_role("button", name="Save account", exact=True).click()
+            boss.wait_for_function("() => [...document.querySelectorAll('.account-row input')].some((i) => i.value === 'NMC 12345')")
+            boss.screenshot(path=tmp_path / "r3-accounts-desktop.png", full_page=True)
+            doctor = sign_in(browser, "doctor", "160285")
+            doctor.goto(f"{url}/#p/{patient['id']}")
+            doctor.once("dialog", lambda dialog: dialog.accept())
+            card = doctor.locator(".enc").first
+            card.get_by_role("button", name="Sign note", exact=True).click()
+            doctor.get_by_text("Signed by Test Doctor (NMC 12345)", exact=False).first.wait_for()
+            doctor.locator(".enc").first.get_by_role("link", name="Print").click()
+            doctor.locator(".vpage").get_by_text("Signed by Test Doctor (NMC 12345)", exact=False).wait_for()
+            doctor.set_viewport_size({"width": 390, "height": 844})
+            doctor.screenshot(path=tmp_path / "r3-print-phone.png", full_page=True)
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
