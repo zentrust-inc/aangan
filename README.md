@@ -168,6 +168,11 @@ then choose **Use folder**. Sync writes an encrypted `Aangan mirror` subfolder t
 to choose that folder. A direct HTTPS download link to `index.aan` that the browser can fetch also opens a read-only copy.
 Use the synced folder for papers and sending changes. Keep the device code and recovery key on the clinic's devices.
 
+**A copy that stays in Nepal**: the same **Use folder** works with any folder the clinic controls: a Nepali cloud
+provider's synced folder, a network drive in the clinic, or an external disk. Nepal's EMR directive (2081, §39(3))
+asks government health facilities to keep data on government servers or on servers inside Nepal; a folder kept by
+such a provider meets that while Google Drive does not. The files are locked with the clinic key wherever they go.
+
 Google Drive is the default. Tests cover a simulated Google Drive, a local folder, and a browser-accessible direct link.
 Live OneDrive and Dropbox accounts have yet to be tested.
 
@@ -246,8 +251,12 @@ access for the report.
 
 The drill installs its dependencies in a temporary Python environment. It makes two temporary
 registers, uses SAMPLE records and sends the encrypted copy to a newly created **Aangan pilot
-drill** Drive folder. It also checks the B2d folder transport in a temporary local folder. The
-normal clinic settings, register and Drive mirror stay outside the drill.
+drill** Drive folder. It also checks the B2d folder transport in a temporary local folder, and
+runs the restore a fresh install really does, on a folder copy: Sync makes a clinic key, a fresh
+install refuses to Sync until it restores, the restore writes the key and the Sync record, the
+restored key matches the printed one, and the next Sync sends only what changed. That step never
+touches Drive, and its temporary keys are deleted with the drill's files. The normal clinic
+settings, register and Drive mirror stay outside the drill.
 
 **Aangan pilot drill report.txt** appears beside the launcher. It shows the counts, results,
 timings and cleanup status. Share only that report file. If Drive cleanup fails, review the

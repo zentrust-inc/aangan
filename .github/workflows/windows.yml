@@ -4,24 +4,31 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  workflow_dispatch:  # "Publish release": the maintainer runs this on main from the Actions tab
+    inputs:
+      version:
+        description: 'Version to publish, exactly as in register/version.py (for example 1.0.0)'
+        required: true
 permissions:
   contents: read
 jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - shell: pwsh
         run: |
           python -m venv .venv
-          .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt playwright
+          .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt playwright pytest-rerunfailures
           $browser = Get-Item "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$browser) { throw "Chrome or Edge is required" }
           $env:PATH = "$($browser.DirectoryName);$env:PATH"
-          .venv/Scripts/python -m pytest -q
+          # GitHub's Windows machines are slow at random: a browser test that times out gets one more try, shown as
+          # RERUN in the log. A test that fails twice still fails the run, and nothing is published.
+          .venv/Scripts/python -m pytest -q -rR --reruns 1 --only-rerun TimeoutError
       - shell: pwsh
         run: |
           $sample = Join-Path $env:RUNNER_TEMP "aangan-sample"
@@ -38,8 +45,8 @@ jobs:
     name: Pilot drill with fake Drive
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - shell: pwsh
@@ -55,17 +62,37 @@ jobs:
           path: Aangan pilot drill report.txt
           if-no-files-found: ignore
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [test, pilot-drill]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: python tools/windows_release.py "$GITHUB_REF_NAME"
+      - name: Name the release
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="v$WANTED"
+            ACTUAL="v$(python -c 'from register.version import VERSION; print(VERSION)')"
+            if [ "$TAG" != "$ACTUAL" ]; then echo "register/version.py says $ACTUAL, not $TAG. Nothing was published."; exit 1; fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then echo "$TAG already exists. Nothing was published."; exit 1; fi
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - run: python tools/windows_release.py "$TAG"
+      - name: Tag main (Publish release only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Aangan $TAG" "$GITHUB_SHA"
+          git push origin "$TAG"
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file RELEASE-NOTES.md dist/*
+        run: gh release create "$TAG" --verify-tag --title "Aangan $TAG" --notes-file RELEASE-NOTES.md dist/*

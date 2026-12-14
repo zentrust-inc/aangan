@@ -11,6 +11,18 @@ Aangan is open source under AGPL-3.0. Clinics depend on it, so every change goes
 - **No names.** Files, commits and pull requests name roles ("the maintainer", "a tester who is not the developer"),
   never people.
 
+## Sign-off (Developer Certificate of Origin)
+
+Every commit carries a sign-off line, added with `git commit -s`:
+
+    Signed-off-by: your-github-name <your-email>
+
+By signing off you state that you wrote the change, or have the right to send it, under AGPL-3.0, as the Developer
+Certificate of Origin 1.1 (https://developercertificate.org) says. Your GitHub identity is enough; no real name is
+needed. A check on every pull request refuses commits without a sign-off. Dependabot's updates are exempt.
+
+How the project is run, and who may say "Aangan Certified": `GOVERNANCE.md`. Help and paid services: `SUPPORT.md`.
+
 ## How a change is made
 
 1. **One change, one branch, one pull request.** Never push to `main`.
@@ -29,10 +41,18 @@ Aangan is open source under AGPL-3.0. Clinics depend on it, so every change goes
 ## Releases
 
 1. `register/version.py` holds the version. `RELEASE-NOTES.md` says in plain words what changed.
-2. The maintainer pushes the tag `vX.Y.Z` that matches the version. The Windows workflow runs every test on
-   Windows, then publishes `Aangan-vX.Y.Z-Windows.zip` with its SHA-256 checksum.
+2. The maintainer publishes it: **Actions → Windows → Run workflow**, on `main`, with the version (for example
+   `1.0.0`). Every Windows test and the pilot drill must pass; then the workflow tags `main` as `vX.Y.Z` and
+   publishes `Aangan-vX.Y.Z-Windows.zip` with its SHA-256 checksum. Pushing the tag by hand does the same.
+   If a Windows browser test times out, use **Re-run failed jobs**: nothing is published until all pass.
 3. A database change ships with a numbered migration and a test that opens a register made by every earlier
    release. Aangan copies the register (`register.db.before-vX.Y.Z`) before it migrates.
+
+## Old branches
+
+**Actions → Delete merged branches → Run workflow** lists the branches whose pull requests were all merged and that
+have no later commits. Run it again with `delete` typed in the box to delete them. It never touches `main`, open
+pull requests, pull requests closed without merging, or branches with newer commits.
 
 ## Security problems
 
