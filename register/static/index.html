@@ -876,7 +876,10 @@ async function showPatient(id) {
   ].filter(([, v]) => v);
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const actions = el("div", { class: "row", style: "margin-top:10px" },
-    ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null);
+    ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null,
+    // NP Core FHIR, Nepal's national format (directive 2081, §47): this patient's whole record as one file
+    !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn",
+      href: `/api/fhir/patient/${id}`, download: `${d.clinic_id || "patient"} NP Core FHIR.json` }, "Download as FHIR") : null);
   const photos = (d.photos || []).filter(Number.isSafeInteger);
   const cover = photos[0] ? el("a", { href: "/photo/" + photos[0], title: "Patient photo" },
     el("img", { class: "p-photo", src: "/photo/" + photos[0], alt: "Patient photo" })) : null;
@@ -1832,7 +1835,11 @@ async function showSync() {
   secs.unshift(el("section", {}, el("h2", {}, "Backup copies"),
     el("p", {}, "Last good local backup: " + backupDate(d.local_backup_at)),
     el("p", {}, "Last good cloud copy: " + backupDate(d.synced_at)),
-    clinicUser()?.role === "owner" ? restorePanel(d) : null));
+    clinicUser()?.role === "owner" ? restorePanel(d) : null,
+    clinicUser()?.role === "owner" || !clinicUser() ? el("details", {}, el("summary", {}, "The whole register in Nepal's FHIR format"),
+      el("p", {}, "Every patient, visit, reading, health problem, medicine and allergy, as NP Core FHIR (np.core 1.0.0): " +
+        "the national format. Any system that reads NP Core can take it in. The file holds patient information; keep it as safely as the register."),
+      el("a", { class: "btn", href: "/api/fhir/register", download: "Aangan register NP Core FHIR.zip" }, "Download the register as FHIR")) : null));
   $("#main").replaceChildren(el("h2", { class: "p-name", style: "margin-top:10px" }, d.folder ? "Sync to a folder" : "Sync to Google Drive"),
     settings.version ? el("p", { class: "muted" }, `Aangan v${settings.version}`) : null,
     el("div", { class: "muted", style: "margin-bottom:8px" }, "The register stays on this PC. Sync sends a locked copy for the phone and notebook app, and as the off-site backup. The storage provider cannot read it."),
