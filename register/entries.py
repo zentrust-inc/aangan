@@ -157,8 +157,30 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
             _insert(con, encounter_id, cid, row, v, who, ts)
     pid = materialize(con, key)
     accounts.audit(con, actor, "visit.edited" if enc else "visit.created", encounter_id, form_name)
+    nin = next((v for c, _r, v in clean if c == "national_id"), None)
+    same = national_id_owners(con, nin, except_key=key) if nin else []
+    if same:  # saved, as asked; the clash is kept in the audit trail for the owner to sort out
+        accounts.audit(con, actor, "patient.same_national_id", encounter_id,
+                       "also on clinic no. " + ", ".join(p["clinic_id"] or "?" for p in same))
     con.commit()
-    return {"patient_key": key, "patient_id": pid, "encounter_id": encounter_id}
+    out = {"patient_key": key, "patient_id": pid, "encounter_id": encounter_id}
+    if same:
+        out["same_national_id"] = same
+    return out
+
+
+def national_id_owners(con: sqlite3.Connection, raw, except_key: str | None = None) -> list[dict]:
+    """Other patients whose latest National ID number (NIN) is this one: the same person registered twice, or a
+    typing mistake. Uses the search index, which holds each patient's latest NIN."""
+    nin, err = dic.validate("national_id", raw)
+    if err or not nin:
+        return []
+    rows = con.execute(
+        "SELECT p.id, p.key, p.name, r.clinic_id FROM search s JOIN patients p ON p.id = s.patient_id "
+        "LEFT JOIN registry r ON r.key = p.key WHERE search MATCH ? AND s.field = 'National ID' AND s.display = ?",
+        (f'raw:"{nin}"', nin)).fetchall()
+    return [{"patient_id": r["id"], "name": r["name"], "clinic_id": r["clinic_id"]}
+            for r in rows if r["key"] != except_key]
 
 
 def _insert(con, eid, cid, row, v, who, ts) -> int:
@@ -371,6 +393,7 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
     cn = con.execute("SELECT clinic_id FROM registry WHERE key=?", (key,)).fetchone()
     if cn:
         add("clinic number", cn["clinic_id"], 10)
+    add("National ID", latest.get("national_id"), 10)
     add("Health ID", latest.get("health_id"), 10)
     add("ID number", latest.get("id_document_number"), 10)
 
