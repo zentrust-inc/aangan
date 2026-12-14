@@ -77,6 +77,8 @@ SECTION_LABELS = {
     "conditions": ("Other health problems", "अन्य स्वास्थ्य समस्याहरू"),
     "medicines": ("Medication history", "औषधीको इतिहास"), "allergies": ("Allergies (as the patient tells)", "एलर्जी"),
     "doctor_note": ("Doctor's note", "डाक्टरको टिप्पणी"),
+    # Nepal's EMR directive 2081, §18: the Health ID, or another ID when there is none, and who pays each visit
+    "id_documents": ("ID documents", "परिचयपत्र"), "payment": ("Payment", "भुक्तानी"),
     # the usual forms (A0, 9 Dec 2026)
     "complaint": ("Main complaint", "मुख्य समस्या"), "history": ("History", "इतिहास"),
     "examination": ("Examination", "शारीरिक जाँच"), "assessment_plan": ("Assessment and plan", "मूल्याङ्कन र योजना"),

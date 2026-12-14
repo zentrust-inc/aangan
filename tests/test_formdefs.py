@@ -162,7 +162,7 @@ def test_admin_api_needs_the_pin(clinic):
         assert st == 200 and [f["name"] for f in forms] == ["first_visit", "follow_up", "vitals_only"]
         assert call("/api/admin/start", token=tok)[1] == {"needed": True}
         st, detail = call("/api/admin/form/follow_up", token=tok)
-        assert st == 200 and detail["sections"][0]["key"] == "vitals"
+        assert st == 200 and [s["key"] for s in detail["sections"]][:2] == ["payment", "vitals"]
         assert not any(s["key"] == "four_pillars" for s in detail["sections"])
         st, res = call("/api/admin/concept/smoking", {**ME, "name_en": "Smoking", "answers": ["Never", "Past", "Now"]}, token=tok)
         assert st == 200 and res["version"] == 1

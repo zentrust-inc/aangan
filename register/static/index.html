@@ -220,6 +220,8 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .vpage .vp-form { font-size: 15px; margin-top: 2px; }
   .vpage .vp-who { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 10px; margin-top: 8px; }
   .vpage .vp-who dt { color: #555; } .vpage .vp-who dd { margin: 0; font-weight: 600; }
+  .vpage .vp-head { position: relative; } .vpage .vp-qr { position: absolute; top: 0; right: 0; width: 84px; text-align: center; font-size: 11px; color: #555; }
+  .vpage .vp-qr svg { width: 84px; height: 84px; display: block; } .vpage .vp-head.has-qr { padding-right: 96px; min-height: 104px; }
   .vpage h3 { font-size: 15px; margin: 14px 0 4px; border-bottom: 1px solid #999; padding-bottom: 2px; }
   .vpage h4 { font-size: 14px; margin: 8px 0 2px; font-style: italic; font-weight: 600; }
   .vpage .vp-ne { color: #555; font-weight: normal; font-size: .9em; }
@@ -694,6 +696,7 @@ const SECTION = {
   conditions: ["Other health problems", "अन्य स्वास्थ्य समस्याहरू"],
   medicines: ["Medication history", "औषधीको इतिहास"], allergies: ["Allergies (as the patient tells)", "एलर्जी"],
   doctor_note: ["Doctor's note", "डाक्टरको टिप्पणी"],
+  id_documents: ["ID documents", "परिचयपत्र"], payment: ["Payment", "भुक्तानी"],
 };
 // the eight dimensions, in the order the clinic names them
 
@@ -1096,7 +1099,9 @@ async function showVisitPage(pid, eid) {
   });
   const signed = m.signed_at ? `Signed by ${m.signed_by}, ${m.signed_at.replace("T", " ").slice(0, 16)}.` : "Not signed.";
   const page = el("article", { class: "vpage" },
-    el("div", { class: "vp-head" },
+    el("div", { class: "vp-head" + (d.clinic_qr ? " has-qr" : "") },
+      d.clinic_qr ? (() => { const q = el("div", { class: "vp-qr", title: "Clinic number: scan it at the next visit" });
+        q.innerHTML = d.clinic_qr; q.append(el("div", {}, d.clinic_id)); return q; })() : null,
       st.clinic_name ? el("div", { class: "vp-clinic" }, st.clinic_name) : null,
       el("div", { class: "vp-form" }, ...two(m.form)),
       el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
@@ -1566,7 +1571,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
   const secs = [], managed = [];
   for (const sec of form.sections) {
     const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null)
-      && (!limited || c.class === "Demographic" || ["identity", "address", "vitals"].includes(sec.set)));
+      && (!limited || c.class === "Demographic" || ["identity", "id_documents", "payment", "address", "vitals"].includes(sec.set)));
     if (!cs.length) continue;
     if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
     const [en, ne] = sec.en ? [sec.en, sec.ne] : sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);

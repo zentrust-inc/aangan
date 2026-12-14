@@ -144,7 +144,7 @@ async function saveHere(req, path, clientId, skipId) {
     const definition = IX.api["/api/form/" + (actual?.form || body.form)];
     const first = !actual && definition?.kind === "first" && !body.patient_key && !body.rows;
     const fields = definition?.sections.flatMap((s) => s.concepts.filter((q) =>
-      q.class === "Demographic" || ["identity", "address", "vitals"].includes(s.set)).map((q) => q.id)) || [];
+      q.class === "Demographic" || ["identity", "id_documents", "payment", "address", "vitals"].includes(s.set)).map((q) => q.id)) || [];
     const limited = ACTOR.role === "staff" && first && Object.keys(body.values || {}).every((k) => fields.includes(k));
     const clinician = ["owner", "doctor"].includes(ACTOR.role);
     const allowed = paper ? clinician : visit[2] ? clinician && !actual.signed_at

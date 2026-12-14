@@ -1741,3 +1741,51 @@ def test_folder_and_shared_link_open_the_same_locked_copy(synced, tmp_path):
         phone.get_by_text("Copy from the clinic PC,", exact=False).filter(has_text="17:45").wait_for()
         phone.screenshot(path=tmp_path / "folder-phone.png")
         browser.close()
+
+
+def test_staff_registers_ids_and_who_pays_and_the_page_carries_the_clinic_number_qr(tmp_path):
+    """R2 (directive 2081, §18): the front desk records the Health ID or another ID and who pays; the printed page
+    carries the clinic number as a QR."""
+    from register import accounts, db
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "staff", "display_name": "Test Staff", "pin": "105739", "role": "staff"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("staff")
+            page.get_by_label("PIN", exact=True).fill("105739")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#q").wait_for()
+            page.goto(url + "/#new/first_visit")
+            page.locator("label", has_text="Full name").locator("input").fill("SAMPLE Asha Gurung")
+            page.locator("label", has_text="Health ID").locator("input").fill("HID-0000-7731")
+            page.get_by_role("button", name="Health insurance", exact=True).click()
+            page.screenshot(path=tmp_path / "r2-register-desktop.png", full_page=True)
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.locator(".p-name").filter(has_text="SAMPLE Asha Gurung").wait_for()
+            page.locator("#q").fill("HID-0000-7731")
+            page.locator(".r-name").filter(has_text="SAMPLE Asha Gurung").wait_for()
+            page.locator(".r-name").filter(has_text="SAMPLE Asha Gurung").click()
+            page.locator(".enc").first.get_by_role("link", name="Print").click()
+            qr = page.locator(".vpage .vp-qr svg")
+            qr.wait_for()
+            page.locator(".vpage").get_by_text("HID-0000-7731", exact=True).wait_for()
+            page.locator(".vpage").get_by_text("Health insurance", exact=True).wait_for()
+            page.screenshot(path=tmp_path / "r2-print-desktop.png", full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.screenshot(path=tmp_path / "r2-print-phone.png", full_page=True)
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()

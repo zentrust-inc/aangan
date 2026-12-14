@@ -59,6 +59,16 @@ for _c in dic.concepts().values():  # everything else is named by the dictionary
     LAB_NAMES.setdefault(_c["id"], _c["name_en"])
 
 
+def _clinic_qr(clinic_id: str) -> str | None:
+    """The clinic number as a QR code for the printed page (directive 2081, §18(6)). A scanner at the front desk types
+    it into Search. Blank where the QR library is missing (the browser demo)."""
+    try:
+        from .snap import qr_svg
+        return qr_svg(clinic_id)
+    except Exception:
+        return None
+
+
 def patient(con: sqlite3.Connection, pid: int) -> dict | None:
     p = con.execute("SELECT * FROM patients WHERE id=?", (pid,)).fetchone()
     if not p:
@@ -421,6 +431,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     return self._send(200, reports.csv_bytes(result), "text/csv; charset=utf-8")
                 if len(parts) == 3 and parts[:2] == ["api", "patient"] and parts[2].isdigit():
                     data = patient(con, int(parts[2]))
+                    if data and data.get("clinic_id"):  # for the printed page only; the phone copy does without it
+                        data["clinic_qr"] = _clinic_qr(data["clinic_id"])
                     return self._json(data) if data else self._json({"error": "not found"}, 404)
                 if parts == ["api", "mirror"] and data_dir:  # the Sync page
                     dr, folder = self._mirror_destination()

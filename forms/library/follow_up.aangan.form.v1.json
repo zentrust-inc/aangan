@@ -12,6 +12,49 @@
     },
     "sections": [
       {
+        "set": "payment",
+        "en": "Payment",
+        "ne": "भुक्तानी",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "id": "payer",
+            "class": "Admin",
+            "ring": "",
+            "datatype": "Coded",
+            "units": "",
+            "name_en": "Who pays for this visit",
+            "name_ne": "यो भेटको खर्च कसले तिर्छ",
+            "synonyms": [
+              "payment, insurance, SSF"
+            ],
+            "answers": [
+              "Self",
+              "Health insurance",
+              "Social Security Fund",
+              "Other"
+            ],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "payment",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "answers_old": [],
+            "none_choice": "",
+            "show_if": null
+          }
+        ]
+      },
+      {
         "set": "vitals",
         "en": "Vitals",
         "ne": "उचाई, तौल, रक्तचाप",
