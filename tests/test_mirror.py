@@ -94,9 +94,14 @@ def test_everything_sent_is_locked_and_opens_with_the_key(clinic):
     key = mirror.load_key(clinic["data_dir"])
     names = {v[0]: v[1] for v in drive.files.values() if v[0] != "folder"}
     assert {"register.db.aan", "index.aan"} <= set(names)
+    # Locked bytes are random, so a short pattern such as the 3-byte JPEG start turns up in a large file by chance
+    # (about once in 16 MB). Look only for markers long enough never to appear by chance.
+    jpeg_head = bytes.fromhex("ffd8ffe000104a464946")             # the test photo's first 10 bytes (JPEG + "JFIF")
     for name, blob in names.items():
         assert blob[:4] == mirror.MAGIC
-        assert b"Sita" not in blob and b"Maharjan" not in blob and b"\xff\xd8\xff" not in blob and b"SQLite" not in blob
+        assert blob[4:7] != b"\xff\xd8\xff"                    # no plain photo behind the header
+        for plain in (b"Sita Maharjan", b"SQLite format 3", jpeg_head):
+            assert plain not in blob, (name, plain)
     index = json.loads(gzip.decompress(mirror.unseal(key, names["index.aan"], "index")))
     assert res["patients"] == len(index["patients"]) and any(p["patient"]["name"] == "Sita Maharjan" for p in index["patients"].values())
     assert gzip.decompress(mirror.unseal(key, names["register.db.aan"], "register.db"))[:15] == b"SQLite format 3"
