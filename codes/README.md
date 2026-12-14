@@ -36,6 +36,12 @@ The clinic owner can set or clear a code in Question settings. Earlier visits re
   The [LOINC license](https://loinc.org/license) allows product use with its attribution notice. See the root README and About Aangan for the notice.
 - **ICD-10.** The optional fields start blank. The [WHO ICD-10 (2019) manual, PDF page 2](https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf#page=2)
   says that mappings between ICD-10 and other terminologies require a separate written agreement from WHO.
+- **ICD-11.** Optional too, and blank as shipped. Nepal's NP Core FHIR guide (np.core 1.0.0) requires an ICD-11 code on
+  every health problem, so owners may enter one beside each choice. ICD-11 is © WHO under
+  [CC BY-ND 3.0 IGO](https://creativecommons.org/licenses/by-nd/3.0/igo/); the
+  [ICD-11 reference guide](https://icdcdn.who.int/icd11referenceguide/en/refguide.pdf) says mappings between ICD-11
+  and other classifications need a separate written agreement from WHO. So Aangan never turns an ICD-10 code into an
+  ICD-11 code: each is typed by the owner.
 - **CIEL.** [OpenMRS documents a subscription through Open Concept Lab](https://openmrs.atlassian.net/wiki/spaces/docs/pages/25470028/Getting+and+Using+the+CIEL+Concept+Dictionary) and mappings to third-party terminologies.
   The documentation does not establish permission to redistribute those mappings in Aangan. This release contains no CIEL data.
   SNOMED remains empty pending licence clarity for Nepal.

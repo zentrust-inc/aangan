@@ -12,6 +12,9 @@ New in this release:
   card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit (self, health
   insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either number. None of
   it is required.
+- **ICD-11 codes.** Beside each health-problem choice, the owner can now enter an ICD-11 code as well as ICD-10
+  (Forms › Question settings › Answer codes). Nepal's NP Core FHIR needs ICD-11 on health problems. Aangan never
+  converts one into the other.
 - **Nepal's national FHIR format.** A doctor can download a patient's record as NP Core FHIR (the ministry's
   np.core 1.0.0) from the patient page; the owner can download the whole register from Sync. Any system that reads
   NP Core can take it in, so the clinic can take its record anywhere. A file says plainly which parts can't yet meet

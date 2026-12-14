@@ -480,13 +480,16 @@ function builderEditor(state) {
       const answerCodes = el("div", { class: "grid" });
       const drawCodes = () => {
         const choices = q.datatype === "YesNo" ? ["Yes", "No"] : [...new Set(q.answers || [])];
-        answerCodes.replaceChildren(...choices.map((answer) => {
-          const code = Object.hasOwn(q.icd10 || {}, answer) ? q.icd10[answer] : "";
-          return builderLabel("ICD-10 · " + answer, builderInput(code, (value) => {
-            q.icd10 = { ...q.icd10, [answer]: value };
-            mark();
-          }, { placeholder: "Optional" }));
-        }));
+        // ICD-11 is what Nepal's NP Core asks for on health problems; ICD-10 stays for clinics that use it.
+        // Each is typed by the owner; neither is filled in from the other.
+        answerCodes.replaceChildren(...choices.flatMap((answer) => [["icd11", "ICD-11", "Optional"], ["icd10", "ICD-10", "Optional"]]
+          .map(([key, title, hint]) => {
+            const code = Object.hasOwn(q[key] || {}, answer) ? q[key][answer] : "";
+            return builderLabel(title + " · " + answer, builderInput(code, (value) => {
+              q[key] = { ...q[key], [answer]: value };
+              mark();
+            }, { placeholder: hint }));
+          })));
       };
       if (!fixed && q.datatype !== "YesNo") {
         if (q.datatype === "Multi") {
@@ -516,7 +519,7 @@ function builderEditor(state) {
       }
       drawCodes();
       controls.push(el("details", { class: "author-answer-codes" },
-        el("summary", {}, "Answer codes (ICD-10)"), answerCodes));
+        el("summary", {}, "Answer codes (ICD-11, ICD-10)"), answerCodes));
     }
     if (["Numeric", "Calculated"].includes(q.datatype)) {
       controls.push(builderLabel("Unit", builderInput(q.units, bind(q, "units"),

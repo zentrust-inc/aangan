@@ -148,7 +148,7 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
             if k not in seen and k[0] in asked and k[0] not in hidden:
                 con.execute("UPDATE entries SET voided=1, voided_at=?, voided_by=? WHERE id=?", (ts, who, o["id"]))
     else:
-        coded = any(q.get("loinc") or q.get("icd10") for s in definition["sections"] for q in s["concepts"])
+        coded = any(q.get("loinc") or q.get("icd10") or q.get("icd11") for s in definition["sections"] for q in s["concepts"])
         encounter_id = con.execute(
             "INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version, form_schema) VALUES (?,?,?,?,?,?,?)",
             (key, form_name, date, who, ts, definition.get("version", 0),

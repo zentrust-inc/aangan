@@ -15,6 +15,11 @@ FORMAT = "aangan.form.v1"
 CODE = re.compile(r"[a-z][a-z0-9_]{0,59}")
 LOINC = re.compile(r"[0-9]{1,7}-[0-9]")
 ICD10 = re.compile(r"[A-Za-z][0-9]{2}(?:\.[A-Za-z0-9]{1,2})?")
+# ICD-11 MMS stem code, as NP Core's Condition example writes it (BA00): no I or O, optional ".x" or ".xx" detail.
+ICD11 = re.compile(r"[0-9A-HJ-NP-Za-hj-np-z][A-HJ-NP-Za-hj-np-z][0-9][0-9A-HJ-NP-Za-hj-np-z](?:\.[0-9A-HJ-NP-Za-hj-np-z]{1,2})?")
+# Answer codes the owner may enter beside each choice. Neither is mapped from the other: WHO requires a separate
+# written agreement for mappings, so each is entered on its own.
+ANSWER_CODES = (("icd10", ICD10, "ICD-10", "I10 or E03.9"), ("icd11", ICD11, "ICD-11", "BA00 or 5A11"))
 TYPES = {"Text", "Numeric", "Coded", "Date", "Boolean", "YesNo", "Multi", "Label", "Calculated"}
 COMPARISONS = {"is", "is_not", "has_any", "has_none", "filled", "empty", "gt", "lt"}
 OPERATIONS = {"sum", "difference", "product", "quotient", "formula"}
@@ -63,7 +68,7 @@ def templates():
 def catalog():
     return [
         {k: c[k] for k in ("id", "name_en", "name_ne", "datatype", "units", "answers")}
-        | {k: c[k] for k in ("loinc", "icd10", "regions", "answers_ne", "exclusive", "max_choices", "none_choice") if k in c}
+        | {k: c[k] for k in ("loinc", "icd10", "icd11", "regions", "answers_ne", "exclusive", "max_choices", "none_choice") if k in c}
         | {"synonyms": c.get("synonyms", [])}
         for c in dic.concepts().values() if not c.get("retired") and not c.get("replaced_by")
     ]
@@ -259,7 +264,7 @@ def _question(raw, key, earlier, fixed):
         question["synonyms"] = [s.strip() for s in old["synonyms"].split("|") if s.strip()]
     if "loinc" in raw or "loinc" in question:
         question["loinc"] = _standard_code(raw.get("loinc", ""), LOINC, f"{name} (LOINC)", "29463-7")
-    for key in ("icd10", "regions", "answers_ne", "exclusive", "max_choices"):
+    for key in ("icd10", "icd11", "regions", "answers_ne", "exclusive", "max_choices"):
         question.pop(key, None)
     if datatype in {"Coded", "Multi"}:
         if datatype == "Multi" and not fixed and "regions" in raw:
@@ -297,16 +302,18 @@ def _question(raw, key, earlier, fixed):
                 question["max_choices"] = limit
         else:
             question["none_choice"] = ""
-    if datatype in {"Coded", "Multi", "YesNo"} and "icd10" in raw:
-        codes = raw["icd10"]
+    for key, pattern, title, example in ANSWER_CODES:
+        if datatype not in {"Coded", "Multi", "YesNo"} or key not in raw:
+            continue
+        codes = raw[key]
         if not isinstance(codes, dict):
-            raise ValueError(f"{name}: enter an ICD-10 code beside each choice you want to code.")
+            raise ValueError(f"{name}: enter an {title} code beside each choice you want to code.")
         choices = ["Yes", "No"] if datatype == "YesNo" else question["answers"]
-        question["icd10"] = {}
+        question[key] = {}
         for answer in choices:
-            code = _standard_code(codes.get(answer, ""), ICD10, f"{name}, {answer} (ICD-10)", "I10 or E03.9")
+            code = _standard_code(codes.get(answer, ""), pattern, f"{name}, {answer} ({title})", example)
             if code:
-                question["icd10"][answer] = code
+                question[key][answer] = code
     if datatype in {"Numeric", "Calculated"}:
         for low, high in (("absolute_low", "absolute_high"), ("warning_low", "warning_high")):
             question[low], question[high] = _number(raw.get(low)), _number(raw.get(high))
