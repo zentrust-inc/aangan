@@ -25,9 +25,9 @@ database file is committed, or if one clinic's name or account appears in the co
      patient; numbers already given never change.
    - `data_dir`: where the register (one file), the papers and the daily backups are kept.
      The default is `C:\Aangan\Register`.
-   - Optional: `drug_index` (a newer copy of the DDA Nepal registered-drug list, a `.zip`; Aangan ships with the
-     25 November 2026 list in `register/dictionary/nepal_drugs.csv` and uses it when this is blank),
-     `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
+   - Optional: `drug_index` (the clinic's own authorised medicine list, a `.zip` containing `drugs.csv` or a CSV).
+     With no usable list, Aangan offers common suggestions only. Public downloads and the demo do not include the DDA list.
+   - Optional: `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
      (for Sync, below).
 4. Close Aangan and start it again, so it reads the new settings.
 

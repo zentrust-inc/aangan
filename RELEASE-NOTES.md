@@ -1,3 +1,8 @@
+# Aangan v1.0.1
+
+- The public Windows ZIP and sample demo no longer bundle the DDA medicine snapshot. Common medicine suggestions remain available.
+- Clinics that already point `drug_index` to their own medicine list can keep using that file. This update does not change clinic settings or records.
+
 # Aangan v1.0.0
 
 This is the first versioned Windows package. It includes the clinic register, the form builder, printed visits, reports, Sync with a locked cloud copy, and the offline medicine reference. Check About or Sync to see the installed version.

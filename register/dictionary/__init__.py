@@ -233,20 +233,11 @@ UNIT_SHORT = {"MILLIGRAM": "mg", "MICROGRAM": "mcg", "GRAM": "g", "MILLILITER": 
               "INTERNATIONAL UNIT": "IU", "UNIT": "units", "PERCENT": "%", "% W/W": "% w/w", "% W/V": "% w/v"}
 
 
-BUNDLED_DRUGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nepal_drugs.csv")
-
-
 def load_drug_index(path: str | None = None) -> int:
-    """Read the DDA Nepal registered-drug list. Returns rows loaded.
-
-    `path` (the drug_index setting) may point to a newer abhilekh-nepal-drugs.zip or its drugs.csv. Without it, or if
-    that file is missing, Aangan reads the list it ships with (nepal_drugs.csv, made by tools/make_nepal_drugs.py), so
-    every install has the whole registered list with no Drive folder needed."""
+    """Load medicine suggestions from a clinic's configured ZIP or CSV, if available."""
     global _DRUGS, _GENERICS, _DDA_IX
     _DRUGS, _GENERICS, _DDA_IX = [], None, None
-    if not path or not os.path.exists(path):
-        path = BUNDLED_DRUGS
-    if not os.path.exists(path):
+    if not path or not os.path.isfile(path):
         return 0
     import io
     import zipfile

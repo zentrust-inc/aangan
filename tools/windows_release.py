@@ -23,6 +23,8 @@ def release(out, tag):
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     with ZipFile(zip_path, "w", ZIP_DEFLATED) as archive:
         for name in tracked:
+            if name == "register/dictionary/nepal_drugs.csv":
+                continue  # never package the bulk DDA snapshot
             if name in TOP_FILES or name.startswith(APP_FILES):
                 archive.write(ROOT / name, f"Aangan-{tag}/{name}")
     with zip_path.open("rb") as built:

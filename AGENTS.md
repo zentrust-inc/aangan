@@ -138,7 +138,7 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
 | D0a restore before Sync | #51 | Merged 12 Dec 2026. `mirror.needs_restore`; the key pages make no key over an existing clinic copy. |
 | D0b v1.0 and safety documents | `d0b-v1-docs` | ARCHITECTURE.md, SECURITY.md, CONTRIBUTING.md, Dependabot, release notes. The maintainer pushes the `v1.0.0` tag after merge. |
 | C4 help (12 Dec 2026) | #47, #48 | Merged and live. Help pages in `register/static/help/`, the Help page at `#help`, panels on every screen. Nepali awaits native review. |
-| Medicine list (12 Dec 2026) | #49 | Merged. The whole DDA Nepal list ships in `register/dictionary/nepal_drugs.csv` (refresh with `tools/make_nepal_drugs.py`). Its redistribution licence is still unverified. |
+| Medicine list (12 Dec 2026) | #49 | Merged in v1.0.0; later public builds omit the DDA list while redistribution permission is unverified. Clinics may keep their configured local list. |
 
 ## 6. The next parts, in order
 

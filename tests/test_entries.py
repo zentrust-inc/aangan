@@ -319,21 +319,31 @@ def test_editing_an_old_visit_keeps_answers_the_form_no_longer_asks(clinic):
     assert "other_info" in kept
 
 
-def test_the_whole_nepal_medicine_list_ships_with_aangan():
-    """Every install finds registered brands, with no drug_index setting and no Drive folder."""
-    n = dic.load_drug_index(None)
-    assert n > 20000
-    hits = [h for h in dic.find_drugs("glycomet") if h["system"] == "allopathic"]
-    assert hits and all(h["generic"].startswith("metformin") for h in hits if h["brand"].upper() == "GLYCOMET")
-    assert {"500 mg", "850 mg"} <= {h["strength"] for h in hits if h["brand"].upper() == "GLYCOMET"}
-    assert dic.load_drug_index("no/such/file.zip") == n  # a missing setting falls back to the shipped list
-    assert any(d["valid"] for d in dic._DRUGS)  # DDA writes "yes" for a current registration
+def test_only_a_clinic_supplied_list_adds_brands(tmp_path):
+    assert dic.load_drug_index() == 0
+    assert any(h["system"] == "common list" for h in dic.find_drugs("metformin"))
+    assert not dic.find_drugs("Samplemectin")
+
+    catalog = tmp_path / "sample.csv"
+    catalog.write_text(
+        "system,brand,generics,strength_unit,strength,dosage_form,registration_valid\n"
+        "ALLOPATHY - HUMAN,Samplemectin,metformin,MILLIGRAM,500,TABLET,yes\n",
+        encoding="utf-8",
+    )
+    try:
+        assert dic.load_drug_index(str(catalog)) == 1
+        assert any(h["brand"] == "Samplemectin" for h in dic.find_drugs("Samplemectin"))
+        assert dic._DRUGS[0]["valid"]
+        assert dic.load_drug_index(str(tmp_path / "missing.zip")) == 0
+        assert not dic.find_drugs("Samplemectin")
+    finally:
+        dic.load_drug_index()
 
 
-def test_demo_medicine_box_finds_registered_brands(tmp_path):
+def test_demo_medicine_box_only_uses_common_suggestions(tmp_path):
     import json
     from register import demo
-    dic._DRUGS = None
+    dic.load_drug_index()
     s = demo.open_demo(str(tmp_path))
-    found = json.loads(s.handle("GET", "/api/drugs?q=glycomet")["body"])
-    assert any(h["brand"].upper() == "GLYCOMET" for h in found)
+    found = json.loads(s.handle("GET", "/api/drugs?q=metformin")["body"])
+    assert found and all(h["system"] == "common list" for h in found)

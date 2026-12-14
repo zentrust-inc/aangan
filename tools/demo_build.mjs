@@ -23,6 +23,7 @@ const files = {};
 function walk(rel) {
   for (const name of fs.readdirSync(path.join(ROOT, rel)).sort()) {
     const r = path.posix.join(rel, name), full = path.join(ROOT, r);
+    if (r === "register/dictionary/nepal_drugs.csv") continue; // never bundle the bulk DDA snapshot
     if (fs.statSync(full).isDirectory()) { if (name !== "static" && name !== "__pycache__") walk(r); }
     else if (/\.(py|csv|json)$/.test(name)) files[r] = fs.readFileSync(full, "utf8");
   }
