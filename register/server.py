@@ -23,6 +23,7 @@ from . import db as dbm
 from . import dictionary as dic
 from . import documents
 from . import entries
+from . import fhir
 from . import formdefs
 from . import mirror, mirror_folder
 from . import outbox
@@ -314,9 +315,12 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return None, False
             owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"], ["api", "restore"])
             owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
-            owner_only |= parts[:3] == ["api", "reports", "csv"]
+            owner_only |= parts[:3] in (["api", "reports", "csv"], ["api", "fhir", "register"])
             if owner_only and actor["role"] != "owner":
                 self._json({"errors": ["Only the clinic owner can open this."]}, 403)
+                return actor, False
+            if parts[:2] == ["api", "fhir"] and actor["role"] not in {"owner", "doctor"}:
+                self._json({"errors": ["The FHIR export is for doctors and the clinic owner."]}, 403)
                 return actor, False
             if parts[:2] == ["api", "reports"] and actor["role"] not in {"owner", "doctor"}:
                 self._json({"errors": ["Reports are for doctors and the clinic owner."]}, 403)
@@ -415,6 +419,21 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 if parts == ["api", "search"]:
                     matches = search(con, (qs.get("q") or [""])[0], cat=(qs.get("cat") or [None])[0])
                     return self._json(legacy_views.search_photos(con, matches) if legacy_views.available(con) else matches)
+                if parts == ["api", "fhir", "register"]:  # the whole register, NP Core FHIR (directive 2081, §47)
+                    data, report = fhir.register_zip(con)
+                    accounts.audit(con, actor, "fhir.register.downloaded", "register",
+                                   f"{report['resources'].get('Patient', 0)} patients")
+                    con.commit()
+                    return self._send(200, data, "application/zip")
+                if len(parts) == 4 and parts[:3] == ["api", "fhir", "patient"] and parts[3].isdigit():
+                    row = con.execute("SELECT key FROM patients WHERE id=?", (int(parts[3]),)).fetchone()
+                    if not row:
+                        return self._json({"errors": ["Patient not found."]}, 404)
+                    b, report = fhir.bundle(con, row["key"])
+                    accounts.audit(con, actor, "fhir.patient.downloaded", row["key"])
+                    con.commit()
+                    return self._send(200, json.dumps(b, ensure_ascii=False, indent=1).encode("utf-8"),
+                                      "application/fhir+json; charset=utf-8")
                 if parts == ["api", "national-id"]:  # is this NIN already on another patient? (directive 2081, §18)
                     return self._json({"same": entries.national_id_owners(
                         con, (qs.get("n") or [""])[0], except_key=(qs.get("key") or [""])[0] or None)})

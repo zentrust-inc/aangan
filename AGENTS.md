@@ -635,7 +635,7 @@ automated test, and the registration answers are generated from the test results
 
 | Question | Decision |
 |---|---|
-| FHIR | The core stays FHIR-free. A FHIR gateway is an add-on, switched on when a clinic registers its system (R5). |
+| FHIR | Changed 14 Dec 2026: NP Core FHIR (np.core#1.0.0, R4) is an **export always included** (`register/fhir.py`): one patient as a Bundle, the whole register as NDJSON in a zip. It doubles as the full-record export. Aangan's own record model stays FHIR-free and stays the master. A resource claims an NP Core profile only when it meets it; the report says why the others don't. A FHIR server/gateway that sends data out is still R5, and still a stop-and-ask. |
 | Decision support | Built, as a plugin (section 6, B11). |
 | Billing, pharmacy, store, insurance (openIMIS), telemedicine, lab (OpenELIS), images (Orthanc) | Plugins, never in the core. A plugin is a separate program that talks to Aangan only through the plugin API (R5), so the AGPL core stays clean. |
 | Backups inside Nepal | Add an in-Nepal backup target. Government facilities must keep data on government servers or servers inside Nepal (directive §39(3)). Google Drive stays available to clinics that choose it. |
@@ -650,10 +650,11 @@ automated test, and the registration answers are generated from the test results
 3. **R3 · Codes.** ICD-10 entered by the owner (B7 rules stand); DDA drug codes; facility and staff codes (§22(3)).
 4. **R4 · Integrity.** A correction needs a reason and the owner's approval (§35); TOTP for owner actions; the
    printed summary checked against Public Health Service Regulations 2077, Schedule 6.
-5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then the FHIR
-   gateway on it, following the Nepal FHIR Core Profile once the ministry publishes it (§47).
+5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR
+   gateway on it that sends NP Core resources to a server (§47). The export (`register/fhir.py`) already writes them.
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the
-   registration answers (Annex 2 and 3) from the results.
+   registration answers (Annex 2 and 3) from the results. Started 14 Dec 2026: tag every new test with
+   `@pytest.mark.directive("<clause>")` (registered in `pytest.ini`), in the same PR as the feature.
 7. **R7 · Decision-support plugin** (section 6, B11).
 8. **R8 · Reporting and forms.** HMIS export; usual forms for emergency, referral, discharge, births and deaths,
    minor procedures (builder only, no code).

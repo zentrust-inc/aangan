@@ -1312,7 +1312,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 7
+            assert boss.locator(".help-list li").count() == 8  # every page, including the NP Core FHIR export
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
@@ -1894,6 +1894,70 @@ def test_owner_sets_a_council_number_and_the_signed_note_carries_it(tmp_path):
             doctor.locator(".vpage").get_by_text("Signed by Test Doctor (NMC 12345)", exact=False).wait_for()
             doctor.set_viewport_size({"width": 390, "height": 844})
             doctor.screenshot(path=tmp_path / "r3-print-phone.png", full_page=True)
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+def test_doctor_downloads_a_patient_and_the_owner_the_register_as_np_core_fhir(tmp_path):
+    """NP Core FHIR (directive 2081, §47): a doctor takes one patient's record out as a FHIR Bundle from the patient
+    page; the owner takes the whole register from the Sync page; staff see neither."""
+    import io
+    import json
+    import zipfile
+
+    from register import accounts, db
+
+    dbp = str(tmp_path / "register.db")
+    patient = seed_clinic(dbp)["sita"]
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "doctor", "display_name": "Test Doctor", "pin": "160285",
+                                 "role": "doctor", "council_no": "NMC 12345"})
+    accounts.create(con, owner, {"username": "staff", "display_name": "Test Staff", "pin": "105739", "role": "staff"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), db_path=dbp, require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+
+    def sign_in(browser, username, pin, width=1280):
+        page = browser.new_context(accept_downloads=True, viewport={"width": width, "height": 900}).new_page()
+        page.set_default_timeout(10_000)
+        page.goto(url)
+        page.get_by_label("Username", exact=True).fill(username)
+        page.get_by_label("PIN", exact=True).fill(pin)
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.locator("#q").wait_for()
+        return page
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            staff = sign_in(browser, "staff", "105739")
+            staff.goto(f"{url}/#p/{patient['id']}")
+            staff.locator(".p-name").wait_for()
+            assert staff.get_by_role("link", name="Download as FHIR").count() == 0
+            doctor = sign_in(browser, "doctor", "160285")
+            doctor.goto(f"{url}/#p/{patient['id']}")
+            link = doctor.get_by_role("link", name="Download as FHIR", exact=True)
+            link.wait_for()
+            doctor.screenshot(path=tmp_path / "fhir-patient-desktop.png", full_page=True)
+            with doctor.expect_download() as got:
+                link.click()
+            bundle = json.loads(open(got.value.path(), encoding="utf-8").read())
+            assert bundle["resourceType"] == "Bundle" and got.value.suggested_filename.endswith("NP Core FHIR.json")
+            assert any(e["resource"]["resourceType"] == "Patient" for e in bundle["entry"])
+            boss = sign_in(browser, "owner", "483027", width=390)
+            boss.goto(f"{url}/#sync")
+            boss.get_by_text("The whole register in Nepal's FHIR format").click()
+            button = boss.get_by_role("link", name="Download the register as FHIR", exact=True)
+            button.wait_for()
+            boss.screenshot(path=tmp_path / "fhir-sync-phone.png", full_page=True)
+            with boss.expect_download() as got:
+                button.click()
+            names = zipfile.ZipFile(io.BytesIO(open(got.value.path(), "rb").read())).namelist()
+            assert "Patient.ndjson" in names and "report.json" in names
             browser.close()
     finally:
         httpd.shutdown()
