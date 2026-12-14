@@ -179,6 +179,17 @@ such a provider meets that while Google Drive does not. The files are locked wit
 Google Drive is the default. Tests cover a simulated Google Drive, a local folder, and a browser-accessible direct link.
 Live OneDrive and Dropbox accounts have yet to be tested.
 
+## Nepal's national FHIR format (NP Core)
+
+Aangan always includes an export to NP Core FHIR (`np.core#1.0.0`, FHIR R4), the format the Ministry of Health and
+Food Safety published for exchanging health records. A doctor or the owner clicks **Download as FHIR** on a patient's
+page for one Bundle; the owner downloads the whole register from **Sync** as NDJSON files in a zip. Both are logged in
+the audit trail.
+
+Export only: Aangan's register stays the master and nothing is sent anywhere. A resource claims an NP Core profile
+only when it meets it. `report.json` in the zip counts the rest and says why, for example health problems (NP Core
+requires ICD-11; Aangan doesn't guess codes) and visits when `facility_code` is not set in `config.ini`.
+
 ## The live demo (clinic.abhilekh.org)
 
 `clinic.abhilekh.org` opens a live demo: a sign-in page with one account per role (owner, doctor, staff, read-only),

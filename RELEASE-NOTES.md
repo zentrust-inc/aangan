@@ -5,10 +5,17 @@ copies the register (`register.db.before-v1.1.0`) before it upgrades its format.
 
 New in this release:
 
-- **IDs and who pays.** New patient asks for the Health ID, or another ID when there is none (health insurance card,
-  national identity card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit
-  (self, health insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either
-  number. None of it is required.
+- **National ID number (NIN).** New patient asks for the National ID number first: the 10 digits on the National
+  Identity Card, typed with or without spaces or dashes, in English or Nepali digits. Search finds the patient by it.
+  If the number is already on another patient, Aangan says so at once and asks before saving.
+- **IDs and who pays.** New patient also asks for the Health ID, or another ID when there is none (health insurance
+  card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit (self, health
+  insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either number. None of
+  it is required.
+- **Nepal's national FHIR format.** A doctor can download a patient's record as NP Core FHIR (the ministry's
+  np.core 1.0.0) from the patient page; the owner can download the whole register from Sync. Any system that reads
+  NP Core can take it in, so the clinic can take its record anywhere. A file says plainly which parts can't yet meet
+  NP Core and why (for example, NP Core needs ICD-11 codes on health problems).
 - **The clinic number as a QR.** The printed visit page carries the clinic number as a QR code. A QR scanner at the
   front desk types it into Search.
 - **Council registration numbers.** Each account can carry one (for example NMC 12345). A note signed from that

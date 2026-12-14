@@ -7,6 +7,7 @@
     "add-lab-report.md",
     "add-paper.md",
     "add-account.md",
-    "back-up.md"
+    "back-up.md",
+    "export-fhir.md"
   ]
 }
