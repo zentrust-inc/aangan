@@ -13,19 +13,26 @@ PREFIX = "C-"
 GOOGLE_ACCOUNT = ""
 # criteria_heading: optional heading for previously recorded criteria in the encrypted phone copy.
 CRITERIA_HEADING = ""
+# facility_code: the clinic's code in the ministry's Health Facility Registry (EMR directive 2081, §22(3)).
+# Shown on printed pages and in the Reports CSV. Blank: not shown.
+FACILITY_CODE = ""
+
+_FACILITY_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,19}$")
 
 _PREFIX_OK = re.compile(r"^[A-Za-z0-9]{1,6}-?$")
 
 
 def configure(cfg: dict) -> None:
-    global NAME, PREFIX, GOOGLE_ACCOUNT, CRITERIA_HEADING
+    global NAME, PREFIX, GOOGLE_ACCOUNT, CRITERIA_HEADING, FACILITY_CODE
     NAME = str(cfg.get("clinic_name") or "").strip()[:80]
     prefix = str(cfg.get("clinic_prefix") or "").strip()
     PREFIX = prefix if _PREFIX_OK.match(prefix) else "C-"
     GOOGLE_ACCOUNT = str(cfg.get("google_account") or "").strip()
     CRITERIA_HEADING = str(cfg.get("criteria_heading") or "").strip()[:100]
+    code = str(cfg.get("facility_code") or "").strip()
+    FACILITY_CODE = code if _FACILITY_OK.match(code) else ""
 
 
 def public() -> dict:
     """What the screens (and the phone's copy of them) are told."""
-    return {"clinic_name": NAME, "clinic_prefix": PREFIX, "google_account": GOOGLE_ACCOUNT}
+    return {"clinic_name": NAME, "clinic_prefix": PREFIX, "google_account": GOOGLE_ACCOUNT, "facility_code": FACILITY_CODE}

@@ -155,17 +155,19 @@ function clinicUserEditor(account, owner) {
   const errors = el("div", { role: "alert" });
   const username = el("input", { class: "i", autocomplete: "off", maxlength: 40 });
   const display = el("input", { class: "i", value: account?.display_name || "", maxlength: 80 });
+  const council = el("input", { class: "i", value: account?.council_no || "", maxlength: 30, placeholder: "e.g. NMC 12345" });
   const who = builderSelect(roles, account?.role || "staff", () => {});
   if (account?.id === owner.id) who.disabled = true;
   const pin = el("input", { class: "i", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 12 });
   const disabled = el("input", { type: "checkbox", disabled: account?.id === owner.id, checked: Boolean(account?.disabled) });
   return el("div", { class: "stack account-row" }, account ? el("b", {}, account.username) : builderLabel("Username", username),
     el("div", { class: "grid" }, builderLabel("Full name", display), builderLabel("Role", who),
+      builderLabel("Council registration number", council),
       builderLabel(account ? "New PIN (only to reset it)" : "PIN (6 to 12 digits)", pin)),
     account ? el("label", {}, disabled, " Disable account") : null,
     errors, el("div", {}, builderBtn(account ? "Save account" : "Create account", async () => {
       const r = await api("/api/accounts" + (account ? "/" + account.id : ""), {
-        display_name: display.value, role: who.value, disabled: disabled.checked,
+        display_name: display.value, role: who.value, disabled: disabled.checked, council_no: council.value,
         username: account ? undefined : username.value, pin: !account || pin.value ? pin.value : undefined,
       });
       if (!r.ok) return showErr(errors, r);

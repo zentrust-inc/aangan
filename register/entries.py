@@ -184,11 +184,11 @@ def sign(con, encounter_id, actor):
     stamp = accounts.now()
     with con:
         result = con.execute("UPDATE encounters SET signed_by=?,signed_at=? WHERE id=? AND voided=0 AND signed_at IS NULL",
-                             (accounts.name(actor), stamp, encounter_id))
+                             (accounts.signature(actor), stamp, encounter_id))
         if not result.rowcount:
             return {"errors": ["The visit was already signed or is no longer in use."]}
         accounts.audit(con, actor, "visit.signed", encounter_id)
-    return {"ok": True, "signed_by": accounts.name(actor), "signed_at": stamp}
+    return {"ok": True, "signed_by": accounts.signature(actor), "signed_at": stamp}
 
 
 # ---------------------------------------------------------------- reading back
@@ -243,7 +243,8 @@ def medicine_timeline(con: sqlite3.Connection, key: str) -> dict:
             k = _med_key(r)
             info = dic.drug_info(r.get("medicine", ""), r.get("medicine_generic", ""))
             h = history.setdefault(k, {"name": r["medicine"], "generic": info["generic"], "class": info["class"],
-                                       "intent": info["intent"], "form": r.get("medicine_form") or "", "events": []})
+                                       "intent": info["intent"], "form": r.get("medicine_form") or "", "events": [],
+                                       "atc": info.get("atc") or ""})  # WHO ATC code, from the medicine list
             dose = _dose_text(r)
             last = h["events"][-1] if h["events"] else None
             src = r.get("medicine_source") or ""
@@ -265,7 +266,8 @@ def medicine_timeline(con: sqlite3.Connection, key: str) -> dict:
             h["name"] = r["medicine"]
             h["form"] = r.get("medicine_form") or ""
             cur[k] = {**r, "generic": info["generic"], "class": info["class"], "intent": info["intent"], "dose": dose,
-                        "since": next((x["date"] for x in reversed(h["events"]) if x["kind"] == "started"), "")}
+                      "atc": info.get("atc") or "",
+                      "since": next((x["date"] for x in reversed(h["events"]) if x["kind"] == "started"), "")}
     for h in history.values():
         h["events"].sort(key=lambda e: e["date"] or "9999")
     allergies, seen = [], set()

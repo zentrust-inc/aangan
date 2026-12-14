@@ -27,8 +27,9 @@ database file is committed, or if one clinic's name or account appears in the co
      The default is `C:\Aangan\Register`.
    - Optional: `drug_index` (a newer copy of the DDA Nepal registered-drug list, a `.zip`; Aangan ships with the
      25 November 2026 list in `register/dictionary/nepal_drugs.csv` and uses it when this is blank),
-     `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder) and `google_account`
-     (for Sync, below).
+     `backup_dir` (a second backup folder, e.g. a USB drive; never a cloud folder), `google_account`
+     (for Sync, below) and `facility_code` (the clinic's code in the ministry's Health Facility Registry, shown on
+     printed pages and in the Reports CSV).
 4. Close Aangan and start it again, so it reads the new settings.
 
 **Update**: Close Aangan, then unzip the new version over the app folder. To use a new folder, copy your existing `config.ini` into it and keep the same `data_dir`. Release ZIPs carry the app and the example settings. On first opening an existing register with a new version, Aangan keeps a `register.db.before-vX.Y.Z` snapshot in the data folder. The installed version appears in About and Sync.
@@ -105,7 +106,9 @@ The Aangan preview is read-only and links to the watermarked originals in Abhile
 
 Set up the owner account when you first open the clinic PC app. An existing installation with a superadmin
 PIN asks for it when creating the owner. Use your name in the header to manage clinic accounts, run a local
-backup, or see the audit trail. The owner can reset users’ PINs, change roles, and disable access. To reset a
+backup, or see the audit trail. The owner can reset users’ PINs, change roles, and disable access. Each account
+can carry a **Council registration number** (for example NMC 12345); a note signed from that account keeps the
+number with the name, and a later change of the number never rewrites a note already signed. To reset a
 forgotten owner PIN from the clinic PC, run `python -m register reset-owner-pin --user <username>`; the command
 prompts for the new PIN. Named accounts belong to the local clinic database.
 

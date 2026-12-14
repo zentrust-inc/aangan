@@ -399,4 +399,7 @@ def csv_bytes(result: dict) -> bytes:
         w.writerow(row)
     w.writerow([])
     w.writerow([f"Seen {result['from']} to {result['to']}. Made by Aangan from the clinic's own records; values as recorded, nothing added."])
+    from . import clinic
+    if clinic.FACILITY_CODE:
+        w.writerow([f"Health Facility Registry code: {clinic.FACILITY_CODE}"])
     return "﻿".encode() + out.getvalue().encode("utf-8")

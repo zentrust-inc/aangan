@@ -1,3 +1,23 @@
+# Aangan v1.1.0
+
+Made for Nepal's Integrated EMR Operation and Management Directives, 2081. An update keeps your data folder; Aangan
+copies the register (`register.db.before-v1.1.0`) before it upgrades its format.
+
+New in this release:
+
+- **IDs and who pays.** New patient asks for the Health ID, or another ID when there is none (health insurance card,
+  national identity card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit
+  (self, health insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either
+  number. None of it is required.
+- **The clinic number as a QR.** The printed visit page carries the clinic number as a QR code. A QR scanner at the
+  front desk types it into Search.
+- **Council registration numbers.** Each account can carry one (for example NMC 12345). A note signed from that
+  account keeps the number with the name.
+- **Facility code.** Set `facility_code` in `config.ini` to the clinic's Health Facility Registry code; it appears on
+  printed pages and in the Reports CSV.
+- **Medicine codes.** Medicines from the list carry their WHO ATC code in the record, ready for exchange later. The
+  printed page shows no codes.
+
 # Aangan v1.0.0
 
 This is the first versioned Windows package. It includes the clinic register, the form builder, printed visits, reports, Sync with a locked cloud copy, and the offline medicine reference. Check About or Sync to see the installed version.

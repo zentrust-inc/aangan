@@ -105,16 +105,31 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     try:
         version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version > 1:
+        if version > 2:
             raise ValueError("This register needs a newer Aangan version.")
         if version == 0:
             _migrate_1(con)
+        if version <= 1:
+            _migrate_2(con)
         with con:
             con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('app_version',?)", (VERSION,))
     except Exception:
         con.close()
         raise
     return con
+
+
+def _migrate_2(con):
+    """Schema 2 (R3, directive 2081 §22(3)): each account may carry its professional council registration number."""
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if "council_no" not in {r[1] for r in con.execute("PRAGMA table_info(clinic_users)")}:
+            con.execute("ALTER TABLE clinic_users ADD COLUMN council_no TEXT NOT NULL DEFAULT ''")
+        con.execute("PRAGMA user_version=2")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
 
 
 def _migrate_1(con):
