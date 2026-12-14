@@ -184,9 +184,14 @@ def recover_owner(con, username, pin):
 
 
 def staff_fields(definition, form):
-    """What staff may fill on a new-patient form they are not otherwise allowed: Who, address and vitals."""
+    """What staff may fill on a new-patient form they are not otherwise allowed: Who, ID documents, payment, address
+    and vitals."""
     return {q["id"] for section in definition["sections"] for q in section["concepts"]
-            if q.get("class") == "Demographic" or section["set"] in {"identity", "address", "vitals"}}
+            if q.get("class") == "Demographic" or section["set"] in REGISTRATION_SECTIONS}
+
+
+# The front desk's part of registering a patient (directive 2081, §18): who, their IDs, who pays, address, vitals.
+REGISTRATION_SECTIONS = {"identity", "id_documents", "payment", "address", "vitals"}
 
 
 def may_fill(role, form):

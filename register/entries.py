@@ -369,6 +369,8 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
     cn = con.execute("SELECT clinic_id FROM registry WHERE key=?", (key,)).fetchone()
     if cn:
         add("clinic number", cn["clinic_id"], 10)
+    add("Health ID", latest.get("health_id"), 10)
+    add("ID number", latest.get("id_document_number"), 10)
 
     dates = set()
     lab_last: dict[str, tuple[str, float]] = {}  # the latest typed value of each lab test, for the Lab test tab

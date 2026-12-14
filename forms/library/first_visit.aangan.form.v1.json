@@ -353,6 +353,142 @@
         ]
       },
       {
+        "set": "id_documents",
+        "en": "ID documents",
+        "ne": "परिचयपत्र",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "id": "health_id",
+            "class": "Demographic",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "Health ID",
+            "name_ne": "स्वास्थ्य परिचय नम्बर",
+            "synonyms": [
+              "national health ID, HID"
+            ],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "id_documents",
+            "note": "As issued by the government; leave blank if the patient has none",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": null
+          },
+          {
+            "id": "id_document_type",
+            "class": "Demographic",
+            "ring": "",
+            "datatype": "Coded",
+            "units": "",
+            "name_en": "Other ID shown",
+            "name_ne": "अरू परिचयपत्र",
+            "synonyms": [
+              "identity card"
+            ],
+            "answers": [
+              "Health insurance card",
+              "National identity card",
+              "Citizenship certificate",
+              "Voter ID card",
+              "Driving licence",
+              "Senior citizen card"
+            ],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "id_documents",
+            "note": "When there is no Health ID",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "answers_old": [],
+            "none_choice": "",
+            "show_if": null
+          },
+          {
+            "id": "id_document_number",
+            "class": "Demographic",
+            "ring": "",
+            "datatype": "Text",
+            "units": "",
+            "name_en": "ID number",
+            "name_ne": "परिचयपत्र नम्बर",
+            "synonyms": [],
+            "answers": [],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "id_documents",
+            "note": "The number on the ID shown",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "show_if": null
+          }
+        ]
+      },
+      {
+        "set": "payment",
+        "en": "Payment",
+        "ne": "भुक्तानी",
+        "repeating": false,
+        "fixed": false,
+        "single": false,
+        "show_if": null,
+        "concepts": [
+          {
+            "id": "payer",
+            "class": "Admin",
+            "ring": "",
+            "datatype": "Coded",
+            "units": "",
+            "name_en": "Who pays for this visit",
+            "name_ne": "यो भेटको खर्च कसले तिर्छ",
+            "synonyms": [
+              "payment, insurance, SSF"
+            ],
+            "answers": [
+              "Self",
+              "Health insurance",
+              "Social Security Fund",
+              "Other"
+            ],
+            "absolute_low": null,
+            "absolute_high": null,
+            "set": "payment",
+            "note": "",
+            "snomed": "",
+            "loinc": "",
+            "dimension": "",
+            "replaced_by": "",
+            "long": false,
+            "retired": false,
+            "required": false,
+            "answers_old": [],
+            "none_choice": "",
+            "show_if": null
+          }
+        ]
+      },
+      {
         "set": "address",
         "en": "Address",
         "ne": "ठेगाना",
