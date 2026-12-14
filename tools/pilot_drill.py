@@ -27,6 +27,7 @@ REPORT = "Aangan pilot drill report.txt"
 PILOT_FOLDER = "Aangan pilot drill"
 STEPS = ("Install first SAMPLE register", "Accounts", "Usual forms", "Sample visits, lab and paper",
          "Recovery key on paper", "Drive sign-in", "Drive Sync", "B2d local-folder Sync and verification",
+         "Real restore path from a folder copy",
          "Wipe first SAMPLE register", "Install fresh SAMPLE register", "Restore from Drive", "Compare restored records",
          "Delete Drive folder", "Delete temporary files")
 
@@ -255,6 +256,48 @@ def verify_folder(workspace, path, before, key):
         compare(before, snapshot(con, check), restored=False)
 
 
+def real_restore(workspace, path, before, details):
+    """The fresh-install restore a clinic does, with no isolated root: Sync makes the clinic key, a fresh install
+    refuses to Sync before it restores, the restore writes the key and manifest, and the next Sync is incremental.
+    Runs on a folder copy only, so it never touches a Drive account."""
+    from register import accounts, db, mirror, restore, server
+    from register.mirror_folder import Folder
+
+    def run_sync(target):
+        docs = str(target.parent / "documents")
+        return mirror.sync(str(target), drive, server.patient,
+                           lambda con, pid, item: server.mirror_files(con, pid, item, docs),
+                           mirror.Status(), search_fn=server.search_rows, api_fn=server.read_api_all)
+
+    source = workspace / "real-source"
+    shutil.copytree(path.parent, source)
+    (workspace / "real-mirror").mkdir()
+    drive = Folder(workspace / "real-mirror")
+    first = run_sync(source / "register.db")
+    require(first.get("patients") == 20 and not first.get("error"), "The real-path Sync did not copy the register.")
+    key = mirror.load_key(str(source), make=False)
+    require(key is not None, "The real-path Sync made no clinic key.")
+    fresh = workspace / "real-fresh"
+    fresh.mkdir()
+    target = fresh / "register.db"
+    with closing(db.connect(target)) as con:
+        owner, _ = accounts.bootstrap(con, account_details("owner"))
+    refused = run_sync(target)
+    require(refused.get("error") == mirror.RESTORE_FIRST, "A fresh install did not refuse to Sync before restore.")
+    require(not (fresh / mirror.KEY_FILE).exists(), "The refused Sync made a clinic key.")
+    with closing(db.connect(target)) as con:
+        restore.apply(con, target, fresh / "documents", owner,
+                      {"source": "cloud", "key": mirror.recovery_text(key)}, drive)
+        require((fresh / mirror.KEY_FILE).exists(), "The restore did not write the clinic key.")
+        require(mirror.load_key(str(fresh), make=False) == key, "The restored key differs from the printed key.")
+        require(Path(mirror._manifest_path(str(fresh), drive)).exists(), "The restore did not write the Sync manifest.")
+        compare(before, snapshot(con, fresh), restored=True)
+        check_accounts(con, details)
+    second = run_sync(target)
+    require(not second.get("error") and second.get("patients") == 20, "Sync after the restore failed.")
+    require(second.get("files_sent", 0) < first.get("files_sent", 0), "Sync after the restore was not incremental.")
+
+
 def run_drill(report, drive_factory, show_key, read_key):
     from register import db, formdefs, mirror, restore
 
@@ -296,10 +339,13 @@ def run_drill(report, drive_factory, show_key, read_key):
             sync(path, drive, drive_root, key)
         with report.step("B2d local-folder Sync and verification"):
             verify_folder(work, path, before, key)
+        with report.step("Real restore path from a folder copy"):
+            real_restore(work, path, before, details)
         del key
         with report.step("Wipe first SAMPLE register"):
             require(not (first / mirror.KEY_FILE).exists(), "A recovery key file was found in the first install.")
-            for path_to_wipe in (first, work / "local-mirror", work / "folder-readback"):
+            for path_to_wipe in (first, work / "local-mirror", work / "folder-readback",
+                                 work / "real-source", work / "real-mirror", work / "real-fresh"):
                 shutil.rmtree(path_to_wipe)
             require(not first.exists(), "The first sample register could not be removed.")
         with report.step("Install fresh SAMPLE register"):

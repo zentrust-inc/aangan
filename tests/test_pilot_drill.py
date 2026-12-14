@@ -1,4 +1,5 @@
 """The sample drill exercises Sync and restore without clinic files or credentials."""
+import os
 import shutil
 import threading
 import urllib.parse
@@ -43,7 +44,15 @@ def test_sample_drill_is_isolated_and_cleans_up(tmp_path, monkeypatch, correct_k
     existing = tmp_path / "register.db"
     existing.write_bytes(b"Simulated existing register")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(mirror, "save_key", lambda *args: pytest.fail("The recovery key was written to disk."))
+    # The key reaches disk only in the real-path step's own temporary installs, and they are wiped with the workspace.
+    saved, real_save = [], mirror.save_key
+
+    def guarded_save(data_dir, key):
+        if os.path.basename(data_dir) not in ("real-source", "real-fresh"):
+            pytest.fail("The recovery key was written to disk.")
+        saved.append(data_dir)
+        real_save(data_dir, key)
+    monkeypatch.setattr(mirror, "save_key", guarded_save)
     drive = PilotDrive()
     ordinary = drive.folder(mirror.ROOT_NAME)
     older_drill = drive.folder(pilot.PILOT_FOLDER)
@@ -60,6 +69,7 @@ def test_sample_drill_is_isolated_and_cleans_up(tmp_path, monkeypatch, correct_k
     assert pilot.run_drill(report, sign_in, paper.append, lambda: paper[0] if correct_key else wrong) is correct_key
     assert len(paper) == 1
     assert not drive.workspace.exists()
+    assert {os.path.basename(d) for d in saved} == {"real-source", "real-fresh"} and not any(os.path.exists(d) for d in saved)
     assert drive.files == before
     assert {ordinary, older_drill, untouched} <= drive.files.keys()
     assert existing.read_bytes() == b"Simulated existing register"
@@ -67,6 +77,7 @@ def test_sample_drill_is_isolated_and_cleans_up(tmp_path, monkeypatch, correct_k
     assert paper[0] not in text and wrong not in text and "SAMPLE Patient" not in text and "SAMPLE owner" not in text
     assert "Patients: 20" in text and "Accounts: 3" in text and "Papers: 1" in text
     assert "B2d local-folder Sync and verification: PASS" in text
+    assert "Real restore path from a folder copy: PASS" in text
     assert "Delete Drive folder: PASS" in text and "Delete temporary files: PASS" in text
     assert ("New restore audit lines: 1" in text) is correct_key
     assert ("Restore from Drive: FAIL" in text) is not correct_key
