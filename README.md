@@ -180,6 +180,13 @@ such a provider meets that while Google Drive does not. The files are locked wit
 Google Drive is the default. Tests cover a simulated Google Drive, a local folder, and a browser-accessible direct link.
 Live OneDrive and Dropbox accounts have yet to be tested.
 
+## Correcting a saved visit
+
+A saved visit is changed or removed only with a reason: a mistake when it was entered, or the patient's own details
+changed (with the evidence they showed). The owner's own correction is made at once. Anyone else's waits for the
+owner, and the visit stays as it was until the owner clicks **Approve correction** (or **Decline**, with a reason).
+The old values always stay in the record. This follows Nepal's EMR directive 2081, §35.
+
 ## Nepal's national FHIR format (NP Core)
 
 Aangan always includes an export to NP Core FHIR (`np.core#1.0.0`, FHIR R4), the format the Ministry of Health and

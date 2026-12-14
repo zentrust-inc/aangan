@@ -105,18 +105,31 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     try:
         version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version > 2:
+        if version > 3:
             raise ValueError("This register needs a newer Aangan version.")
         if version == 0:
             _migrate_1(con)
         if version <= 1:
             _migrate_2(con)
+        if version <= 2:
+            _migrate_3(con)
         with con:
             con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('app_version',?)", (VERSION,))
     except Exception:
         con.close()
         raise
     return con
+
+
+def _migrate_3(con):
+    """Schema 3 (R4, directive 2081 §35): corrections to saved visits, with their reason and the owner's decision."""
+    from .corrections import SCHEMA as CORRECTIONS
+    try:
+        con.executescript("BEGIN IMMEDIATE;\n" + CORRECTIONS + "\nPRAGMA user_version=3;")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
 
 
 def _migrate_2(con):

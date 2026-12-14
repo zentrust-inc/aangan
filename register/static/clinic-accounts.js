@@ -126,6 +126,13 @@ async function clinicAccounts() {
     el("p", {}, el("a", { href: "#help" }, "Help · मद्दत")));
   $("#main").replaceChildren(header);
   if (user.role !== "owner") return;
+  // corrections to saved visits that wait for the owner (directive 2081, §35); each is decided on the visit itself
+  const fixes = await api("/api/corrections");
+  if (fixes.ok && fixes.data.length) $("#main").append(el("section", {},
+    el("h2", {}, "Corrections waiting for you ", el("span", { class: "muted ne" }, "स्वीकृति पर्खिरहेका सच्याइहरू")),
+    el("ul", {}, ...fixes.data.map((c) => el("li", {},
+      c.patient_id ? el("a", { href: "#p/" + c.patient_id }, el("b", {}, c.patient_name || "patient")) : el("b", {}, "a visit"),
+      ` · visit of ${c.visit_date} · asked by ${c.requested_by}: ${c.reason}`)))));
   const users = await api("/api/accounts");
   if (!users.ok) return;
   $("#main").append(el("section", {}, el("h2", {}, "Clinic users"), ...users.data.map((account) => clinicUserEditor(account, user)),

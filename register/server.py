@@ -22,6 +22,7 @@ from . import abhilekh_share, accounts, bs, builder
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
+from . import corrections
 from . import entries
 from . import fhir
 from . import formdefs
@@ -97,6 +98,7 @@ def patient(con: sqlite3.Connection, pid: int) -> dict | None:
             "clinic_id": reg["clinic_id"] if reg else None,
             "encounters": [e for e in entries.encounters_for(con, p["key"]) if e["form"] != "story"],
             "changes": entries.history_of_changes(con, p["key"]),
+            "corrections": {str(k): v for k, v in corrections.for_patient(con, p["key"]).items()},
             "medicines": meds,
             "story": story.build(con, p["key"], meds),
             "documents": documents.for_patient(con, p["key"]),
@@ -110,7 +112,7 @@ def blank_patient(con: sqlite3.Connection) -> dict:
     none = "\x00none"
     meds = entries.medicine_timeline(con, none)
     return {"patient": {}, "dates": [], "labs": [], "review": [], "clinic_id": None, "encounters": [],
-            "changes": entries.history_of_changes(con, none), "medicines": meds, "story": story.build(con, none, meds),
+            "changes": entries.history_of_changes(con, none), "corrections": {}, "medicines": meds, "story": story.build(con, none, meds),
             "documents": [], "phone_held": []}
 
 
@@ -313,7 +315,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if not actor:
                 self._json({"errors": ["Sign in to Aangan."]}, 401)
                 return None, False
-            owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"], ["api", "restore"])
+            owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"], ["api", "restore"],
+                                       ["api", "corrections"])
             owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
             owner_only |= parts[:3] in (["api", "reports", "csv"], ["api", "fhir", "register"])
             if owner_only and actor["role"] != "owner":
@@ -434,6 +437,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     con.commit()
                     return self._send(200, json.dumps(b, ensure_ascii=False, indent=1).encode("utf-8"),
                                       "application/fhir+json; charset=utf-8")
+                if parts == ["api", "corrections"]:  # what waits for the owner's decision (§35)
+                    return self._json(corrections.pending(con))
                 if parts == ["api", "national-id"]:  # is this NIN already on another patient? (directive 2081, §18)
                     return self._json({"same": entries.national_id_owners(
                         con, (qs.get("n") or [""])[0], except_key=(qs.get("key") or [""])[0] or None)})
@@ -686,6 +691,14 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     if actor and actor["role"] not in {"owner", "doctor"}:
                         return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     res = snap.close(parts[2])
+                elif len(parts) == 3 and parts[:2] == ["api", "corrections"] and parts[2].isdigit():
+                    # the owner permits or declines a correction to a saved visit (directive 2081, §35)
+                    if actor is None and accounts.configured(con):
+                        return self._json({"errors": ["Sign in to Aangan."]}, 401)
+                    res = corrections.decide(con, int(parts[2]), body.get("decision") == "approve", body.get("note"),
+                                             actor, lambda a, e, b: saving.carry_out(con, a, e, b, actor))
+                    if res.get("errors") and "owner" in res["errors"][0]:
+                        return self._json(res, 403)
                 elif len(parts) == 4 and parts[:2] == ["api", "outbox"] and parts[3] in ("apply", "dismiss"):
                     if actor and actor["role"] not in {"owner", "doctor"}:
                         return self._json({"errors": ["Only a clinician can review device changes."]}, 403)
