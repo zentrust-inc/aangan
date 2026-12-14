@@ -1769,6 +1769,7 @@ def test_staff_registers_ids_and_who_pays_and_the_page_carries_the_clinic_number
             page.goto(url + "/#new/first_visit")
             page.locator("label", has_text="Full name").locator("input").fill("SAMPLE Asha Gurung")
             page.locator("label", has_text="Health ID").locator("input").fill("HID-0000-7731")
+            page.locator("label", has_text="National ID number").locator("input").fill("123-456-7890")
             page.get_by_role("button", name="Health insurance", exact=True).click()
             page.screenshot(path=tmp_path / "r2-register-desktop.png", full_page=True)
             page.get_by_role("button", name="Save", exact=True).click()
@@ -1784,6 +1785,64 @@ def test_staff_registers_ids_and_who_pays_and_the_page_carries_the_clinic_number
             page.screenshot(path=tmp_path / "r2-print-desktop.png", full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.screenshot(path=tmp_path / "r2-print-phone.png", full_page=True)
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+def test_the_same_national_id_on_a_new_patient_is_flagged_before_saving(tmp_path):
+    """R2 (directive 2081, §18): the front desk sees at once that a National ID number is already on another patient,
+    with a link to that patient, and is asked before saving a second record with it."""
+    from register import accounts, db, entries
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    accounts.create(con, owner, {"username": "staff", "display_name": "Test Staff", "pin": "105739", "role": "staff"})
+    first = entries.save(con, {"form": "first_visit", "date": "2026-12-14", "entered_by": "Test Staff",
+                               "values": {"name": "SAMPLE Asha Gurung", "national_id": "1234567890"}})
+    con.commit()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("staff")
+            page.get_by_label("PIN", exact=True).fill("105739")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#q").wait_for()
+            page.goto(url + "/#new/first_visit")
+            page.locator("label", has_text="Full name").locator("input").fill("SAMPLE Asha Gurung Tamang")
+            nin = page.locator("label", has_text="National ID number").locator("input")
+            nin.fill("123 456 7890")
+            nin.blur()
+            note = page.get_by_role("status").filter(has_text="already on SAMPLE Asha Gurung")
+            note.wait_for()
+            assert note.get_by_role("link", name="Open SAMPLE Asha Gurung", exact=False).get_attribute("href") == \
+                f"#p/{first['patient_id']}"
+            page.screenshot(path=tmp_path / "r2-same-nin-desktop.png", full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.screenshot(path=tmp_path / "r2-same-nin-phone.png", full_page=True)
+            page.set_viewport_size({"width": 1280, "height": 900})
+            before = con.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+            asked = []
+            page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.wait_for_timeout(300)
+            assert asked and "already on SAMPLE Asha Gurung" in asked[0]
+            assert con.execute("SELECT COUNT(*) FROM patients").fetchone()[0] == before  # Cancel saves nothing
+            page.once("dialog", lambda d: d.accept())
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.locator(".p-name").filter(has_text="SAMPLE Asha Gurung Tamang").wait_for()
+            assert con.execute("SELECT COUNT(*) FROM patients").fetchone()[0] == before + 1
+            assert con.execute("SELECT COUNT(*) FROM clinic_audit WHERE action='patient.same_national_id'").fetchone()[0] == 1
             browser.close()
     finally:
         httpd.shutdown()

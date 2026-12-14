@@ -226,7 +226,22 @@ def validate(concept_id: str, raw, unit: str | None = None, *, concept=None) -> 
         if not re.fullmatch(pat, str(raw)):
             return None, f"{c['name_en']}: date must be YYYY-MM-DD" + (" or a year" if "?" in pat else "")
         return str(raw), None
+    if c["id"] == "national_id":
+        return national_id(raw)
     return str(raw).strip()[:4000], None
+
+
+NEPALI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def national_id(raw) -> tuple[str | None, str | None]:
+    """The National Identity Number (NIN), kept as its 10 digits. Spaces and dashes are dropped and Nepali digits are
+    read as digits, so the same number typed two ways is the same number (duplicate check, search, export)."""
+    text = str(raw).strip().translate(NEPALI_DIGITS)
+    digits = re.sub(r"[\s\-./]", "", text)
+    if not re.fullmatch(r"\d{10}", digits):
+        return None, "National ID number (NIN): type the 10 digits on the National Identity Card."
+    return digits, None
 
 
 # ---------------------------------------------------------------- Nepal drug index
