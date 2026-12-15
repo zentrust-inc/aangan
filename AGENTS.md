@@ -686,6 +686,16 @@ automated test, and the registration answers are generated from the test results
 7. **R7 · Decision-support plugin** (section 6, B11).
 8. **R8 · Reporting and forms.** HMIS export; usual forms for emergency, referral, discharge, births and deaths,
    minor procedures (builder only, no code).
+   - **R8a (built 15 Dec 2026, `register/hmis.py`):** Reports › **HMIS monthly sheet** (doctors, owner) gives one BS
+     month's counts arranged as HMIS 9.5 (Non-Public Health Facility Monthly Reporting Form, revised 2078/79) asks:
+     outpatients (new patients and all visits) by the HMIS age groups and sex, and new outpatient morbidity by ICD-11
+     code and sex (section 18). Codes are only the ones the owner set on answers, read from each visit's own form
+     version; health problems without an ICD-11 code are listed apart, never guessed. Counts only; printable; nothing
+     is sent. The form's own disease list is **not** bundled: the only machine reading of it found was scrambled
+     (wrong codes), and the clinic matches rows by code. Sending to HMIS/DHIS2 is a stop-and-ask (what leaves the PC).
+   - **Still to do in R8, each needs the official source first (don't invent fields):** referral slip and
+     back-referral slip (बिरामी प्रेषण राष्ट्रिय निर्देशिका २०८१, Annexes 2 and 3; only a copy marked "Draft" was found
+     online), emergency register (HMIS 8.3), births and deaths, minor procedures.
 
 **Stop and ask** before: any plugin that handles money; any change to what leaves the clinic PC.
 
