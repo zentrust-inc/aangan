@@ -5,6 +5,9 @@ copies the register (`register.db.before-v1.1.0`) before it upgrades its format.
 
 New in this release:
 
+- **Self-evaluation for registration.** For the registration file the directive asks for (Annex 2), Aangan makes
+  its own self-evaluation from its tests: each clause, what Aangan does, what is still open, and whether every
+  proving test passed. Developers run `python tools/compliance_report.py --docx <file>`; each build keeps a copy.
 - **National ID number (NIN).** New patient asks for the National ID number first: the 10 digits on the National
   Identity Card, typed with or without spaces or dashes, in English or Nepali digits. Search finds the patient by it.
   If the number is already on another patient, Aangan says so at once and asks before saving.

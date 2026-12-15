@@ -683,6 +683,13 @@ automated test, and the registration answers are generated from the test results
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the
    registration answers (Annex 2 and 3) from the results. Started 14 Dec 2026: tag every new test with
    `@pytest.mark.directive("<clause>")` (registered in `pytest.ini`), in the same PR as the feature.
+   - **R6 (built 15 Dec 2026):** `compliance/directive_2081.json` is the clause register: each clause, what it asks,
+     its status (met, partly, plugin, clinic, gap, source missing), how Aangan meets it, what is still open, and the
+     directive tags of the tests that prove it. `tools/compliance_report.py` runs exactly the tagged tests and writes
+     the self-evaluation (Markdown, and Word with `--docx`), marking each clause from that run; CI
+     (`compliance.yml`) keeps both files from every run. `tests/test_compliance_register.py` fails when a clause
+     marked met or partly has no proving test, or a test tags a clause the register does not list. A new feature
+     that meets a clause: tag its test and add the tag to that clause's `proof` in the same PR.
 7. **R7 · Decision-support plugin** (section 6, B11).
 8. **R8 · Reporting and forms.** HMIS export; usual forms for emergency, referral, discharge, births and deaths,
    minor procedures (builder only, no code).

@@ -1,0 +1,30 @@
+name: Directive 2081 self-evaluation
+# Runs every test tagged with a directive clause (the clinic-size test included) and keeps the self-evaluation
+# (Markdown and Word) made from that run. A clause whose proving test fails, or that has none, fails this job.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  self-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - env:
+          RUN_CLINIC_PERF: '1'
+        run: python tools/compliance_report.py --docx "compliance/Aangan directive 2081 self-evaluation.docx"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: directive-2081-self-evaluation
+          path: |
+            compliance/report.md
+            compliance/*.docx

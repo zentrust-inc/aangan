@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import re
 
+import pytest
+
 from test_advice_words import ADVICE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +66,7 @@ def test_each_page_has_a_valid_header():
     assert len(orders) == len(set(orders))
 
 
+@pytest.mark.directive("46(6)")
 def test_nepali_first_then_english_with_at_most_five_steps():
     for path in pages():
         _, body = parse(path)

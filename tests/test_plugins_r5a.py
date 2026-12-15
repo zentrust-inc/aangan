@@ -103,6 +103,7 @@ def test_only_the_owner_adds_or_lists_plugins(clinic):
                 origin=clinic["base"])[0] == 403
 
 
+@pytest.mark.directive("46(11)")
 def test_a_plugin_reads_what_its_role_reads_and_each_read_is_audited(clinic):
     key = add(clinic)["key"]
     status, found = call(clinic, "GET", "/api/search?q=Asha", key=key)

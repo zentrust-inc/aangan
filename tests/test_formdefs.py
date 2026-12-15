@@ -69,6 +69,7 @@ def test_edit_wording_and_choices_keeps_old_answers_valid(clinic):
     assert dic.concepts()["smoking"]["name_en"] == "Smoking or tobacco"
 
 
+@pytest.mark.directive("23")
 def test_new_form_section_and_question_used_in_a_visit(clinic):
     sec = formdefs.new_section(clinic, {**ME, "label_en": "Knee pain", "label_ne": "घुँडा दुखाइ"})
     q1 = formdefs.new_concept(clinic, {**ME, "set": sec["key"], "type": "Number", "name_en": "Pain today (0 to 10)",
@@ -104,6 +105,7 @@ def test_new_form_section_and_question_used_in_a_visit(clinic):
     assert formdefs.save_form(clinic, "first_visit", {**ME, "label_en": "First", "kind": "visit", "items": ["identity"]})["errors"]
 
 
+@pytest.mark.directive("35")
 def test_retired_question_and_removed_section_keep_old_visits(clinic):
     key = clinic.execute("SELECT key FROM patients LIMIT 1").fetchone()[0]
     saved = entries.save(clinic, {"form": "follow_up", "date": "2026-12-01", "entered_by": "Dr Test", "patient_key": key,

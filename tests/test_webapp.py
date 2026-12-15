@@ -861,6 +861,7 @@ def test_owner_writes_a_bmi_formula_by_question_names_and_a_visit_shows_it(tmp_p
         formdefs.load(db.connect(":memory:"))
 
 
+@pytest.mark.directive("14")
 def test_owner_chooses_who_fills_each_form_and_each_role_sees_only_those(tmp_path):
     """B3: the owner gives Follow-up to staff and takes it from doctors; the screens and the server both follow."""
     from register import db
@@ -1331,6 +1332,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
         con.close()
 
 
+@pytest.mark.directive("46(2)")
 @pytest.mark.parametrize("width", [1280, 390])
 def test_about_lists_licence_and_source_notices(tmp_path, width):
     httpd = server.start(str(tmp_path / "register.db"), port=0)

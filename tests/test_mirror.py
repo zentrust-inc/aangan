@@ -87,6 +87,7 @@ def _sync(clinic, drive):
                        mirror.Status(), search_fn=server.search_rows, api_fn=server.read_api_all)
 
 
+@pytest.mark.directive("39")
 def test_everything_sent_is_locked_and_opens_with_the_key(clinic):
     drive = FakeDrive()
     res = _sync(clinic, drive)

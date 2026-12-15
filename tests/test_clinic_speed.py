@@ -18,6 +18,7 @@ pytestmark = [
 ]
 
 
+@pytest.mark.directive("Annex 2.6")
 def test_clinic_scale_budgets(tmp_path):
     playwright = pytest.importorskip("playwright.sync_api")
     timings = {}

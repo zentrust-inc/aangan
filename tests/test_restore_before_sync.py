@@ -85,6 +85,7 @@ def test_a_new_clinic_with_no_cloud_copy_syncs_as_before(tmp_path):
     assert mirror.needs_restore(str(tmp_path / "new"), drive) is None
 
 
+@pytest.mark.directive("39")
 def test_restore_then_incremental_sync_keeps_the_printed_key(tmp_path, synced_clinic):
     drive, printed = synced_clinic
     fresh = tmp_path / "fresh"

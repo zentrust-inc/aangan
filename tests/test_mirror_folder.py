@@ -7,6 +7,7 @@ from fixtures import seed_clinic
 from register import db, mirror, mirror_folder, outbox, server
 
 
+@pytest.mark.directive("39")
 def test_folder_backup_and_manual_import_are_encrypted(tmp_path):
     clinic, cloud = tmp_path / "clinic", tmp_path / "cloud"
     clinic.mkdir()

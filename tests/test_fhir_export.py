@@ -23,6 +23,8 @@ from register import accounts, clinic, db, entries, fhir, formdefs, server  # no
 
 SD = "http://fhir.digitalhealth.gov.np/core/StructureDefinition/"
 
+pytestmark = [pytest.mark.directive("37"), pytest.mark.directive("47")]
+
 
 @pytest.fixture
 def con(tmp_path):
