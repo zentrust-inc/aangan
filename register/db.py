@@ -105,7 +105,7 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     try:
         version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version > 4:
+        if version > 5:
             raise ValueError("This register needs a newer Aangan version.")
         if version == 0:
             _migrate_1(con)
@@ -115,12 +115,28 @@ def connect(path: str) -> sqlite3.Connection:
             _migrate_3(con)
         if version <= 3:
             _migrate_4(con)
+        if version <= 4:
+            _migrate_5(con)
         with con:
             con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('app_version',?)", (VERSION,))
     except Exception:
         con.close()
         raise
     return con
+
+
+def _migrate_5(con):
+    """Schema 5 (R5a): plugins the owner added, each with one role and a key Aangan keeps only as a hash."""
+    from . import plugins
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        for statement in filter(str.strip, plugins.SCHEMA.split(";")):
+            con.execute(statement)
+        con.execute("PRAGMA user_version=5")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
 
 
 def _migrate_4(con):

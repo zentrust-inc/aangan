@@ -161,7 +161,7 @@ def test_an_older_register_gains_the_two_step_columns(tmp_path):
     c.commit()
     c.close()
     c = db.connect(str(path))  # columns already there: the migration only records the version
-    assert c.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 5
     cols = {r[1] for r in c.execute("PRAGMA table_info(clinic_users)")}
     assert {"totp_secret", "totp_recovery", "totp_last_step"} <= cols
     assert "verified_until" in {r[1] for r in c.execute("PRAGMA table_info(clinic_sessions)")}

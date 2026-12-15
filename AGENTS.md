@@ -671,6 +671,15 @@ automated test, and the registration answers are generated from the test results
      address and phone and two signature lines when a visit uses it (section `s_ds_stay`).
 5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR
    gateway on it that sends NP Core resources to a server (§47). The export (`register/fhir.py`) already writes them.
+   - **R5a (built 15 Dec 2026, `register/plugins.py`, `docs/plugin-api.md`):** the owner adds a plugin under Account
+     with a name and one role (doctor, staff, read-only; never owner) and gets its key once (only a hash is kept). The
+     plugin sends `Authorization: Bearer <key>` to the same local API; `_authorize` takes the key instead of a
+     session, refuses any path off `plugins.ALLOWED` (audited `plugin.refused`), then applies the role checks as for a
+     person. Saves go through `saving.apply`, so form permissions and §35 corrections apply (a plugin's correction
+     waits for the owner). Every call is audited (`plugin.read`/`plugin.write`). POST with a key needs no Origin, but
+     a key with a foreign Origin is refused. Adding or switching off a plugin is a two-step action. Schema 5.
+   - **R5b (not started, stop and ask):** the FHIR gateway that sends NP Core resources to a server. It changes what
+     leaves the clinic PC.
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the
    registration answers (Annex 2 and 3) from the results. Started 14 Dec 2026: tag every new test with
    `@pytest.mark.directive("<clause>")` (registered in `pytest.ini`), in the same PR as the feature.

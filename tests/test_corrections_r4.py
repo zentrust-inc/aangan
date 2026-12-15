@@ -168,7 +168,7 @@ def test_an_older_register_gains_the_corrections_table(tmp_path):
     con.commit()
     con.close()
     con = db.connect(str(path))
-    assert con.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert con.execute("PRAGMA user_version").fetchone()[0] == 5
     assert con.execute("SELECT COUNT(*) FROM corrections").fetchone()[0] == 0
     con.close()
     assert sqlite3.connect(path).execute("PRAGMA integrity_check").fetchone()[0] == "ok"

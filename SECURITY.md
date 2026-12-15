@@ -38,3 +38,8 @@ data folder is never touched (see the README).
   `register.db`, protected like the rest of the register; recovery codes are kept only as hashes. Someone at the PC
   who can run `reset-owner-pin` can also turn it off: that tool already resets the owner's PIN, and the step is
   audited.
+- A plugin (`docs/plugin-api.md`) is a separate program the owner added. It can call only a short list of local
+  paths, with one role that is never owner, and every call is audited. Its key is shown once and kept only as a hash;
+  switching the plugin off stops the key. What a plugin does with what it read is outside Aangan: the owner adds only
+  programs the clinic trusts. The local API answers only on 127.0.0.1, and a key sent with another site's `Origin`
+  is refused.

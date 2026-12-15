@@ -176,14 +176,14 @@ def status(con, actor, token) -> dict:
 def sensitive(method: str, parts: list[str]) -> bool:
     """The owner's actions that ask for the second step once it is set up: accounts and PINs, restoring, the Sync key
     and where Sync goes, the recovery key and device enrolment, corrections to saved visits, and whole-register
-    downloads. Running Sync, backups and the form builder do not ask."""
+    downloads, and adding or switching off a plugin. Running Sync, backups and the form builder do not ask."""
     if parts and parts[0] in {"recovery-key", "enrol"}:
         return True
     if parts[:3] in (["api", "fhir", "register"], ["api", "reports", "csv"]):
         return True
     if method != "POST":
         return False
-    if parts[:2] in (["api", "accounts"], ["api", "restore"], ["api", "corrections"]):
+    if parts[:2] in (["api", "accounts"], ["api", "restore"], ["api", "corrections"], ["api", "plugins"]):
         return True
     return parts[:2] == ["api", "mirror"] and parts[2:3] != ["sync"]
 

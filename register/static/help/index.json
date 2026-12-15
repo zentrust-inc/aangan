@@ -11,6 +11,7 @@
     "export-fhir.md",
     "correct-visit.md",
     "two-step.md",
-    "discharge-summary.md"
+    "discharge-summary.md",
+    "add-plugin.md"
   ]
 }

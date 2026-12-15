@@ -138,6 +138,7 @@ async function clinicAccounts() {
   if (!users.ok) return;
   $("#main").append(el("section", {}, el("h2", {}, "Clinic users"), ...users.data.map((account) => clinicUserEditor(account, user)),
     el("details", {}, el("summary", {}, "Add an account"), clinicUserEditor(null, user))));
+  $("#main").append(await pluginsSection());
   const backupMessage = el("div", { role: "status" });
   const log = el("div", { class: "stack" });
   async function auditPage(before) {
@@ -193,7 +194,7 @@ async function twoStepSection() {
   const st = await api("/api/twofactor");
   if (!st.ok) return box;
   if (st.data.on) {
-    box.append(el("p", {}, `On. Changing accounts, restoring, the Sync key, corrections and whole-register downloads ask for a code ` +
+    box.append(el("p", {}, `On. Changing accounts, restoring, the Sync key, corrections, plugins and whole-register downloads ask for a code ` +
       `from your authenticator app. ${st.data.recovery_left} recovery codes left.`),
       builderBtn("Turn off two-step sign-in", async () => {
         const code = prompt("Type the code from your authenticator app to turn two-step sign-in off.");
@@ -231,5 +232,50 @@ async function twoStepSection() {
     box.append(step);
   });
   box.append(notice, begin, msg);
+  return box;
+}
+
+// Plugins (R5a, docs/plugin-api.md): separate programs on this PC that use Aangan's local API with one role each.
+const PLUGIN_ROLES = { doctor: "Doctor", staff: "Staff", read_only: "Read-only" };
+async function pluginsSection() {
+  const box = el("section", {}, el("h2", {}, "Plugins ", el("span", { class: "muted ne" }, "प्लगइनहरू")));
+  if (window.DEMO || document.documentElement.classList.contains("remote"))
+    return box.appendChild(el("p", { class: "muted" }, "Plugins are added on the clinic PC.")), box;
+  const list = await api("/api/plugins");
+  if (!list.ok) return box;
+  box.append(el("p", {}, "A plugin is a separate program on this PC, such as billing, pharmacy stock or a lab link. " +
+    "It can read and save only what the role you give it can, and everything it does is in the audit trail. " +
+    "Aangan can't see what a plugin does with what it reads, so add only programs the clinic trusts."));
+  const msg = el("div", { role: "alert" });
+  for (const p of list.data) {
+    const state = p.disabled_at ? `switched off ${p.disabled_at.replace("T", " ")}`
+      : p.last_used_at ? `last used ${p.last_used_at.replace("T", " ")}` : "not used yet";
+    box.append(el("div", { class: "stack account-row plugin-row" },
+      el("b", {}, p.name), el("div", { class: "muted" }, `${PLUGIN_ROLES[p.role] || p.role} · ${state}`),
+      p.purpose ? el("div", {}, p.purpose) : null,
+      p.disabled_at ? null : el("div", {}, builderBtn("Switch off", async () => {
+        if (!confirm(`Switch off ${p.name}? Its key stops working at once.`)) return;
+        const r = await api(`/api/plugins/${p.id}/off`, {});
+        if (!r.ok) return showErr(msg, r);
+        clinicAccounts();
+      }))));
+  }
+  const name = el("input", { class: "i", maxlength: 60, autocomplete: "off" });
+  const purpose = el("input", { class: "i", maxlength: 200, autocomplete: "off" });
+  const role = builderSelect(PLUGIN_ROLES, "read_only", () => {});
+  const shown = el("div", { class: "stack" });
+  const add = el("details", {}, el("summary", {}, "Add a plugin"), el("div", { class: "stack account-row" },
+    el("div", { class: "grid" }, builderLabel("Plugin name", name), builderLabel("What it is for", purpose),
+      builderLabel("Role", role)),
+    el("div", {}, builderBtn("Add plugin", async () => {
+      const r = await api("/api/plugins", { name: name.value, purpose: purpose.value, role: role.value });
+      if (!r.ok) return showErr(msg, r);
+      add.hidden = true;
+      shown.replaceChildren(el("p", {}, el("b", {}, `${r.data.name} is added. `),
+        "Copy this key into the plugin's own settings now. Aangan keeps only a fingerprint of it and will not show it again."),
+        el("p", { class: "mono plugin-key" }, r.data.key),
+        builderBtn("Done", () => clinicAccounts()));
+    }))));
+  box.append(add, shown, msg);
   return box;
 }

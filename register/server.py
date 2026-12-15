@@ -18,7 +18,7 @@ from html import escape
 import secrets
 import shutil
 
-from . import abhilekh_share, accounts, bs, builder
+from . import abhilekh_share, accounts, bs, builder, plugins
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -329,14 +329,26 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
 
         def _authorize(self, parts):
             """Return the clinic actor, or send the error and signal the caller to stop."""
-            if not (require_accounts or accounts.configured(con)):
-                return None, True
-            actor = accounts.session(con, self._session_token())
-            if not actor:
-                self._json({"errors": ["Sign in to Aangan."]}, 401)
-                return None, False
+            key = plugins.bearer(self.headers.get("Authorization"))
+            if key is not None:  # R5a: a plugin, acting as the one role the owner gave it
+                actor = plugins.actor(con, key)
+                if not actor:
+                    self._json({"errors": ["This plugin key is not valid, or the owner switched the plugin off."]}, 401)
+                    return None, False
+                if not plugins.allowed(self.command, parts):
+                    with con:
+                        accounts.audit(con, actor, "plugin.refused", "/" + "/".join(parts), self.command)
+                    self._json({"errors": ["Plugins can't use this part of Aangan."]}, 403)
+                    return actor, False
+            else:
+                if not (require_accounts or accounts.configured(con)):
+                    return None, True
+                actor = accounts.session(con, self._session_token())
+                if not actor:
+                    self._json({"errors": ["Sign in to Aangan."]}, 401)
+                    return None, False
             owner_only = parts[:2] in (["api", "admin"], ["api", "mirror"], ["api", "accounts"], ["api", "backup"], ["api", "restore"],
-                                       ["api", "corrections"])
+                                       ["api", "corrections"], ["api", "plugins"])
             owner_only |= bool(parts and parts[0] in {"enrol", "recovery-key", "oauth2callback"})
             owner_only |= parts[:3] in (["api", "reports", "csv"], ["api", "fhir", "register"])
             if owner_only and actor["role"] != "owner":
@@ -353,6 +365,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if parts[:2] == ["api", "reports"] and actor["role"] not in {"owner", "doctor"}:
                 self._json({"errors": ["Reports are for doctors and the clinic owner."]}, 403)
                 return actor, False
+            if actor.get("plugin_id"):
+                plugins.record_call(con, actor, self.command, parts)
             return actor, True
 
         def _file(self, path: str | None):
@@ -464,6 +478,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                       "application/fhir+json; charset=utf-8")
                 if actor and parts == ["api", "twofactor"]:
                     return self._json(twofactor.status(con, actor, self._session_token()))
+                if parts == ["api", "plugins"]:  # owner only (_authorize)
+                    return self._json(plugins.listing(con))
                 if parts == ["api", "corrections"]:  # what waits for the owner's decision (§35)
                     return self._json(corrections.pending(con))
                 if parts == ["api", "national-id"]:  # is this NIN already on another patient? (directive 2081, §18)
@@ -599,7 +615,11 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             host = (self.headers.get("Host") or "").split(":")[0]
             origin = self.headers.get("Origin") or ""
             # only this page may write: same host, and an Origin header from the loopback address
-            if host not in ("127.0.0.1", "localhost") or origin != "http://" + (self.headers.get("Host") or ""):
+            # A plugin (R5a) sends its key in an Authorization header instead. A web page elsewhere can't send that
+            # header to us without a CORS preflight, which this server never answers, so it is no way around the check.
+            from_plugin = plugins.bearer(self.headers.get("Authorization")) is not None
+            if host not in ("127.0.0.1", "localhost") or (origin != "http://" + (self.headers.get("Host") or "")
+                                                          and not (from_plugin and not origin)):
                 return self._send(403, b"forbidden", "text/plain")
             if self.path.startswith("/api/bye?w="):  # a window closing (sent as it closes, so not JSON)
                 with WINDOWS_LOCK:
@@ -732,6 +752,16 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     if actor and actor["role"] not in {"owner", "doctor"}:
                         return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     res = snap.close(parts[2])
+                elif parts == ["api", "plugins"]:  # owner only (_authorize); the key is shown once
+                    try:
+                        res = plugins.add(con, actor, body)
+                    except ValueError as exc:
+                        res = {"errors": [str(exc)]}
+                elif len(parts) == 4 and parts[:2] == ["api", "plugins"] and parts[2].isdigit() and parts[3] == "off":
+                    try:
+                        res = plugins.switch_off(con, actor, int(parts[2]))
+                    except ValueError as exc:
+                        res = {"errors": [str(exc)]}
                 elif len(parts) == 3 and parts[:2] == ["api", "corrections"] and parts[2].isdigit():
                     # the owner permits or declines a correction to a saved visit (directive 2081, §35)
                     if actor is None and accounts.configured(con):
