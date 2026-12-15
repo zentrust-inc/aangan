@@ -39,6 +39,9 @@ New in this release:
   printed pages and in the Reports CSV.
 - **Medicine codes.** Medicines from the list carry their WHO ATC code in the record, ready for exchange later. The
   printed page shows no codes.
+- **Referral slips.** The referral slip and the feedback referral slip of the Patient Referral National Directive
+  2081 (Department of Health Services, Annexes 2 and 3) are in the form library, every field in the same order. When
+  printed, they carry the patient's age, address and phone from the register and lines for the signatures and stamp.
 - **HMIS monthly sheet.** Under Reports, a doctor or the owner picks a Nepali month and gets the counts the HMIS
   monthly report (HMIS 9.5) asks for: new patients and all outpatient visits by the HMIS age groups and sex, and new
   health problems by ICD-11 code and sex. Copy them into the monthly report, on paper or online; Aangan sends nothing.

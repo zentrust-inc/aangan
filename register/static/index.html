@@ -1139,9 +1139,18 @@ async function showVisitPage(pid, eid) {
   const form = enc.form_schema ? null : await getForm(enc.form).catch(() => null);
   const m = visitPageModel(enc, { concepts: CONCEPTS, form, date: dateWords, formLabel });
   const two = (x, tag = "span") => [x.en, x.ne ? el(tag, { class: "vp-ne" }, " · " + x.ne) : null];
-  // the Schedule 6 discharge summary (Public Health Service Regulations 2077, Rule 8) also asks for the patient's age,
-  // address and phone numbers at the top; they come from the register, as recorded
-  const schedule6 = (enc.form_schema?.sections || []).some((s) => s.set === "s_ds_stay");
+  // Official forms that also ask for the patient's age, address and phone at the top (from the register, as recorded)
+  // and for signatures on paper, found by a section only that form has: the Schedule 6 discharge summary (Public Health
+  // Service Regulations 2077, Rule 8) and the referral and feedback referral slips (Patient Referral National
+  // Directive 2081, Annexes 2 and 3).
+  const OFFICIAL_PRINT = {
+    s_ds_stay: ["Prepared by (doctor): signature ________________________", "Consultant: signature ________________________"],
+    s_rf_slip: ["Referrer: signature ________________________", "Stamp / signature of focal person ________________________"],
+    s_rb_slip: ["Person referring back: signature ________________________", "Client attending person: signature ________________________",
+      "Stamp / seal of the referring institution ________________________"],
+  };
+  const signLines = (enc.form_schema?.sections || []).map((s) => OFFICIAL_PRINT[s.set]).find(Boolean);
+  const schedule6 = Boolean(signLines);
   const ageAt = (dob, on) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || "") || !/^\d{4}-\d{2}-\d{2}/.test(on || "")) return "";
     const [y, mo, da] = dob.split("-").map(Number), [y2, mo2, da2] = on.slice(0, 10).split("-").map(Number);
@@ -1186,10 +1195,8 @@ async function showVisitPage(pid, eid) {
       el("div", { class: "vp-form" }, ...two(m.form)),
       el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
     ...(blocks.length ? blocks : [el("p", {}, "Nothing was recorded on this visit.")]),
-    // Schedule 6 asks for the preparing doctor's and the consultant's signatures: lines to sign on paper
-    schedule6 ? el("div", { class: "vp-sign" },
-      el("div", {}, "Prepared by (doctor): signature ________________________"),
-      el("div", {}, "Consultant: signature ________________________")) : null,
+    // the official form's signatures: lines to sign on paper
+    signLines ? el("div", { class: "vp-sign" }, ...signLines.map((line) => el("div", {}, line))) : null,
     el("div", { class: "vp-foot" }, `Entered by ${m.entered_by}. ${signed} Printed ${dateWords(today())} from the clinic's record in Aangan.`));
   const bar = el("div", { class: "vpage-bar" },
     el("button", { class: "btn", type: "button", onclick: () => history.back() }, "← Back"),
