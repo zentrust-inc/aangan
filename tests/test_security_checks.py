@@ -49,6 +49,7 @@ def test_every_answer_carries_the_security_headers(tmp_path):
         httpd.shutdown()
     assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
     assert headers["X-Frame-Options"] == "DENY" and headers["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert headers["Cross-Origin-Embedder-Policy"] == "require-corp" and headers["Cross-Origin-Opener-Policy"] == "same-origin"
     assert "camera=(self)" in headers["Permissions-Policy"]
     assert headers["Server"].split()[0] == "Aangan" and "Python" not in headers["Server"]
 
