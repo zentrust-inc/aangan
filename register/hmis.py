@@ -14,11 +14,18 @@ numbers. Two tables:
    it is the first time that patient has that ICD-11 code in the register. The code is the one the owner set on that
    answer in the form version the visit was saved with (B7, R3b); Aangan never guesses or converts a code. Answers
    to health-problem questions that have no ICD-11 code are listed separately, so the owner can see what to code.
+   Each code is shown with the form's own row (serial number and name) printed with exactly that code, from
+   register/dictionary/hmis95_section18.csv. Where several rows share a code, all are shown and the clinic chooses.
+
+The two lines under section 18, Total New OPD Visits and Total Old (repeated) OPD Visits, come from table 1.
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import functools
 import json
+import os
 import sqlite3
 
 from . import bs
@@ -31,6 +38,21 @@ UNKNOWN_AGE = "Age not known"
 SEXES = ("Female", "Male", "Other")
 UNKNOWN_SEX = "Sex not recorded"
 NOT_VISITS = ("story", "lab_report")
+FORM_ROWS = os.path.join(os.path.dirname(__file__), "dictionary", "hmis95_section18.csv")
+
+
+@functools.lru_cache(maxsize=1)
+def form_rows() -> tuple[dict, ...]:
+    """Section 18 of HMIS 9.5 (revised 2078/79), every row as printed (register/dictionary/hmis95_section18.csv)."""
+    with open(FORM_ROWS, encoding="utf-8") as f:
+        return tuple(csv.DictReader(line for line in f if not line.startswith("#")))
+
+
+def rows_for(code: str) -> list[dict]:
+    """The form's rows printed with exactly this ICD-11 code. Several rows can share one code (for example Pneumonia
+    and Severe pneumonia); then the clinic chooses the row. Aangan never splits a count or maps one code to another."""
+    return [{"sn": r["sn"], "name": r["name"], "group": r["group"], "only": r["only"]}
+            for r in form_rows() if r["icd11"] and r["icd11"] == code]
 
 
 def period(year: int, month: int) -> tuple[str, str]:
@@ -182,7 +204,8 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
         if date < frm:
             continue
         p = people.get(key)
-        row = morbidity.setdefault(code, {"code": code, "answers": sorted(labels.get(code, ())), **_blank_row()})
+        row = morbidity.setdefault(code, {"code": code, "answers": sorted(labels.get(code, ())), "form_rows": rows_for(code),
+                                          **_blank_row()})
         row[_sex(p["sex"] if p else None)] += 1
 
     def total(part):
@@ -194,6 +217,8 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
         "sexes": [*SEXES, UNKNOWN_SEX],
         "outpatients": [{"age": g, **rows[g]} for g in (*AGE_GROUPS, UNKNOWN_AGE)],
         "outpatient_totals": {"new": total("new"), "all": total("all")},
+        # the two lines under section 18: Total New OPD Visits and Total Old (repeated) OPD Visits
+        "section18_totals": {"new": total("new"), "old": {s: total("all")[s] - total("new")[s] for s in (*SEXES, UNKNOWN_SEX)}},
         "morbidity": sorted(morbidity.values(), key=lambda r: r["code"]),
         "uncoded": [{"answer": a, "times": n} for a, n in sorted(uncoded.items(), key=lambda x: (-x[1], x[0].casefold()))],
     }

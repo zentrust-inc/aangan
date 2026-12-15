@@ -46,6 +46,8 @@ New in this release:
   monthly report (HMIS 9.5) asks for: new patients and all outpatient visits by the HMIS age groups and sex, and new
   health problems by ICD-11 code and sex. Copy them into the monthly report, on paper or online; Aangan sends nothing.
   Health problems without an ICD-11 code are listed apart, so the owner can add codes in Forms.
+  Each ICD-11 code shows its row on the form (serial number and name, from the form itself), with the two total
+  lines under section 18.
 - **Plugins.** Other programs on the clinic PC (billing, pharmacy stock, a lab link) can now work with Aangan through
   its local plugin API. The owner adds each one under Account › Plugins and gives it one role (doctor, staff or
   read-only, never owner). It can read and save only what that role can, every call it makes is in the audit trail,
