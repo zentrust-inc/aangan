@@ -101,11 +101,12 @@ async function drawHmis(y, m, out) {
     el("ul", {}, ...d.uncoded.map((u) => el("li", {}, `${u.answer} · ${u.times}`)))) : null;
   out.replaceChildren(
     el("p", {}, el("b", {}, `${d.year} ${d.month_ne}`), " · ", fmtDate(d.from), " – ", fmtDate(d.to), el("br"), el("span", { class: "muted" }, d.form)),
-    opd("new", "New patients (first visit in this register) by age group and sex"),
-    opd("all", "All outpatient visits by age group and sex"),
+    opd("new", "Hospital Services: New Clients Served (first visit this fiscal year)"),
+    opd("all", "Hospital Services: Total Clients Served (all outpatient visits)"),
     morbidity, totals, uncoded || "",
-    el("div", { class: "muted report-note" }, "Age comes from the date of birth, or from the age the patient told, counted on from that visit. " +
-      "Under one year needs a date of birth. A health problem counts as new the first time that patient has that ICD-11 code in the register. " +
+    el("div", { class: "muted report-note" }, `A new client is one whose visit is their first in this clinic since Shrawan 1 of the fiscal year (${fmtDate(d.fiscal_year_from)}). ` +
+      "Age comes from the date of birth, or from the age the patient told, counted on from that visit. " +
+      "A health problem counts as new the first time that patient has that ICD-11 code in the fiscal year. " +
       "Typed-in lab reports are not visits. The form has Female and Male columns only; " +
       "the other columns show visits recorded otherwise. Codes match the form's rows exactly; a more specific code is not moved to a broader row."),
     builderBtn("Print the sheet", () => { document.body.classList.add("printing-hmis"); window.print(); document.body.classList.remove("printing-hmis"); }));

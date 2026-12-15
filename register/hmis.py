@@ -5,13 +5,17 @@ Reporting Form, revised 2078/79), on paper or in the online system. Directive 20
 Counts only: no names, no values, no interpretation (rule 1). Aangan sends nothing anywhere; the clinic copies the
 numbers. Two tables:
 
-1. Outpatient visits in the month, by the HMIS age groups and sex: new patients (their first visit in this register
-   falls in the month) and all visits. Age is from the date of birth; when there is none, from the age the patient
-   told at a visit, counted on from that visit's date. Ages under one year need a date of birth; without one they are
-   "age not known". Typed-in lab reports and the Story box are not visits.
+1. Outpatients in the month (HMIS 9.5, page 1, Hospital Services): New Clients Served and Total Clients Served, by the
+   form's age groups (0-9, 10-14, 15-19, 20-59, 60-69, 70 and over) and sex. A new client is one whose visit is their
+   first in this clinic in the Nepali fiscal year (from Shrawan 1): the HMIS master register gives a new registration
+   number with the fiscal year in it, and HMIS counts new OPD visits again each year. Age is from the date of birth;
+   when there is none, from the age the patient told at a visit, counted on from that visit's date. Typed-in lab
+   reports and the Story box are not visits.
 
 2. New outpatient morbidity by ICD-11 code and sex (HMIS 9.5, section 18). A diagnosis counts as new in the month when
-   it is the first time that patient has that ICD-11 code in the register. The code is the one the owner set on that
+   it is the first time that patient has that ICD-11 code in the fiscal year (HMIS guideline 2082: section 18 counts
+   the new patients of each disease; registration and codes start again each fiscal year, and a follow-up visit
+   does not repeat the code). The code is the one the owner set on that
    answer in the form version the visit was saved with (B7, R3b); Aangan never guesses or converts a code. Answers
    to health-problem questions that have no ICD-11 code are listed separately, so the owner can see what to code.
    Each code is shown with the form's own row (serial number and name) printed with exactly that code, from
@@ -31,9 +35,8 @@ import sqlite3
 from . import bs
 from . import dictionary as dic
 
-# HMIS 9.5 age groups (also HMIS 9.3 and 9.4). Days apply under one year.
-AGE_GROUPS = ("0-7 days", "8-28 days", "29 days-<1 year", "1-4 years", "5-14 years", "15-19 years", "20-29 years",
-              "30-39 years", "40-49 years", "50-59 years", "60-69 years", "70 years and over")
+# HMIS 9.5 (revised 2078/79), page 1, Hospital Services: the age groups as printed
+AGE_GROUPS = ("0 - 9 Years", "10 - 14 Years", "15 - 19 Years", "20 - 59 Years", "60-69 Years", "≥70 Years")
 UNKNOWN_AGE = "Age not known"
 SEXES = ("Female", "Male", "Other")
 UNKNOWN_SEX = "Sex not recorded"
@@ -80,32 +83,29 @@ def age_group(on: str, dob: str | None, stated: tuple[float, str] | None) -> str
         except ValueError:
             born = None
         if born and born <= day:
-            days = (day - born).days
-            if days <= 7:
-                return AGE_GROUPS[0]
-            if days <= 28:
-                return AGE_GROUPS[1]
-            years = _years_between(born, day)
-            if years < 1:
-                return AGE_GROUPS[2]
-            return _by_years(years)
+            return _by_years(_years_between(born, day))
     if stated:
         age, when = stated
         try:
             told = dt.date.fromisoformat(when)
         except ValueError:
             return UNKNOWN_AGE
-        if age < 1:
-            return UNKNOWN_AGE  # days matter under one year; a told age can't place them
         return _by_years(int(age + (day - told).days / 365.25))
     return UNKNOWN_AGE
 
 
 def _by_years(years: int) -> str:
-    for limit, group in ((4, 3), (14, 4), (19, 5), (29, 6), (39, 7), (49, 8), (59, 9), (69, 10)):
+    for limit, group in ((9, 0), (14, 1), (19, 2), (59, 3), (69, 4)):
         if years <= limit:
             return AGE_GROUPS[group]
-    return AGE_GROUPS[11]
+    return AGE_GROUPS[5]
+
+
+@functools.lru_cache(maxsize=8192)
+def fiscal_year_start(on: str) -> str:
+    """Shrawan 1 of the Nepali fiscal year that holds this date (the fiscal year runs Shrawan to Ashadh)."""
+    y, m, _ = bs.to_bs(dt.date.fromisoformat(on))
+    return bs.to_ad(y if m >= 4 else y - 1, 4, 1).isoformat()
 
 
 def _sex(value: str | None) -> str:
@@ -146,9 +146,9 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
     visits = con.execute(f"SELECT id, patient_key, date, form_schema FROM encounters WHERE voided=0 AND form NOT IN ({skip}) "
                          "AND date <= ? ORDER BY date, id", (*NOT_VISITS, to)).fetchall()
     people = {r["key"]: r for r in con.execute("SELECT key, sex, dob FROM patients")}
-    first_visit: dict[str, int] = {}  # the id of each patient's first visit in the register
+    first_visit: dict[tuple[str, str], int] = {}  # each patient's first visit in each fiscal year
     for v in visits:
-        first_visit.setdefault(v["patient_key"], v["id"])
+        first_visit.setdefault((v["patient_key"], fiscal_year_start(v["date"])), v["id"])
 
     # the age each patient told, with the visit date it was told on (the latest before each visit is used)
     stated: dict[str, list[tuple[str, float]]] = {}
@@ -170,7 +170,7 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
         group = age_group(v["date"], p["dob"], told(v["patient_key"], v["date"]))
         sex = _sex(p["sex"])
         rows[group]["all"][sex] += 1
-        if first_visit[v["patient_key"]] == v["id"]:
+        if first_visit[v["patient_key"], fiscal_year_start(v["date"])] == v["id"]:
             rows[group]["new"][sex] += 1
 
     # morbidity: every coded answer up to the month's end, to know whether a code is new for that patient
@@ -179,7 +179,7 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
     coded_concepts = {q for raw in set(schema_of.values()) for q in _schema_codes(raw, cache)}
     conditions = [c for c, info in dic.concepts().items() if info.get("set") == "conditions" and info.get("datatype") == "Coded"]
     wanted = coded_concepts | set(conditions)
-    first_code: dict[tuple[str, str], str] = {}
+    first_code: dict[tuple[str, str, str], str] = {}  # (patient, code, fiscal year) -> first date
     labels: dict[str, set] = {}
     uncoded: dict[str, int] = {}
     if wanted:
@@ -193,14 +193,15 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
             for answer in _answers(r["value"]):
                 code = codes.get(answer)
                 if code:
-                    if (r["patient_key"], code) not in first_code:
-                        first_code[r["patient_key"], code] = r["date"]
+                    year_key = (r["patient_key"], code, fiscal_year_start(r["date"]))
+                    if year_key not in first_code:
+                        first_code[year_key] = r["date"]
                         if r["date"] >= frm:
                             labels.setdefault(code, set()).add(answer)
                 elif r["concept"] in conditions and r["date"] >= frm:
                     uncoded[answer] = uncoded.get(answer, 0) + 1
     morbidity: dict[str, dict] = {}
-    for (key, code), date in first_code.items():
+    for (key, code, _), date in first_code.items():
         if date < frm:
             continue
         p = people.get(key)
@@ -216,6 +217,7 @@ def month(con: sqlite3.Connection, year: int, month_no: int) -> dict:
         "form": "HMIS 9.5 (Non-Public Health Facility Monthly Reporting Form, revised 2078/79)",
         "sexes": [*SEXES, UNKNOWN_SEX],
         "outpatients": [{"age": g, **rows[g]} for g in (*AGE_GROUPS, UNKNOWN_AGE)],
+        "fiscal_year_from": fiscal_year_start(frm),
         "outpatient_totals": {"new": total("new"), "all": total("all")},
         # the two lines under section 18: Total New OPD Visits and Total Old (repeated) OPD Visits
         "section18_totals": {"new": total("new"), "old": {s: total("all")[s] - total("new")[s] for s in (*SEXES, UNKNOWN_SEX)}},
