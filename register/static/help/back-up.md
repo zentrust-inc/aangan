@@ -20,6 +20,8 @@ nepali_review: pending
 
 रिकभरी की (recovery key) कम्प्युटरबाट टाढा सुरक्षित ठाउँमा राख्नुहोस्। की हरायो भने क्लाउडको प्रतिलिपि खोल्न सकिँदैन।
 
+config.ini मा अर्को ब्याकअप फोल्डर (backup_dir) राखिएको छ भने **Sync** पानाले त्यो प्रतिलिपि कहाँ जान्छ भनेर देखाउँछ। त्यो प्रतिलिपि तालाबन्द छैन, क्लिनिकमै राखिने डिस्कका लागि हो। क्लाउडसँग सिङ्क हुने फोल्डर भए Aangan ले त्यहाँ केही लेख्दैन; तालाबन्द प्रतिलिपि Sync बाट जान्छ।
+
 ## English
 
 So the register is not lost even if the PC breaks.
@@ -31,3 +33,5 @@ So the register is not lost even if the PC breaks.
 5. On the **Sync** page, check the dates beside **Last good local backup** and **Last good cloud copy**.
 
 Keep the recovery key in a safe place away from the PC. Without the key, the cloud copy cannot be opened.
+
+If config.ini sets an extra backup folder (backup_dir), the **Sync** page shows where that copy goes. That copy is not locked; it is for a disk kept at the clinic. If the folder is one a cloud app syncs, Aangan writes nothing there; the locked copy goes through Sync.

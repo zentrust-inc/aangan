@@ -1946,6 +1946,9 @@ async function showSync() {
   secs.unshift(el("section", {}, el("h2", {}, "Backup copies"),
     el("p", {}, "Last good local backup: " + backupDate(d.local_backup_at)),
     el("p", {}, "Last good cloud copy: " + backupDate(d.synced_at)),
+    d.extra_backup_dir === undefined ? null : el("p", { id: "extra-backup", style: "overflow-wrap:anywhere" }, !d.extra_backup_dir ? "Extra backup copy: none set." :
+      d.extra_backup_refused ? `The extra backup folder (${d.extra_backup_dir}) looks like a cloud folder and would hold an unlocked copy, so it was not used. The locked copy goes through Sync.` :
+        `Extra backup copy: each day to ${d.extra_backup_dir}. It is an unlocked copy, for a disk kept at the clinic.`),
     clinicUser()?.role === "owner" ? restorePanel(d) : null,
     clinicUser()?.role === "owner" || !clinicUser() ? el("details", {}, el("summary", {}, "The whole register in Nepal's FHIR format"),
       el("p", {}, "Every patient, visit, reading, health problem, medicine and allergy, as NP Core FHIR (np.core 1.0.0): " +

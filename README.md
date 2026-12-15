@@ -44,6 +44,13 @@ with Windows. Messages go to `aangan.log` in the register folder.
 While Aangan is open it copies `register.db` once a day into `backups` inside the register folder (the last 30 are
 kept), with the papers, and also into `backup_dir` if you set one.
 
+The copy in `backup_dir` is not locked: it is the plain register file and the paper photos, so the clinic can restore
+from it without the clinic key. It is meant for a USB disk kept at the clinic. Aangan does not use a `backup_dir` that
+is a cloud-synced folder or inside one (a folder named OneDrive, OneDrive - …, Dropbox, Google Drive, My Drive or
+iCloudDrive, at any level of the path), or that is the folder chosen for Sync → **Use folder** or inside it. It
+writes nothing there, notes why in its messages (`aangan.log`), and the Sync page says so. The locked copy for the
+cloud goes through Sync. The Sync page shows where the extra copy goes, next to the dates of the last backups.
+
 ## Entering patients and visits
 
 - **+** (next to the search box) opens the New patient form. Short lists are tap buttons; dates can be typed in AD
