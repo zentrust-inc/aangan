@@ -21,6 +21,9 @@ New in this release:
   of the head of the health institution. Editing or removing a saved visit now asks why. The owner's own correction
   is made at once. Anyone else's waits, with the visit unchanged, until the owner approves it on the visit or under
   Account. The old values always stay in the record, and the visit shows who asked, why, and who decided.
+- **Discharge summary (Schedule 6).** A new form in the library follows the discharge summary of the Public Health
+  Service Regulations 2077, Schedule 6, field by field. When printed, it carries the patient's age, address and
+  phone from the register, and lines for the doctor's and the consultant's signatures.
 - **ICD-11 codes.** Beside each health-problem choice, the owner can now enter an ICD-11 code as well as ICD-10
   (Forms › Question settings › Answer codes). Nepal's NP Core FHIR needs ICD-11 on health problems. Aangan never
   converts one into the other.

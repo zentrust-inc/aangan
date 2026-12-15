@@ -235,6 +235,7 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   @media (max-width: 560px) { .vpage { padding: 12px; } .vpage .vp-who { grid-template-columns: auto 1fr; }
     .vpage .vp-answers { grid-template-columns: minmax(110px, 40%) 1fr; } }
   .vpage .vp-foot { border-top: 1px solid #999; margin-top: 16px; padding-top: 6px; font-size: 12px; color: #333; }
+  .vpage .vp-sign { margin-top: 28px; display: grid; gap: 22px; font-size: 13px; }
   @media print {
     @page { size: A4; margin: 14mm; }
     body.printing { background: #fff; }
@@ -1131,8 +1132,20 @@ async function showVisitPage(pid, eid) {
   const form = enc.form_schema ? null : await getForm(enc.form).catch(() => null);
   const m = visitPageModel(enc, { concepts: CONCEPTS, form, date: dateWords, formLabel });
   const two = (x, tag = "span") => [x.en, x.ne ? el(tag, { class: "vp-ne" }, " · " + x.ne) : null];
+  // the Schedule 6 discharge summary (Public Health Service Regulations 2077, Rule 8) also asks for the patient's age,
+  // address and phone numbers at the top; they come from the register, as recorded
+  const schedule6 = (enc.form_schema?.sections || []).some((s) => s.set === "s_ds_stay");
+  const ageAt = (dob, on) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || "") || !/^\d{4}-\d{2}-\d{2}/.test(on || "")) return "";
+    const [y, mo, da] = dob.split("-").map(Number), [y2, mo2, da2] = on.slice(0, 10).split("-").map(Number);
+    const years = y2 - y - (mo2 < mo || (mo2 === mo && da2 < da) ? 1 : 0);
+    return years >= 0 ? years + " years" : "";
+  };
   const who = [["Name", p.name], ["Clinic number", d.clinic_id], ["Visit date", dateWords(m.date)],
-    ["Sex", p.sex], ["Date of birth", p.dob ? dateWords(p.dob) : ""]].filter(([, v]) => v);
+    ...(schedule6 ? [["Age", ageAt(p.dob, m.date)]] : []),
+    ["Sex", p.sex], ["Date of birth", p.dob ? dateWords(p.dob) : ""],
+    ...(schedule6 ? [["Address", p.address], ["Phone", [...new Set([p.mobile, ...String(p.phones || "").split(/[,;]\s*/)].filter(Boolean))].join(", ")]] : [])]
+    .filter(([, v]) => v);
   const blocks = m.blocks.map((b) => {
     const title = b.en ? el("h3", {}, ...two(b)) : null;
     if (b.kind === "section") return el("div", {}, title, ...(() => {
@@ -1166,6 +1179,10 @@ async function showVisitPage(pid, eid) {
       el("div", { class: "vp-form" }, ...two(m.form)),
       el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
     ...(blocks.length ? blocks : [el("p", {}, "Nothing was recorded on this visit.")]),
+    // Schedule 6 asks for the preparing doctor's and the consultant's signatures: lines to sign on paper
+    schedule6 ? el("div", { class: "vp-sign" },
+      el("div", {}, "Prepared by (doctor): signature ________________________"),
+      el("div", {}, "Consultant: signature ________________________")) : null,
     el("div", { class: "vp-foot" }, `Entered by ${m.entered_by}. ${signed} Printed ${dateWords(today())} from the clinic's record in Aangan.`));
   const bar = el("div", { class: "vpage-bar" },
     el("button", { class: "btn", type: "button", onclick: () => history.back() }, "← Back"),
