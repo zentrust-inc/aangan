@@ -62,6 +62,21 @@ for _c in dic.concepts().values():  # everything else is named by the dictionary
     LAB_NAMES.setdefault(_c["id"], _c["name_en"])
 
 
+
+# Sent with every answer (Annex 2.6 security testing, OWASP ZAP baseline). The page itself uses inline
+# scripts, so 'unsafe-inline' stays until they move to files; everything else is limited to this PC.
+SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+     "style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-src 'self' blob:; "
+     "worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+     "form-action 'none'; frame-ancestors 'none'"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+)
+
 def _clinic_qr(clinic_id: str) -> str | None:
     """The clinic number as a QR code for the printed page (directive 2081, §18(6)). A scanner at the front desk types
     it into Search. Blank where the QR library is missing (the browser demo)."""
@@ -240,6 +255,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
     pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
     formdefs.load(con)  # what the superadmin changed in the Forms screen
     class Handler(BaseHTTPRequestHandler):
+        server_version, sys_version = "Aangan", ""  # don't tell the network which Python runs the register
         def _mirror_destination(self):
             folder = mirror_folder.selected(con)
             return (mirror_folder.Folder(folder) if folder else mirror.Drive(data_dir)), folder
@@ -270,7 +286,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in SECURITY_HEADERS:
+                self.send_header(name, value)
             if cookie is not None:
                 self.send_header("Set-Cookie", f"{accounts.COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Strict" +
                                  ("; Max-Age=0" if not cookie else ""))
