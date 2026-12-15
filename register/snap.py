@@ -17,6 +17,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import logs
+
 OPEN_MINUTES = 10
 MAX_PAGES = 40
 MAX_BYTES = 15 * 1024 * 1024
@@ -150,6 +152,10 @@ class Door(BaseHTTPRequestHandler):
         return self._send(200, json.dumps({"ok": True, "total": total}).encode(), "application/json")
 
 
+class PhoneDoor(logs.SafeErrors, ThreadingHTTPServer):
+    """A failed request from a phone goes to aangan.log without patient details or the phone's address (D1)."""
+
+
 def start(port_hint: int) -> int | None:
     """Open the door once (Windows asks the first time whether to allow it on private networks)."""
     with LOCK:
@@ -157,7 +163,7 @@ def start(port_hint: int) -> int | None:
             return _SERVER["port"]
         for port in (port_hint, 0):
             try:
-                httpd = ThreadingHTTPServer(("0.0.0.0", port), Door)
+                httpd = PhoneDoor(("0.0.0.0", port), Door)
             except OSError:
                 continue
             threading.Thread(target=httpd.serve_forever, daemon=True).start()

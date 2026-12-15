@@ -39,7 +39,13 @@ database file is committed, or if one clinic's name or account appears in the co
 **The Aangan icon** (once: double-click **Make desktop shortcut.bat**): puts the tree icon on the desktop and in the
 Start menu, with the keys Ctrl + Alt + A. It opens Aangan in its own window, starting it if needed, with no black
 window; closing that window stops Aangan a few seconds later (a Sync still running is finished first). Nothing starts
-with Windows. Messages go to `aangan.log` in the register folder.
+with Windows.
+
+**Aangan's messages** go to `aangan.log` in the register folder (`data_dir`), however Aangan was started: from
+**Start Aangan.bat** they also show in its black window; from the Aangan icon the log is the only place. The file is
+cut at 5 MB and the last 5 cut files are kept (`aangan.log.1` to `aangan.log.5`). It holds no patient details: no
+names, numbers or what was typed. An error is written as its kind and where in Aangan's code it happened. When asking
+for help, this file is what to send.
 
 While Aangan is open it copies `register.db` once a day into `backups` inside the register folder (the last 30 are
 kept), with the papers, and also into `backup_dir` if you set one.

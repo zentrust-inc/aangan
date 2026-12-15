@@ -44,9 +44,11 @@ def main(argv: list[str] | None = None) -> int:
 
     clinic.configure(cfg)
     os.makedirs(cfg["data_dir"], exist_ok=True)
-    if sys.stdout is None or sys.stderr is None:  # opened from the Aangan icon (no black window): messages to a log
-        log = open(os.path.join(cfg["data_dir"], "aangan.log"), "a", encoding="utf-8", buffering=1)
-        sys.stdout = sys.stderr = log
+    from . import logs
+
+    # aangan.log in the data folder, however Aangan was started (D1). Start Aangan.bat still shows every message in
+    # its black window; the Aangan icon has no window, so there the log is the only place they go.
+    logs.setup(cfg["data_dir"], args.command, streams=args.command in ("serve", "app"))
     db_path = os.path.join(cfg["data_dir"], "register.db")
 
     if args.command == "shortcut":  # the Aangan icon on the desktop and in Start (Windows)
