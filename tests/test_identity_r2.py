@@ -119,6 +119,7 @@ def test_national_id_finds_the_patient(tmp_path):
     con.close()
 
 
+@pytest.mark.directive("46(11)")
 @pytest.mark.directive("18")
 def test_the_same_national_id_on_a_second_patient_is_flagged_and_audited(tmp_path):
     con = _clinic(tmp_path)

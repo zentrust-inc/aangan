@@ -79,6 +79,7 @@ def published(con, name):
     return draft["name"], builder.publish(con, draft["name"], 1, owner)["version"]
 
 
+@pytest.mark.directive("21")
 def test_a_clinic_imports_both_and_records_a_referral_and_its_feedback(tmp_path):
     con = db.connect(str(tmp_path / "register.db"))
     formdefs.load(con)

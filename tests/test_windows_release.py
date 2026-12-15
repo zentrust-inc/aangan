@@ -2,10 +2,13 @@ import sqlite3
 from pathlib import Path
 from zipfile import ZipFile
 
+import pytest
+
 from register import db, server, version
 from tools.windows_release import release
 
 
+@pytest.mark.directive("39")
 def test_legacy_database_is_copied_before_numbered_migration(tmp_path):
     path = tmp_path / "register.db"
     old = sqlite3.connect(path)

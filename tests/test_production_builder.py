@@ -40,6 +40,8 @@ def form_definition():
     return form
 
 
+@pytest.mark.directive("23")
+@pytest.mark.directive("35")
 def test_drafts_publish_and_visits_keep_the_published_snapshot(clinic):
     c = clinic
     person = entries.save(c, {"form": "first_visit", "date": "2026-11-01", "entered_by": "Test user",
@@ -96,6 +98,7 @@ def test_form_export_import_and_conflicting_codes(clinic):
     assert imported["sections"][0]["concepts"][1]["show_if"]["conditions"][0]["field"] == changed
 
 
+@pytest.mark.directive("14")
 def test_named_accounts_revoke_access_and_attribute_visits(clinic):
     con = clinic
     owner, token = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "425613"})
@@ -141,6 +144,7 @@ def _publish_access(con, owner, name, access):
     return builder.publish(con, name, revision, owner, "who fills it")
 
 
+@pytest.mark.directive("14")
 def test_each_form_says_which_roles_may_fill_it(clinic):
     """B3: the owner chooses per form whether doctors and staff may record with it; the owner always may."""
     con = clinic

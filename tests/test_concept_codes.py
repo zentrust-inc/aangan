@@ -12,6 +12,7 @@ def questions(form):
     return {q["id"]: q for section in form["sections"] for q in section["concepts"]}
 
 
+@pytest.mark.directive("22(4)")
 def test_bundled_loinc_and_blank_health_problem_codes():
     bundled = {q["id"]: q for name in dic.form_names() for q in questions(dic.form(name)).values()
                if q["class"] in {"Vital", "Lab"}}
@@ -44,6 +45,7 @@ def test_format_checks_are_on_the_server(clinic, field, value, message):
         builder.save_draft(clinic, form, 0, "Test Owner")
 
 
+@pytest.mark.directive("22(4)")
 def test_publish_export_import_and_csv_keep_the_codes_each_visit_used(clinic):
     owner, _ = accounts.bootstrap(clinic, {"username": "owner", "display_name": "Test Owner", "pin": "425613"})
     form = deepcopy(builder.workspace(clinic, "first_visit")["definition"])

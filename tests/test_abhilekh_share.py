@@ -49,6 +49,7 @@ def share_source(monkeypatch):
         httpd.server_close()
 
 
+@pytest.mark.directive("38")
 def test_share_is_fetched_again_and_only_approved_text_is_saved(tmp_path, share_source):
     url, state = share_source
     path = str(tmp_path / "register.db")
@@ -80,6 +81,7 @@ def test_share_is_fetched_again_and_only_approved_text_is_saved(tmp_path, share_
         con.close()
 
 
+@pytest.mark.directive("38")
 def test_doctor_scans_and_confirms_keeping_an_abhilekh_share(tmp_path, share_source):
     playwright = pytest.importorskip("playwright.sync_api")
     chrome = windows_browser() or shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("msedge")

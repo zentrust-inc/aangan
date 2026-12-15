@@ -23,6 +23,7 @@ def setup_owner(con, username):
     return accounts.bootstrap(con, {"username": username, "display_name": "SAMPLE " + username, "pin": "483027"})[0]
 
 
+@pytest.mark.directive("39")
 @pytest.mark.parametrize("method", ["local", "cloud"])
 def test_fresh_install_recovers_register_and_hidden_paper(tmp_path, method):
     old = tmp_path / "old"
