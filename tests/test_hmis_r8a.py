@@ -173,3 +173,55 @@ def test_a_doctor_makes_the_sheet_on_the_reports_screen(tmp_path, width):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+# R8c: section 18 of HMIS 9.5 as printed, read from the form page by page (register/dictionary/hmis95_section18.csv)
+ICD11 = __import__("re").compile(r"[0-9A-HJ-NP-Z][A-HJ-NP-Z][0-9][0-9A-HJ-NP-Z](\.[0-9A-HJ-NP-Z]{1,4})?")
+
+
+def test_the_form_list_has_every_printed_row_once_in_order():
+    rows = hmis.form_rows()
+    assert len(rows) == 295 and [int(r["row"]) for r in rows] == list(range(1, 296))
+    sns = [int(r["sn"]) for r in rows]
+    assert sorted(set(sns)) == list(range(1, 294))
+    assert sorted(n for n in set(sns) if sns.count(n) > 1) == [164, 165]  # the form prints these two numbers twice
+    groups = list(dict.fromkeys(r["group"] for r in rows))
+    assert [g.split(".")[0] for g in groups] == list("ABCDEFGHIJKLMNOPQRSTU")
+    assert {r["only"] for r in rows} <= {"", "Female", "Male"}
+
+
+def test_every_usable_code_is_an_icd11_code_and_the_printed_slips_are_kept():
+    rows = hmis.form_rows()
+    assert all(ICD11.fullmatch(r["icd11"]) for r in rows if r["icd11"])
+    odd = {r["sn"]: (r["icd11_printed"], r["icd11"]) for r in rows if r["icd11_printed"] != r["icd11"]}
+    assert odd == {"033": ("029", ""), "253": ("DB10.", "DB10"), "255": ("DC11.", "DC11"), "256": ("DZD5", "")}
+    assert all(r["note"] for r in rows if r["sn"] in odd)
+
+
+@pytest.mark.parametrize("sn,code,name,only", [
+    ("001", "1F03", "Measles", ""), ("050", "CA40", "Severe pneumonia", ""),
+    ("054", "GA02", "Reproductive Tract Infection (RTI) - Female", "Female"), ("088", "CA0A", "Sinusitis", ""),
+    ("166", "GB04", "Sub- fertility/ infertility (Male)", "Male"), ("204", "BA00", "Hypertension", ""),
+    ("293", "MG22", "Fatigue and Weakness (Generalized)", "")])
+def test_rows_read_from_the_form(sn, code, name, only):
+    row = next(r for r in hmis.form_rows() if r["sn"] == sn and r["name"] == name)
+    assert (row["icd11"], row["only"]) == (code, only)
+
+
+def test_a_code_shows_its_form_row_or_every_row_that_shares_it():
+    assert [r["sn"] for r in hmis.rows_for("BA00")] == ["204"]
+    assert [r["name"] for r in hmis.rows_for("CA40")] == ["Pneumonia", "Severe pneumonia"]
+    assert len(hmis.rows_for("PA7Z")) == 3
+    assert hmis.rows_for("5A11") == []  # a more specific code is not moved to the form's broader 5A14 row
+    assert hmis.rows_for("") == []
+
+
+def test_the_sheet_carries_form_rows_and_the_section_18_totals(coded):
+    con, visit = coded
+    old = visit(KATTIK_DAY, sex="Female", dob="1960-01-01")
+    visit("2026-11-20", old, problems=["High blood pressure"])
+    visit("2026-11-21", sex="Male", dob="1970-01-01", problems=["Type 2 diabetes"])
+    sheet = hmis.month(con, *MANGSIR)
+    rows = {r["code"]: r for r in sheet["morbidity"]}
+    assert [r["sn"] for r in rows["BA00"]["form_rows"]] == ["204"] and rows["5A11"]["form_rows"] == []
+    assert sheet["section18_totals"]["new"]["Male"] == 1 and sheet["section18_totals"]["old"]["Female"] == 1

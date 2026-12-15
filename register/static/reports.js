@@ -83,11 +83,18 @@ async function drawHmis(y, m, out) {
     el("caption", {}, title), head("Age group"),
     el("tbody", {}, ...d.outpatients.map((row) => el("tr", {}, el("td", {}, row.age), ...sexes.map((s) => el("td", { class: "n" }, dot(row[part][s]))))),
       el("tr", { class: "total" }, el("td", {}, el("b", {}, "Total")), ...sexes.map((s) => el("td", { class: "n" }, el("b", {}, dot(d.outpatient_totals[part][s]))))))));
+  const formRow = (rows) => !rows.length ? el("span", { class: "muted" }, "Not on the form's list")
+    : rows.length === 1 ? `${rows[0].sn} · ${rows[0].name}`
+    : el("span", {}, el("span", { class: "muted" }, "Same code on several rows; choose one: "), rows.map((r) => `${r.sn} · ${r.name}`).join("; "));
   const morbidity = d.morbidity.length ? el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
     el("caption", {}, "New outpatient morbidity by ICD-11 code (HMIS 9.5, section 18)"),
-    el("thead", {}, el("tr", {}, el("th", {}, "ICD-11"), el("th", {}, "Recorded as"), ...sexes.map((s) => el("th", {}, s)))),
-    el("tbody", {}, ...d.morbidity.map((row) => el("tr", {}, el("td", { class: "mono" }, row.code), el("td", {}, row.answers.join("; ")),
-      ...sexes.map((s) => el("td", { class: "n" }, dot(row[s])))))))) : el("p", { class: "muted" }, "No new health problems with an ICD-11 code this month.");
+    el("thead", {}, el("tr", {}, el("th", {}, "ICD-11"), el("th", {}, "Row on the form"), el("th", {}, "Recorded as"), ...sexes.map((s) => el("th", {}, s)))),
+    el("tbody", {}, ...d.morbidity.map((row) => el("tr", {}, el("td", { class: "mono" }, row.code), el("td", {}, formRow(row.form_rows)),
+      el("td", {}, row.answers.join("; ")), ...sexes.map((s) => el("td", { class: "n" }, dot(row[s])))))))) : el("p", { class: "muted" }, "No new health problems with an ICD-11 code this month.");
+  const totals = el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
+    el("caption", {}, "The two lines under section 18"), head(""),
+    el("tbody", {}, ...[["new", "Total New OPD Visits"], ["old", "Total Old (repeated) OPD Visits"]].map(([k, label]) =>
+      el("tr", {}, el("td", {}, label), ...sexes.map((s) => el("td", { class: "n" }, dot(d.section18_totals[k][s]))))))));
   const uncoded = d.uncoded.length ? el("details", {}, el("summary", {}, `Health problems recorded without an ICD-11 code (${d.uncoded.length})`),
     el("p", { class: "muted" }, "These are not in the table above. The owner can add ICD-11 codes in Forms › Question settings › Answer codes; " +
       "visits saved from then on carry them."),
@@ -96,10 +103,11 @@ async function drawHmis(y, m, out) {
     el("p", {}, el("b", {}, `${d.year} ${d.month_ne}`), " · ", fmtDate(d.from), " – ", fmtDate(d.to), el("br"), el("span", { class: "muted" }, d.form)),
     opd("new", "New patients (first visit in this register) by age group and sex"),
     opd("all", "All outpatient visits by age group and sex"),
-    morbidity, uncoded || "",
+    morbidity, totals, uncoded || "",
     el("div", { class: "muted report-note" }, "Age comes from the date of birth, or from the age the patient told, counted on from that visit. " +
       "Under one year needs a date of birth. A health problem counts as new the first time that patient has that ICD-11 code in the register. " +
-      "Typed-in lab reports are not visits."),
+      "Typed-in lab reports are not visits. The form has Female and Male columns only; " +
+      "the other columns show visits recorded otherwise. Codes match the form's rows exactly; a more specific code is not moved to a broader row."),
     builderBtn("Print the sheet", () => { document.body.classList.add("printing-hmis"); window.print(); document.body.classList.remove("printing-hmis"); }));
 }
 

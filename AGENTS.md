@@ -691,8 +691,14 @@ automated test, and the registration answers are generated from the test results
      outpatients (new patients and all visits) by the HMIS age groups and sex, and new outpatient morbidity by ICD-11
      code and sex (section 18). Codes are only the ones the owner set on answers, read from each visit's own form
      version; health problems without an ICD-11 code are listed apart, never guessed. Counts only; printable; nothing
-     is sent. The form's own disease list is **not** bundled: the only machine reading of it found was scrambled
-     (wrong codes), and the clinic matches rows by code. Sending to HMIS/DHIS2 is a stop-and-ask (what leaves the PC).
+     is sent. Sending to HMIS/DHIS2 is a stop-and-ask (what leaves the PC).
+   - **R8c (built 15 Dec 2026):** section 18's 295 printed rows (SN 001–293; the form prints 164 and 165 twice) are in
+     `register/dictionary/hmis95_section18.csv`, read page by page from the official form (copy in Kakani-3 › Abhilekh).
+     The sheet shows each code's form row; where several rows share a code, all of them, and the clinic chooses.
+     Codes match exactly: a more specific code (5A11) is never moved to a broader row (5A14). Four printed codes are
+     kept as printed: "029" and "DZD5" are not ICD-11 codes (their rows match nothing); "DB10." and "DC11." lose the
+     stray full stop. The two lines under section 18 (Total New / Old OPD Visits) come from the outpatient counts.
+     Open question: HMIS may count a "new" visit per fiscal year; Aangan's "new" is the first visit in the register.
    - **R8b (built 15 Dec 2026, `tools/make_referral_forms.py`):** the referral slip (Annex 2) and the feedback
      referral slip (Annex 3) of the Patient Referral National Directive 2081 (बिरामी प्रेषण राष्ट्रिय निर्देशिका २०८१,
      Department of Health Services, Curative Service Division) ship as library forms, every field in the slip's order,
