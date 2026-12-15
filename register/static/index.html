@@ -372,6 +372,10 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   body.has-q header, body.patient header { position: sticky; top: 0; z-index: 15; background: var(--bg);
            box-shadow: 0 6px 12px -10px rgba(27, 40, 20, .25); }
   body.has-q .topline, body.patient .topline { margin-bottom: 8px; }
+  /* phone width: the top links get their own row instead of sitting over the logo */
+  @media (max-width: 720px) {
+    body.has-q .toplinks, body.patient .toplinks { position: static; justify-content: flex-start; flex-wrap: wrap; margin: -2px 0 6px 40px; }
+  }
   html.remote body.has-q .topline, html.remote body.patient .topline { padding-right: 52px; }
   .viewer { position: fixed; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; color: var(--fg); inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; }
   .viewer-bar { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid var(--line);

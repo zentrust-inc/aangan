@@ -129,3 +129,28 @@ def test_keyboard_and_large_text_on_the_clinic_pc(clinic, theme):
         for surface in ("bg", "card"):
             assert ratio(colours["focus-ring"], colours[surface]) >= 3, (theme, surface)
         browser.close()
+
+
+@pytest.mark.skipif(not BROWSER, reason="no Chrome or Chromium")
+@pytest.mark.parametrize("width", [390, 760, 1280])
+def test_top_links_never_cover_the_logo(clinic, width):
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=BROWSER, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": width, "height": 850})
+        page.set_default_timeout(10_000)
+        page.goto(clinic)
+        page.get_by_label("Username", exact=True).fill("owner")
+        page.keyboard.press("Tab")
+        page.keyboard.type("483027")
+        page.keyboard.press("Enter")
+        page.get_by_role("searchbox", name="Search the register").fill("Sita Maharjan")
+        page.locator(".result").first.click()
+        page.locator(".p-name").get_by_text("Sita Maharjan").wait_for()
+        brand = page.locator("h1.brand").bounding_box()
+        for name in ("Reports", "Sync", "Forms"):
+            link = page.locator(".toplinks").get_by_text(name, exact=True).bounding_box()
+            apart = (link["x"] >= brand["x"] + brand["width"] or link["x"] + link["width"] <= brand["x"]
+                     or link["y"] >= brand["y"] + brand["height"] or link["y"] + link["height"] <= brand["y"])
+            assert apart, (name, width, link, brand)
+        browser.close()
