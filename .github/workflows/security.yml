@@ -56,7 +56,7 @@ jobs:
           printf '[register]\ndata_dir = %s\n' "$RUNNER_TEMP/aangan-sample" > "$RUNNER_TEMP/aangan-ci.ini"
           python -m register serve --no-browser --config "$RUNNER_TEMP/aangan-ci.ini" > "$RUNNER_TEMP/aangan.log" 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
-          curl -fsI http://127.0.0.1:8765/
+          curl -fs -o /dev/null http://127.0.0.1:8765/ || { cat "$RUNNER_TEMP/aangan.log"; exit 1; }
       - name: ZAP baseline scan
         run: |
           mkdir -p zap && chmod 777 zap
