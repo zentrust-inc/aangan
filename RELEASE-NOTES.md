@@ -1,3 +1,29 @@
+# Aangan v1.2.0
+
+Made for Nepal's Integrated EMR Operation and Management Directives, 2081. An update keeps your data folder; Aangan
+copies the register (`register.db.before-v1.2.0`) before it upgrades its format. Version 1.1.0 was not published on
+its own: coming from v1.0.0, everything listed under v1.1.0 below is in this release too.
+
+New in this release:
+
+- **HMIS for government health facilities.** Reports › HMIS monthly sheet now asks which form your facility sends:
+  HMIS 9.3 (health posts, primary health care centres, urban health centres, community health units), HMIS 9.4
+  (government hospitals) or HMIS 9.5 (private and non-government facilities). All three follow the 2082/83 edition of
+  the forms, each with its own list of diseases, and the sheet remembers your choice on this PC.
+- **Emergency visits counted apart.** Section 18a (common emergency diseases) and, on HMIS 9.4 and 9.5, Emergency
+  Services by age group and sex. In Forms › Form settings › HMIS register, the owner marks the form used for the
+  emergency service; its visits count there and no longer as outpatient visits. Visits saved earlier keep the
+  setting their form had then.
+- **The emergency service register (HMIS 8.3)** is in the form library: one visit is one line of the register,
+  column by column, with the register's own code lists, already marked as the emergency form. Name, national ID,
+  age, sex and address come from the patient's record.
+- **Two corrections to the HMIS 9.5 disease list.** Row 054 (reproductive tract infection, female) is ICD-11
+  GA0Z, as printed, and row 043 is for female patients only. A health problem coded GA0Z now finds its row.
+- **The extra backup copy stays at the clinic.** The extra daily copy (`backup_dir` in config.ini) is not locked,
+  so Aangan no longer writes it into a folder that a cloud app syncs (OneDrive, Dropbox, Google Drive, iCloud) or
+  into the Sync folder. The Sync page says where the extra copy goes. The locked copy for the cloud goes through
+  Sync, to Google Drive or to a folder you choose, for example one kept inside Nepal.
+
 # Aangan v1.1.0
 
 Made for Nepal's Integrated EMR Operation and Management Directives, 2081. An update keeps your data folder; Aangan
