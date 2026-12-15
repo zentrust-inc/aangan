@@ -65,7 +65,9 @@ def test_the_three_usual_forms_ship_as_data_with_readable_codes():
 
 
 def test_every_library_form_opens_as_a_draft_with_sharing_details(clinic):
-    assert set(LIBRARY) == USUAL_FORMS | TEMPLATE_LABELS | {"Symptoms by body region", "Discharge summary (Schedule 6)"}
+    assert set(LIBRARY) == USUAL_FORMS | TEMPLATE_LABELS | {"Symptoms by body region", "Discharge summary (Schedule 6)",
+                                                            "Referral slip (Referral Directive 2081, Annex 2)",
+                                                            "Feedback referral slip (Referral Directive 2081, Annex 3)"}
     for label, package in LIBRARY.items():
         form = package["form"]
         metadata = form["metadata"]
@@ -432,7 +434,7 @@ def test_offline_library_and_shared_file_imports_open_drafts(tmp_path):
             library = page.get_by_role("region", name="Add from the library")
             library.wait_for()
             habits = library.locator(".item", has_text="Habits checklist")
-            assert library.get_by_role("button").count() == 8  # incl. the Schedule 6 discharge summary
+            assert library.get_by_role("button").count() == 10  # incl. the Schedule 6 discharge summary and the referral slips
             assert "Aangan project · CC BY 4.0" in habits.inner_text()
             assert "smoking pack-years" in habits.inner_text()
             library.screenshot(path=tmp_path / "form-library-desktop.png")

@@ -693,9 +693,14 @@ automated test, and the registration answers are generated from the test results
      version; health problems without an ICD-11 code are listed apart, never guessed. Counts only; printable; nothing
      is sent. The form's own disease list is **not** bundled: the only machine reading of it found was scrambled
      (wrong codes), and the clinic matches rows by code. Sending to HMIS/DHIS2 is a stop-and-ask (what leaves the PC).
-   - **Still to do in R8, each needs the official source first (don't invent fields):** referral slip and
-     back-referral slip (बिरामी प्रेषण राष्ट्रिय निर्देशिका २०८१, Annexes 2 and 3; only a copy marked "Draft" was found
-     online), emergency register (HMIS 8.3), births and deaths, minor procedures.
+   - **R8b (built 15 Dec 2026, `tools/make_referral_forms.py`):** the referral slip (Annex 2) and the feedback
+     referral slip (Annex 3) of the Patient Referral National Directive 2081 (बिरामी प्रेषण राष्ट्रिय निर्देशिका २०८१,
+     Department of Health Services, Curative Service Division) ship as library forms, every field in the slip's order,
+     read from the official PDF (DoHS posts the same file under 2081 and 2082; its cover says २०८१; a copy is in
+     Kakani-3 › Abhilekh). The printed page adds the patient's age, address and phone and the slip's signature and
+     stamp lines (`OFFICIAL_PRINT` in index.html, by section `s_rf_slip` / `s_rb_slip`).
+   - **Still to do in R8, each needs the official source first (don't invent fields):** emergency register (HMIS 8.3),
+     births and deaths, minor procedures.
 
 **Stop and ask** before: any plugin that handles money; any change to what leaves the clinic PC.
 
