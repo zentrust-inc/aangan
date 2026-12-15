@@ -739,8 +739,10 @@ automated test, and the registration answers are generated from the test results
      Not counted: 9.3's "referred in" column (Aangan does not record where a patient came from); inpatient tables
      of 9.4 (no admission/discharge registers yet).
    - **R8f (planned, not built): an HMIS file DHIS2 can import.** `docs/dhis2-export-plan.md`. A data value set
-     written to the clinic PC for a person to upload; nothing sent. Blocked on the HMIS data set metadata (UIDs) from
-     IHIMS: stop and ask before building. Sending straight to DHIS2 is a stop-and-ask, like R5b.
+     written to the clinic PC for a person to upload; nothing sent. **Parked (maintainer, 15 Dec 2026): no contact with
+     government officials, IHIMS included, until the product is ready.** It needs the HMIS data set metadata (UIDs);
+     don't request it, and don't build the file without it (no guessed UIDs). Sending straight to DHIS2 is a
+     stop-and-ask, like R5b.
    - **R8g (built 15 Dec 2026, `tools/make_emergency_register.py`):** the emergency service register (HMIS 8.3, DoHS,
      revised 2078/79, printed 2082/83; copy in Kakani-3 › Abhilekh) ships as a library form,
      `forms/library/emergency_service_register.aangan.form.v1.json`, already marked `service: "emergency"`. One visit
