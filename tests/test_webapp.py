@@ -1318,7 +1318,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 9  # every page, including FHIR export and corrections
+            assert boss.locator(".help-list li").count() == 10  # every page, including FHIR, corrections, two-step
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
@@ -2030,6 +2030,72 @@ def test_a_doctors_correction_waits_for_the_owner_who_approves_it_on_the_visit(t
             boss.get_by_role("button", name="Approve correction", exact=True).click()
             boss.get_by_text("permitted by Test Owner", exact=False).wait_for()
             assert weight() == "61.0"
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
+@pytest.mark.directive("46(10)")
+def test_owner_sets_up_two_step_sign_in_and_is_asked_for_a_code_before_adding_an_account(tmp_path):
+    """R4b: the owner turns on two-step sign-in from Account with an authenticator code, sees recovery codes once,
+    and a sensitive action (adding an account) then asks for a code before it goes ahead."""
+    import time
+
+    from register import accounts, db, twofactor
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#q").wait_for()
+            page.goto(url + "/#account")
+            page.get_by_text("Not set up. Nepal's EMR directive", exact=False).wait_for()
+            page.get_by_role("button", name="Set up two-step sign-in", exact=True).click()
+            key = page.locator("b.mono").inner_text().replace(" ", "")
+            assert page.locator(".twostep-qr svg").count() == 1
+            page.screenshot(path=tmp_path / "r4b-setup-desktop.png", full_page=True)
+            page.get_by_label("Code from the app", exact=False).fill(twofactor.code_at(key, int(time.time() // 30)))
+            page.get_by_role("button", name="Turn on", exact=True).click()
+            page.get_by_text("Two-step sign-in is on.", exact=False).wait_for()
+            assert page.locator(".recovery-codes li").count() == 8
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.screenshot(path=tmp_path / "r4b-codes-phone.png", full_page=True)
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.get_by_role("button", name="Done", exact=True).click()
+            page.get_by_text("On. Changing accounts", exact=False).wait_for()
+
+            con.execute("UPDATE clinic_sessions SET verified_until=0")  # as if 15 minutes passed
+            con.commit()
+            asked = []
+
+            def answer(dialog):
+                asked.append(dialog.message)
+                dialog.accept(twofactor.code_at(key, int(time.time() // 30) + 1))
+            page.once("dialog", answer)
+            page.get_by_text("Add an account", exact=True).click()
+            form = page.locator("details", has_text="Add an account")
+            form.get_by_label("Full name", exact=True).fill("Test Staff")
+            form.get_by_label("Username", exact=True).fill("staff")
+            form.get_by_label("PIN (6 to 12 digits)", exact=True).fill("105739")
+            form.get_by_role("button", name="Create account", exact=True).click()
+            page.wait_for_function("() => document.body.innerText.includes('staff')")
+            page.wait_for_timeout(500)
+            assert asked and "authenticator" in asked[0]
+            assert con.execute("SELECT COUNT(*) FROM clinic_users WHERE username='staff'").fetchone()[0] == 1
             browser.close()
     finally:
         httpd.shutdown()

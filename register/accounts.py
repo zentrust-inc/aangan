@@ -80,7 +80,8 @@ def _token_hash(token):
 def _create_session(con, user, token=None):
     token = token or secrets.token_urlsafe(32)
     con.execute("DELETE FROM clinic_sessions WHERE expires_at<=?", (time.time(),))
-    con.execute("INSERT INTO clinic_sessions VALUES (?,?,?)", (_token_hash(token), user["id"], time.time() + SESSION_AGE))
+    con.execute("INSERT INTO clinic_sessions(token_hash, user_id, expires_at) VALUES (?,?,?)",
+                (_token_hash(token), user["id"], time.time() + SESSION_AGE))
     return token
 
 
@@ -204,8 +205,13 @@ def recover_owner(con, username, pin):
                        (username.strip().casefold(),)).fetchone()
     if not user:
         raise ValueError("Active owner account not found.")
+    who = {"id": user["id"], "display_name": user["display_name"] + " (local recovery)"}
     with con:
-        reset_pin(con, user, pin, {"id": user["id"], "display_name": user["display_name"] + " (local recovery)"})
+        reset_pin(con, user, pin, who)
+        if "totp_secret" in user.keys() and user["totp_secret"]:  # lost phone and recovery codes: start again
+            from . import twofactor
+            twofactor.clear_for_recovery(con, user["id"])
+            audit(con, who, "twofactor.off", user["id"], "local owner recovery on the PC")
 
 
 def staff_fields(definition, form):

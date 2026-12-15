@@ -9,6 +9,7 @@
     "add-account.md",
     "back-up.md",
     "export-fhir.md",
-    "correct-visit.md"
+    "correct-visit.md",
+    "two-step.md"
   ]
 }

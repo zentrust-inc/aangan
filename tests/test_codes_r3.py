@@ -34,7 +34,7 @@ def test_a_v1_0_0_register_opens_and_keeps_everything(tmp_path):
     assert snapshot and sqlite3.connect(snapshot).execute("PRAGMA user_version").fetchone()[0] == 1
     con = db.connect(str(path))
     try:
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 4
         for table, rows in before.items():
             assert [tuple(r) for r in con.execute(f"SELECT * FROM {table} ORDER BY 1")] == rows, table
         assert [tuple(r) for r in con.execute(
@@ -44,7 +44,7 @@ def test_a_v1_0_0_register_opens_and_keeps_everything(tmp_path):
     finally:
         con.close()
     con = db.connect(str(path))  # opening again changes nothing
-    assert con.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert con.execute("PRAGMA user_version").fetchone()[0] == 4
     con.close()
 
 

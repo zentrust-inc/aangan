@@ -24,6 +24,7 @@ from . import dictionary as dic
 from . import documents
 from . import corrections
 from . import entries
+from . import twofactor
 from . import fhir
 from . import formdefs
 from . import mirror, mirror_folder
@@ -322,6 +323,11 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             if owner_only and actor["role"] != "owner":
                 self._json({"errors": ["Only the clinic owner can open this."]}, 403)
                 return actor, False
+            # directive 2081 §46(10): once the owner has set up two-step sign-in, sensitive actions need a fresh code
+            if (actor["role"] == "owner" and twofactor.sensitive(self.command, parts) and twofactor.enabled(con, actor["id"])
+                    and not twofactor.stepped_up(con, self._session_token())):
+                self._json({"errors": ["Type the code from your authenticator app to continue."], "needs_code": True}, 403)
+                return actor, False
             if parts[:2] == ["api", "fhir"] and actor["role"] not in {"owner", "doctor"}:
                 self._json({"errors": ["The FHIR export is for doctors and the clinic owner."]}, 403)
                 return actor, False
@@ -437,6 +443,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                     con.commit()
                     return self._send(200, json.dumps(b, ensure_ascii=False, indent=1).encode("utf-8"),
                                       "application/fhir+json; charset=utf-8")
+                if actor and parts == ["api", "twofactor"]:
+                    return self._json(twofactor.status(con, actor, self._session_token()))
                 if parts == ["api", "corrections"]:  # what waits for the owner's decision (§35)
                     return self._json(corrections.pending(con))
                 if parts == ["api", "national-id"]:  # is this NIN already on another patient? (directive 2081, §18)
@@ -622,6 +630,20 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         return self._json({"errors": [message]}, 400)
                     formdefs.load(con)
                     return self._json({"ok": True, "snapshot": name}, cookie="")
+                if actor and parts[:2] == ["api", "twofactor"] and len(parts) == 3:
+                    token = self._session_token()
+                    try:
+                        if parts[2] == "start":
+                            return self._json(twofactor.start(con, actor))
+                        if parts[2] == "confirm":
+                            return self._json(twofactor.confirm(con, actor, body.get("code"), token))
+                        if parts[2] == "verify":
+                            return self._json(twofactor.verify(con, actor, body.get("code"), token))
+                        if parts[2] == "off":
+                            return self._json(twofactor.turn_off(con, actor, body.get("code"), token))
+                    except ValueError as exc:
+                        return self._json({"errors": [str(exc)]}, 400)
+                    return self._json({"errors": ["Two-step action not found."]}, 404)
                 if actor and parts[:2] == ["api", "accounts"]:
                     try:
                         if len(parts) == 2:

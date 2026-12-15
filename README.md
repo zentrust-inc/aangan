@@ -180,6 +180,14 @@ such a provider meets that while Google Drive does not. The files are locked wit
 Google Drive is the default. Tests cover a simulated Google Drive, a local folder, and a browser-accessible direct link.
 Live OneDrive and Dropbox accounts have yet to be tested.
 
+## Two-step sign-in for the owner
+
+Under **Account**, the owner can turn on two-step sign-in with any authenticator app (it works offline). Sensitive
+actions then ask for a 6-digit code: accounts and PINs, restoring, the Sync key and destination, the recovery key,
+corrections and whole-register downloads. Keep the 8 recovery codes safe. If the phone and the codes are both lost,
+the local owner recovery on the clinic PC (`python -m register reset-owner-pin --user <owner>`) resets the PIN and turns two-step
+sign-in off. Nepal's EMR directive 2081, §46(10) asks for two-factor sign-in for sensitive matters.
+
 ## Correcting a saved visit
 
 A saved visit is changed or removed only with a reason: a mistake when it was entered, or the patient's own details

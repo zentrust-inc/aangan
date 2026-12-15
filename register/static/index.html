@@ -476,11 +476,36 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 initDisplayPreferences();
-const api = async (url, body) => {
+const api = async (url, body, retried) => {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   if (r.status === 401 && clinicUser()) await clinicExpired();
-  return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  const out = { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  // directive 2081 §46(10): the owner's sensitive actions ask for the authenticator code, then go ahead
+  if (r.status === 403 && out.data.needs_code && !retried && await askTwoStepCode()) return api(url, body, true);
+  return out;
 };
+async function askTwoStepCode() {
+  const code = prompt("Type the 6-digit code from your authenticator app (or one of your recovery codes).\n" +
+    "प्रमाणीकरण एपमा देखिएको ६ अङ्कको कोड लेख्नुहोस्।");
+  if (!code) return false;
+  const r = await fetch("/api/twofactor/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) alert((data.errors || ["That code did not work."]).join("\n"));
+  return r.ok;
+}
+// links that open the owner's sensitive pages and downloads: ask for the code first, then follow the link
+const STEP_UP_LINKS = /^\/(recovery-key|enrol|api\/fhir\/register|api\/reports\/csv)(\/|$|\?)/;
+document.addEventListener("click", async (event) => {
+  const a = event.target.closest?.("a[href]");
+  if (!a || a.dataset.stepped || !STEP_UP_LINKS.test(a.getAttribute("href")) || clinicUser()?.role !== "owner") return;
+  event.preventDefault();
+  const st = await fetch("/api/twofactor").then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+  if (st.on && !st.verified && !(await askTwoStepCode())) return;
+  a.dataset.stepped = "1";
+  a.click();
+  delete a.dataset.stepped;
+}, true);
 
 // ---------------- Bikram Sambat ----------------
 let BS = null;

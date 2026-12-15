@@ -658,7 +658,13 @@ automated test, and the registration answers are generated from the test results
      through `saving.apply` → `corrections.request` with a kind and a reason. The owner's own is made at once;
      anyone else's waits (the visit unchanged) until the owner approves on the visit; declining needs a reason.
      A single-user install (no accounts) applies it at once and keeps the reason. Schema 3.
-   - R4b: TOTP (§46(10) says two-factor authentication for sensitive matters). R4c: Schedule 6.
+   - **R4b (built 15 Dec 2026, `register/twofactor.py`):** §46(10) says "use Two Factor Authentication for
+     sensitive matters". The owner sets up an authenticator app (TOTP, RFC 6238, offline) on Account, with 8
+     one-time recovery codes. Once on, `twofactor.sensitive()` actions (accounts, restore, Sync key and destination,
+     recovery key and device enrolment, corrections, whole-register FHIR and CSV downloads) need a code; a good code
+     lasts 15 minutes for that sign-in. Not set up: nothing is blocked, the Account screen says §46(10) asks for it.
+     The local owner recovery on the PC turns it off. Schema 4.
+   - R4c: the printed summary against PHS Regulations 2077, Schedule 6.
 5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR
    gateway on it that sends NP Core resources to a server (§47). The export (`register/fhir.py`) already writes them.
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the
