@@ -664,7 +664,11 @@ automated test, and the registration answers are generated from the test results
      recovery key and device enrolment, corrections, whole-register FHIR and CSV downloads) need a code; a good code
      lasts 15 minutes for that sign-in. Not set up: nothing is blocked, the Account screen says §46(10) asks for it.
      The local owner recovery on the PC turns it off. Schema 4.
-   - R4c: the printed summary against PHS Regulations 2077, Schedule 6.
+   - **R4c (built 15 Dec 2026):** Schedule 6 of the Public Health Service Regulations 2077 (Rule 8) is the
+     **discharge summary** for an admitted patient, not an outpatient visit page. It ships as a library form,
+     `forms/library/discharge_summary.aangan.form.v1.json` (no code, as R8 says for usual forms), every field in the
+     schedule's order; `tools/make_discharge_summary.py` writes it. The printed page adds the patient's age,
+     address and phone and two signature lines when a visit uses it (section `s_ds_stay`).
 5. **R5 · Plugin API.** One documented local API with the same roles and audit; every plugin uses it. Then a FHIR
    gateway on it that sends NP Core resources to a server (§47). The export (`register/fhir.py`) already writes them.
 6. **R6 · Compliance as tests.** One test per directive clause Aangan meets, tagged with the clause; a tool makes the

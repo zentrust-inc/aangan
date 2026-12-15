@@ -1318,7 +1318,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 10  # every page, including FHIR, corrections, two-step
+            assert boss.locator(".help-list li").count() == 11  # every page, incl. FHIR, corrections, two-step, discharge
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
@@ -2101,3 +2101,67 @@ def test_owner_sets_up_two_step_sign_in_and_is_asked_for_a_code_before_adding_an
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.directive("PHS Regulations 2077, Schedule 6")
+def test_a_schedule_6_discharge_summary_prints_with_the_patients_details_and_signature_lines(tmp_path):
+    """R4c: a discharge summary made from the library form prints the patient's age, address and phone (from the
+    register) and lines for the doctor's and consultant's signatures, as Schedule 6 asks."""
+    import json as _json
+
+    from register import accounts, builder, db, entries
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "forms/library/discharge_summary.aangan.form.v1.json")
+    draft = builder.import_form(con, _json.load(open(path, encoding="utf-8")), "Test Owner")["definition"]
+    version = builder.publish(con, draft["name"], 1, owner)["version"]
+    first = entries.save(con, {"form": "first_visit", "date": "2026-12-01", "entered_by": "Test Owner", "values": {
+        "name": "SAMPLE Asha Gurung", "dob": "1980-04-13", "sex": "Female", "mobile": "9800000000",
+        "address_text": "SAMPLE Tole, Ward 3"}})
+    made = entries.save(con, {"form": draft["name"], "date": "2026-12-15", "entered_by": "Test Owner",
+                              "form_version": version, "patient_key": first["patient_key"], "values": {
+                                  "q_ds_admitted_on": "2026-12-10", "q_ds_discharged_on": "2026-12-15",
+                                  "q_ds_final": "SAMPLE final diagnosis", "q_ds_outcome": "Improved",
+                                  "q_ds_prepared_by": "Test Owner", "q_ds_prepared_nmc": "NMC 00000"}})
+    assert not made.get("errors"), made
+    con.commit()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#q").wait_for()
+            page.goto(f"{url}/#print/{first['patient_id']}/{made['encounter_id']}")
+            page.locator(".vpage").wait_for()
+            text = page.locator(".vpage").inner_text()
+            assert "9800000000, 9800000000" not in text  # one number, once
+            for expected in ("Age", "46 years", "Address", "SAMPLE Tole, Ward 3", "Phone", "9800000000",
+                             "Final diagnosis at the time of discharge", "SAMPLE final diagnosis", "Improved",
+                             "Prepared by (doctor): signature", "Consultant: signature"):
+                assert expected in text, expected
+            page.emulate_media(media="print")
+            page.screenshot(path=tmp_path / "r4c-discharge-print.png", full_page=True)
+            # an ordinary outpatient page keeps its short header
+            page.emulate_media(media="screen")
+            page.goto(f"{url}/#print/{first['patient_id']}/{first['encounter_id']}")
+            page.reload()
+            page.locator(".vpage").first.wait_for()
+            assert page.locator(".vp-sign").count() == 0  # no signature lines on an outpatient page
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+        from register import formdefs
+        formdefs.load(db.connect(":memory:"))
