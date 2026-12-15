@@ -174,7 +174,7 @@ def test_a_doctor_makes_the_sheet_on_the_reports_screen(tmp_path, width):
                 page.get_by_label("Nepali year").select_option("2077")
                 page.get_by_label("Nepali month").select_option("11")
                 page.get_by_role("button", name="Make the HMIS sheet").click()
-                table = page.locator("table").filter(has_text="New Clients Served (first visit this fiscal year)")
+                table = page.locator("table").filter(has_text="New Clients Served (first outpatient visit this fiscal year)")
                 table.wait_for()
                 shown = table.locator("tr.total td").nth(1).inner_text().strip()
                 n = expected["outpatient_totals"]["new"]["Female"]
@@ -187,7 +187,8 @@ def test_a_doctor_makes_the_sheet_on_the_reports_screen(tmp_path, width):
             httpd.server_close()
 
 
-# R8c: section 18 of HMIS 9.5 as printed, read from the form page by page (register/dictionary/hmis95_section18.csv)
+# R8c: section 18 of HMIS 9.5 as printed (register/dictionary/hmis95_section18.csv; since R8e the 2082/83 edition,
+# written by tools/read_hmis_form.py; tests/test_hmis_r8e.py checks the three forms side by side)
 ICD11 = __import__("re").compile(r"[0-9A-HJ-NP-Z][A-HJ-NP-Z][0-9][0-9A-HJ-NP-Z](\.[0-9A-HJ-NP-Z]{1,4})?")
 
 
@@ -206,13 +207,14 @@ def test_every_usable_code_is_an_icd11_code_and_the_printed_slips_are_kept():
     rows = hmis.form_rows()
     assert all(ICD11.fullmatch(r["icd11"]) for r in rows if r["icd11"])
     odd = {r["sn"]: (r["icd11_printed"], r["icd11"]) for r in rows if r["icd11_printed"] != r["icd11"]}
-    assert odd == {"033": ("029", ""), "253": ("DB10.", "DB10"), "255": ("DC11.", "DC11"), "256": ("DZD5", "")}
+    assert odd == {"033": ("029", ""), "070": ("1GOO", "1G00"), "088": ("CAOA", "CA0A"), "253": ("DB10.", "DB10"),
+                   "254": ("DC12.", "DC12"), "255": ("DC11.", "DC11"), "256": ("DZD5", "")}
     assert all(r["note"] for r in rows if r["sn"] in odd)
 
 
 @pytest.mark.parametrize("sn,code,name,only", [
     ("001", "1F03", "Measles", ""), ("050", "CA40", "Severe pneumonia", ""),
-    ("054", "GA02", "Reproductive Tract Infection (RTI) - Female", "Female"), ("088", "CA0A", "Sinusitis", ""),
+    ("054", "GA0Z", "Reproductive Tract Infection (RTI) - Female", "Female"), ("088", "CA0A", "Sinusitis", ""),
     ("166", "GB04", "Sub- fertility/ infertility (Male)", "Male"), ("204", "BA00", "Hypertension", ""),
     ("293", "MG22", "Fatigue and Weakness (Generalized)", "")])
 def test_rows_read_from_the_form(sn, code, name, only):

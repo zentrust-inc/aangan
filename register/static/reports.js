@@ -53,7 +53,15 @@ async function showReports(rest) {
   if (rest) drawReport(state, results);
 }
 
-// R8a: counts for the HMIS monthly report (HMIS 9.5), for one Nepali month. Counts only; Aangan sends nothing.
+// R8a-R8e: counts for the HMIS monthly report (HMIS 9.3, 9.4 or 9.5), for one Nepali month. Counts only; Aangan sends nothing.
+const HMIS_FORMS = [
+  ["9.3", "HMIS 9.3 · Health post, PHCC, urban health centre"],
+  ["9.4", "HMIS 9.4 · Government hospital"],
+  ["9.5", "HMIS 9.5 · Private or non-government facility"],
+];
+function savedHmisForm() {
+  try { return localStorage.getItem("aangan.hmisForm") || "9.5"; } catch { return "9.5"; }
+}
 async function hmisSection() {
   const box = el("section", { class: "hmis-sheet" },
     el("h2", {}, "HMIS monthly sheet ", el("span", { class: "ne" }, "HMIS मासिक विवरण")));
@@ -61,52 +69,69 @@ async function hmisSection() {
   await bsReady;
   const now = toBS(today()) || [2083, 1, 1];
   const last = now[1] === 1 ? [now[0] - 1, 12] : [now[0], now[1] - 1];  // the month just finished
+  const chosen = savedHmisForm();
+  const form = el("select", { class: "i", "aria-label": "HMIS form",
+    onchange: () => { try { localStorage.setItem("aangan.hmisForm", form.value); } catch { /* the choice is only a convenience */ } } },
+    ...HMIS_FORMS.map(([id, title]) => el("option", { value: id, selected: id === chosen }, title)));
   const year = el("select", { class: "i", "aria-label": "Nepali year" },
     ...Array.from({ length: 10 }, (_, i) => now[0] - i).map((y) => el("option", { value: y, selected: y === last[0] }, String(y))));
   const month = el("select", { class: "i", "aria-label": "Nepali month" },
     ...(BS?.names || []).map((n, i) => el("option", { value: i + 1, selected: i + 1 === last[1] }, n)));
   const out = el("div", {});
-  box.append(el("p", { class: "muted" }, "Counts from this clinic's own register for one Nepali month, arranged as HMIS 9.5 " +
-      "asks, to copy into the monthly report. Aangan sends nothing; you copy the numbers."),
-    el("div", { class: "row hmis-pick" }, year, month, builderBtn("Make the HMIS sheet", () => drawHmis(year.value, month.value, out))),
+  box.append(el("p", { class: "muted" }, "Counts from this clinic's own register for one Nepali month, arranged as the HMIS " +
+      "monthly reporting form asks (2082/83 edition), to copy into the monthly report or DHIS2. Aangan sends nothing; you copy the numbers."),
+    el("div", { class: "row hmis-pick" }, form, year, month,
+      builderBtn("Make the HMIS sheet", () => drawHmis(year.value, month.value, form.value, out))),
     out);
   return box;
 }
 
-async function drawHmis(y, m, out) {
+async function drawHmis(y, m, f, out) {
   out.replaceChildren(el("div", { class: "muted" }, "Counting…"));
-  const r = await api(`/api/reports/hmis?y=${y}&m=${m}`);
+  const r = await api(`/api/reports/hmis?${new URLSearchParams({ y, m, form: f })}`);
   if (!r.ok) return out.replaceChildren(el("div", { class: "empty" }, (r.data.errors || ["The sheet could not be made."])[0]));
-  const d = r.data, sexes = d.sexes, dot = (n) => (n ? String(n) : "·");
+  const d = r.data, sexes = d.sexes, dot = (n) => (n ? String(n) : "·"), form = `HMIS ${d.form_id}`;
   const head = (first) => el("thead", {}, el("tr", {}, el("th", {}, first), ...sexes.map((s) => el("th", {}, s))));
-  const opd = (part, title) => el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
+  const ages = (rows, totals, part, title) => el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
     el("caption", {}, title), head("Age group"),
-    el("tbody", {}, ...d.outpatients.map((row) => el("tr", {}, el("td", {}, row.age), ...sexes.map((s) => el("td", { class: "n" }, dot(row[part][s]))))),
-      el("tr", { class: "total" }, el("td", {}, el("b", {}, "Total")), ...sexes.map((s) => el("td", { class: "n" }, el("b", {}, dot(d.outpatient_totals[part][s]))))))));
+    el("tbody", {}, ...rows.map((row) => el("tr", {}, el("td", {}, row.age), ...sexes.map((s) => el("td", { class: "n" }, dot(row[part][s]))))),
+      el("tr", { class: "total" }, el("td", {}, el("b", {}, "Total")), ...sexes.map((s) => el("td", { class: "n" }, el("b", {}, dot(totals[part][s]))))))));
   const formRow = (rows) => !rows.length ? el("span", { class: "muted" }, "Not on the form's list")
-    : rows.length === 1 ? `${rows[0].sn} · ${rows[0].name}`
-    : el("span", {}, el("span", { class: "muted" }, "Same code on several rows; choose one: "), rows.map((r) => `${r.sn} · ${r.name}`).join("; "));
-  const morbidity = d.morbidity.length ? el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
-    el("caption", {}, "New outpatient morbidity by ICD-11 code (HMIS 9.5, section 18)"),
+    : rows.length === 1 ? `${rows[0].sn || "(no number)"} · ${rows[0].name}`
+    : el("span", {}, el("span", { class: "muted" }, "Same code on several rows; choose one: "),
+      rows.map((r) => `${r.sn || "(no number)"} · ${r.name}`).join("; "));
+  const coded = (list, caption, none) => list.length ? el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
+    el("caption", {}, caption),
     el("thead", {}, el("tr", {}, el("th", {}, "ICD-11"), el("th", {}, "Row on the form"), el("th", {}, "Recorded as"), ...sexes.map((s) => el("th", {}, s)))),
-    el("tbody", {}, ...d.morbidity.map((row) => el("tr", {}, el("td", { class: "mono" }, row.code), el("td", {}, formRow(row.form_rows)),
-      el("td", {}, row.answers.join("; ")), ...sexes.map((s) => el("td", { class: "n" }, dot(row[s])))))))) : el("p", { class: "muted" }, "No new health problems with an ICD-11 code this month.");
+    el("tbody", {}, ...list.map((row) => el("tr", {}, el("td", { class: "mono" }, row.code), el("td", {}, formRow(row.form_rows)),
+      el("td", {}, row.answers.join("; ")), ...sexes.map((s) => el("td", { class: "n" }, dot(row[s])))))))) : el("p", { class: "muted" }, none);
   const totals = el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
     el("caption", {}, "The two lines under section 18"), head(""),
     el("tbody", {}, ...[["new", "Total New OPD Visits"], ["old", "Total Old (repeated) OPD Visits"]].map(([k, label]) =>
       el("tr", {}, el("td", {}, label), ...sexes.map((s) => el("td", { class: "n" }, dot(d.section18_totals[k][s]))))))));
   const uncoded = d.uncoded.length ? el("details", {}, el("summary", {}, `Health problems recorded without an ICD-11 code (${d.uncoded.length})`),
-    el("p", { class: "muted" }, "These are not in the table above. The owner can add ICD-11 codes in Forms › Question settings › Answer codes; " +
+    el("p", { class: "muted" }, "These are not in the tables above. The owner can add ICD-11 codes in Forms › Question settings › Answer codes; " +
       "visits saved from then on carry them."),
     el("ul", {}, ...d.uncoded.map((u) => el("li", {}, `${u.answer} · ${u.times}`)))) : null;
+  const noEmergencyForm = "No form is marked as an Emergency service (HMIS 8.3) form, so nothing is counted here. " +
+    "The owner can mark one in Forms › form settings › HMIS register.";
   out.replaceChildren(
     el("p", {}, el("b", {}, `${d.year} ${d.month_ne}`), " · ", fmtDate(d.from), " – ", fmtDate(d.to), el("br"), el("span", { class: "muted" }, d.form)),
-    opd("new", "Hospital Services: New Clients Served (first visit this fiscal year)"),
-    opd("all", "Hospital Services: Total Clients Served (all outpatient visits)"),
-    morbidity, totals, uncoded || "",
-    el("div", { class: "muted report-note" }, `A new client is one whose visit is their first in this clinic since Shrawan 1 of the fiscal year (${fmtDate(d.fiscal_year_from)}). ` +
+    ages(d.outpatients, d.outpatient_totals, "new", `${form}, page 1: New Clients Served (first outpatient visit this fiscal year)`),
+    ages(d.outpatients, d.outpatient_totals, "all", `${form}, page 1: Total Clients Served (all outpatient visits)`),
+    d.form_id === "9.3" ? el("p", { class: "muted" }, "HMIS 9.3 also asks for clients referred in (प्रेषण भई आएका). " +
+      "Aangan does not record where a patient was referred from, so that column is not counted here.") : "",
+    d.emergency_table ? ages(d.emergency, d.emergency_totals, "all", `${form}, page 1: Emergency Services, Total Clients Served`) : "",
+    d.emergency_table && !d.emergency_forms ? el("p", { class: "muted" }, noEmergencyForm) : "",
+    coded(d.morbidity, `New outpatient morbidity by ICD-11 code (${form}, section 18)`, "No new health problems with an ICD-11 code this month."),
+    totals,
+    coded(d.emergency_morbidity, `Common emergency diseases by ICD-11 code (${form}, section 18a)`,
+      d.emergency_forms ? "No new emergency diseases with an ICD-11 code this month." : noEmergencyForm),
+    uncoded || "",
+    el("div", { class: "muted report-note" }, `A new client is one whose outpatient visit is their first in this clinic since Shrawan 1 of the fiscal year (${fmtDate(d.fiscal_year_from)}). ` +
       "Age comes from the date of birth, or from the age the patient told, counted on from that visit. " +
-      "A health problem counts as new the first time that patient has that ICD-11 code in the fiscal year. " +
+      "A health problem counts as new the first time that patient has that ICD-11 code in the fiscal year, outpatient and emergency visits apart. " +
+      "Visits saved with a form marked Emergency service (HMIS 8.3) count under Emergency Services and section 18a; all others are outpatient visits. " +
       "Typed-in lab reports are not visits. The form has Female and Male columns only; " +
       "the other columns show visits recorded otherwise. Codes match the form's rows exactly; a more specific code is not moved to a broader row."),
     builderBtn("Print the sheet", () => { document.body.classList.add("printing-hmis"); window.print(); document.body.classList.remove("printing-hmis"); }));

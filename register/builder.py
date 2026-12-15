@@ -42,6 +42,15 @@ FORM_LIBRARY = Path(__file__).resolve().parents[1] / "forms" / "library"
 FORM_SUFFIX = ".aangan.form.v1.json"
 
 
+# R8e: which HMIS register a form's visits belong to. "" is the outpatient (OPD) service, counted in HMIS section 18;
+# "emergency" is the emergency service (the HMIS 8.3 register), counted under Emergency Services and section 18a.
+SERVICES = ("", "emergency")
+
+
+def service(raw) -> str:
+    return raw if raw in SERVICES else ""
+
+
 def _metadata(raw):
     raw = raw if isinstance(raw, dict) else {}
     return {"author": _text(raw.get("author"), 120),
@@ -88,7 +97,7 @@ def _public_definition(name):
     if sections is None:
         sections = [_library_section(k) for k in info["items"]]
     metadata = _installed_metadata(name) if info["version"] == 0 and name in dic.BASE_FORMS else _metadata(info.get("metadata"))
-    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired", "access")} | {
+    return {k: info[k] for k in ("name", "label_en", "label_ne", "kind", "retired", "access", "service")} | {
         "sections": sections, "metadata": metadata}
 
 
@@ -125,6 +134,7 @@ def blank(kind="visit", copy_from=None, label=""):
         sections.insert(0, _library_section("identity"))
     access = dict(source["access"]) if source else dic.default_access("")
     return {"name": _new_id("f_"), "label_en": label, "label_ne": "", "kind": kind, "retired": False, "access": access,
+            "service": source["service"] if source else "",
             "sections": sections, "metadata": source["metadata"] if source else _metadata(None)}
 
 
@@ -395,8 +405,8 @@ def normalize(definition):
         raise ValueError("A new patient form needs the Who section.")
     return {"name": name, "label_en": label, "label_ne": _text(definition.get("label_ne"), 80),
             "kind": kind, "retired": bool(definition.get("retired")),
-            "access": dic.clean_access(name, definition.get("access")), "sections": sections,
-            "metadata": _metadata(definition.get("metadata"))}
+            "access": dic.clean_access(name, definition.get("access")), "service": service(definition.get("service")),
+            "sections": sections, "metadata": _metadata(definition.get("metadata"))}
 
 
 def _check_publication(name, expected):
@@ -425,7 +435,7 @@ def save_draft(con, definition, revision, actor, expected=None):
 def _publish(con, form, actor, note, discard_draft=True):
     form = normalize(form)
     name = form["name"]
-    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired", "access", "metadata")}
+    payload = {k: form[k] for k in ("label_en", "label_ne", "kind", "retired", "access", "service", "metadata")}
     payload.update(items=[s["set"] for s in form["sections"]], schema=form["sections"])
     if formdefs._leaves_no_new_patient_form(name, payload) and not (
         payload["kind"] == "first" and not payload["retired"] and "identity" in payload["items"]
@@ -464,7 +474,7 @@ def restore(con, name, version, actor):
     if version == 0 and name in dic.BASE_FORMS:
         en, ne, kind = dic.BASE_FORMS[name]
         items = dic._base_form_items(name)
-        form.update(label_en=en, label_ne=ne, kind=kind, retired=False, access=dic.default_access(name),
+        form.update(label_en=en, label_ne=ne, kind=kind, retired=False, access=dic.default_access(name), service="",
                     sections=[_library_section(k) for k in items], metadata=_installed_metadata(name))
     else:
         row = con.execute("SELECT data FROM dict_versions WHERE kind='form' AND key=? AND version=?", (name, version)).fetchone()
@@ -473,6 +483,7 @@ def restore(con, name, version, actor):
         data = json.loads(row["data"])
         form.update({k: data[k] for k in ("label_en", "label_ne", "kind", "retired")})
         form["access"] = dic.clean_access(name, data.get("access"))
+        form["service"] = service(data.get("service"))
         form["sections"] = data.get("schema") or [_library_section(k) for k in data["items"]]
         form["metadata"] = _metadata(data.get("metadata"))
     return _publish(con, form, actor, f"Restored version {version}", discard_draft=False)
@@ -488,7 +499,10 @@ def export_form(con, name, use_draft=False):
         form = _public_definition(name)
     if not form:
         raise ValueError("Publish the form first or export its draft.")
-    return {"format": FORMAT, "form": normalize(form)}
+    form = normalize(form)
+    if not form["service"]:  # an outpatient form's file stays as it was before R8e
+        del form["service"]
+    return {"format": FORMAT, "form": form}
 
 
 def import_form(con, package, actor):
