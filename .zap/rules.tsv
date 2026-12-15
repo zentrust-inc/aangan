@@ -1,0 +1,2 @@
+# ZAP baseline rules for Aangan (rule id, IGNORE/WARN/FAIL, note). Unlisted rules warn.
+# Rules are made FAIL once the app passes them, so a change that breaks them fails the pull request.
