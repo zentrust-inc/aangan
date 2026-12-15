@@ -39,6 +39,11 @@ New in this release:
   printed pages and in the Reports CSV.
 - **Medicine codes.** Medicines from the list carry their WHO ATC code in the record, ready for exchange later. The
   printed page shows no codes.
+- **Plugins.** Other programs on the clinic PC (billing, pharmacy stock, a lab link) can now work with Aangan through
+  its local plugin API. The owner adds each one under Account › Plugins and gives it one role (doctor, staff or
+  read-only, never owner). It can read and save only what that role can, every call it makes is in the audit trail,
+  and the owner can switch it off at any time. Aangan sends nothing anywhere through it. For developers:
+  `docs/plugin-api.md`.
 
 # Aangan v1.0.0
 
