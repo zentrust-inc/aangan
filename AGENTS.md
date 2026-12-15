@@ -741,8 +741,15 @@ automated test, and the registration answers are generated from the test results
    - **R8f (planned, not built): an HMIS file DHIS2 can import.** `docs/dhis2-export-plan.md`. A data value set
      written to the clinic PC for a person to upload; nothing sent. Blocked on the HMIS data set metadata (UIDs) from
      IHIMS: stop and ask before building. Sending straight to DHIS2 is a stop-and-ask, like R5b.
-   - **Still to do in R8, each needs the official source first (don't invent fields):** the emergency register itself
-     (HMIS 8.3; its 2082/83 PDF is in the same tools zip, folder 8), births and deaths, minor procedures.
+   - **R8g (built 15 Dec 2026, `tools/make_emergency_register.py`):** the emergency service register (HMIS 8.3, DoHS,
+     revised 2078/79, printed 2082/83; copy in Kakani-3 › Abhilekh) ships as a library form,
+     `forms/library/emergency_service_register.aangan.form.v1.json`, already marked `service: "emergency"`. One visit
+     is one register line; columns 1, 2, 4, 6 and 7-15 are the patient's register details and are not asked again.
+     The other columns are questions in the register's order with its own code lists (caste/ethnicity, outcome, cost
+     exemption). Column 23 (ICD code) is the shared health-problem question `condition`, in a repeating section, so
+     the codes the owner sets once count in section 18a; nothing is pre-coded.
+   - **Still to do in R8, each needs the official source first (don't invent fields):** births and deaths, minor
+     procedures.
 
 **Stop and ask** before: any plugin that handles money; any change to what leaves the clinic PC.
 
