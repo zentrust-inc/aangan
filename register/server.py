@@ -24,6 +24,7 @@ from . import dictionary as dic
 from . import documents
 from . import corrections
 from . import entries
+from . import extra_backup
 from . import twofactor
 from . import fhir
 from . import formdefs
@@ -164,10 +165,20 @@ def search_rows(con: sqlite3.Connection) -> dict:
 
 
 def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
-    """One copy per day, made with SQLite's own backup so it is consistent; keep the last `keep`."""
+    """One copy per day, made with SQLite's own backup so it is consistent; keep the last `keep`.
+
+    Any folder other than the register's own `backups` is the extra backup folder (config.ini backup_dir): an
+    unlocked copy, so a folder inside a cloud-synced folder, or the Sync folder, is refused and nothing is written
+    there (extra_backup.py)."""
     made = []
     day = dt.date.today().isoformat()
+    own = own_backups(db_path)
     for d in dirs:
+        if os.path.normcase(os.path.abspath(d)) != own:
+            why = extra_backup.refused(str(d), extra_backup.sync_folder_of(db_path))
+            if why:
+                extra_backup.log_once(why, str(d))
+                continue
         try:
             os.makedirs(d, exist_ok=True)
             target = os.path.join(d, f"register-{day}.db")
@@ -195,6 +206,11 @@ def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
         except (OSError, sqlite3.Error) as e:  # a missing USB stick must not stop the app
             print(f"Backup to {d} skipped: {e}")
     return made
+
+
+def own_backups(db_path: str) -> str:
+    """The register's own backup folder, data_dir/backups, as compared with the folders passed to backup()."""
+    return os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(db_path)), "backups")))
 
 
 # The read requests that answer the same for any visitor, used by the clinic PC's own screens and, through the
@@ -252,7 +268,7 @@ def busy() -> bool:
 
 
 def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | None = None,
-                 db_path: str | None = None, require_accounts: bool = False):
+                 db_path: str | None = None, require_accounts: bool = False, extra_backup_dir: str = ""):
     data_dir = os.path.dirname(os.path.abspath(db_path)) if db_path else None
     pending_auth: dict[str, str] = {}  # sign-in state -> PKCE verifier, for the one Google sign-in in progress
     formdefs.load(con)  # what the superadmin changed in the Forms screen
@@ -529,7 +545,9 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                        "connected": dr.connected, "folder": folder, "restore_first": restore_first,
                                        "has_key": has_key,
                                        "synced_at": mirror.last_synced(con, dr), "local_backup_at": restore.last_local(data_dir),
-                                       "data_dir": data_dir})
+                                       "data_dir": data_dir, "extra_backup_dir": extra_backup_dir,
+                                       "extra_backup_refused": bool(extra_backup.refused(
+                                           extra_backup_dir, mirror_folder.selected(con)))})
                 if len(parts) == 3 and parts[:2] == ["api", "snap"]:  # photos a phone sent for Add document
                     since = (qs.get("from") or ["0"])[0]
                     res = snap.received(parts[2], int(since) if since.isdigit() else 0)
@@ -862,7 +880,9 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
             t.start()
         daily()
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True))
+    extra = [d for d in backup_dirs or [] if os.path.normcase(os.path.abspath(d)) != own_backups(db_path)]
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True,
+                                                                  extra_backup_dir=extra[0] if extra else ""))
     return httpd
 
 

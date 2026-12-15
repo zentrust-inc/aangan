@@ -1187,6 +1187,49 @@ def test_owner_can_restore_a_local_backup(tmp_path, width):
         con.close()
 
 
+@pytest.mark.directive("39")
+@pytest.mark.parametrize("width", [1280, 390])
+@pytest.mark.parametrize("folder", ["USB disk", "OneDrive - SAMPLE Clinic"])
+def test_sync_screen_says_where_the_unlocked_extra_backup_goes(tmp_path, width, folder):
+    from register import accounts, db
+
+    path = tmp_path / "Register" / "register.db"
+    path.parent.mkdir()
+    con = db.connect(path)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "SAMPLE Owner", "pin": "483027"})
+    extra = str(tmp_path / folder / "Aangan backup")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
+        con, threading.Lock(), db_path=str(path), require_accounts=True, extra_backup_dir=extra))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.set_default_timeout(10_000)
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/")
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.goto(f"http://127.0.0.1:{httpd.server_port}/#sync")
+            line = page.locator("#extra-backup")
+            line.wait_for()
+            text = line.inner_text()
+            if folder == "USB disk":
+                assert text == f"Extra backup copy: each day to {extra}. It is an unlocked copy, for a disk kept at the clinic."
+            else:
+                assert text == (f"The extra backup folder ({extra}) looks like a cloud folder and would hold an unlocked "
+                                "copy, so it was not used. The locked copy goes through Sync.")
+            assert line.evaluate("e => e.closest('section').querySelector('h2').textContent") == "Backup copies"
+            assert line.evaluate("e => getComputedStyle(e).color") == page.get_by_text("Last good local backup:").evaluate(
+                "e => getComputedStyle(e).color")  # plain words, no warning colour
+            assert line.evaluate("e => e.scrollWidth <= e.closest('main').clientWidth + 1")  # fits at 390 px
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()
+
+
 @pytest.mark.parametrize("width", [1280, 390])
 def test_owner_sees_installed_version_after_signing_in(tmp_path, width):
     from register import accounts, db, version
