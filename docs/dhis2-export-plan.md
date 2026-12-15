@@ -1,6 +1,7 @@
 # Plan: an HMIS file DHIS2 can import (R8f, not built)
 
-Status: plan only, 15 Dec 2026. Nothing here is built. Sending anything off the clinic PC stays a stop-and-ask
+Status: plan only, 15 Dec 2026. Nothing here is built. **Parked (maintainer, 15 Dec 2026): we contact no government
+officials, IHIMS included, until the product is ready.** The plan waits until then. Sending anything off the clinic PC stays a stop-and-ask
 (AGENTS.md, section 6R). This plan keeps Aangan sending nothing: it writes a file on the clinic PC, and a person
 uploads it into DHIS2 themselves.
 
@@ -36,7 +37,8 @@ dataelement,period,orgunit,catoptcombo,attroptcombo,value
 1. **The data set metadata for HMIS 9.3, 9.4 and 9.5 (2082/83)** from IHIMS (DoHS Management Division): the data set
    UIDs, the data element UID of every row we fill (page 1 tables, every section 18 and 18a row), and the category
    option combo UIDs for each age group × sex. Only someone with a DHIS2 account can export this, or IHIMS can share it.
-   **This is the stop: ask the maintainer to request it from IHIMS, or to name a DHIS2 user who can export it.**
+   **Not requested now:** no contact with government officials before the product is ready. Nothing is built from
+   guessed UIDs in the meantime.
 2. **The facility's organisation unit** in DHIS2 (its UID, or its code if the instance accepts codes) and its NHFR
    health facility code. The clinic enters it once, as a setting, like `facility_code` today.
 3. **How the Nepal instance names a month.** The instance runs on the Nepali calendar; a monthly period may be written
@@ -55,7 +57,7 @@ dataelement,period,orgunit,catoptcombo,attroptcombo,value
      the row once for that code (a setting, kept and audited);
    - codes not on the form's list, and health problems without an ICD-11 code;
    - cells the map does not have.
-   Zero counts are written as zero only where DHIS2 expects them (to be confirmed with IHIMS); empty otherwise.
+   Zero counts are written as zero only where DHIS2 expects them (to be confirmed from the metadata); empty otherwise.
 3. The file is written only to the clinic PC; the download is audited like the FHIR export. No network call.
 4. Tests: a golden file for a made-up month on each form; every value in the file equals the sheet's; no names,
    dates of birth or free text in the file; a map line with an unknown row fails the test; the CSV and JSON agree.
@@ -63,7 +65,8 @@ dataelement,period,orgunit,catoptcombo,attroptcombo,value
 ## What is likely and what could break
 
 - **Likely:** the format is stable and the Import/Export app's dry run catches wrong UIDs before anything is saved.
-- **Could break:** without the metadata export there is nothing to map to; that is the one real blocker.
+- **Could break:** without the metadata export there is nothing to map to; that is the one real blocker, and it waits
+  until the product is ready.
 - **Could break:** the period name under the Nepali calendar; one dry run on the real instance settles it.
 - **Could break:** a facility that also types the same month by hand would double-enter. The import's strategy
   (create and update) replaces values for the same cells; the help page will say to use one way per month.
