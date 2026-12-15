@@ -718,8 +718,31 @@ automated test, and the registration answers are generated from the test results
      read from the official PDF (DoHS posts the same file under 2081 and 2082; its cover says २०८१; a copy is in
      Kakani-3 › Abhilekh). The printed page adds the patient's age, address and phone and the slip's signature and
      stamp lines (`OFFICIAL_PRINT` in index.html, by section `s_rf_slip` / `s_rb_slip`).
-   - **Still to do in R8, each needs the official source first (don't invent fields):** emergency register (HMIS 8.3),
-     births and deaths, minor procedures.
+   - **R8e (built 15 Dec 2026):** the sheet serves government facilities too. The clinic picks its form: HMIS 9.3
+     (basic health facilities: health posts, PHCCs, urban health centres, community health units), 9.4 (public
+     hospitals) or 9.5 (private and non-government); `hmis.FORMS`, `hmis.month(..., form=)`, `?form=` on the route.
+     All three are the **2082/83 edition**, from the revised HMIS tools 2082/83 that Lumbini Province's Health
+     Directorate publishes for DoHS (honawal.lumbini.gov.np; the national sites post only the 2078/79 edition, at
+     edcd.gov.np). Copies of both editions are in Kakani-3 › Abhilekh. `tools/read_hmis_form.py <folder>` writes
+     `register/dictionary/hmis9{3,4,5}_section18{,a}.csv` from the PDFs: section 18 by text position and cell shading,
+     section 18a from rows read off the page images (`READ_18A`, `FORM_18A`; its text layer drops and merges rows)
+     and checked against the text. 9.3 and 9.4 share one section 18 list; it differs from 9.5 in rows 178, 186, 217
+     (PA9Z Drowning) and 221 (ND56 Cut Injuries). 18a: 9.5 prints 100 rows; 9.3 and 9.4 leave out 34, 69 and 100 and
+     print JA60.0 without a number. Reading the PDFs' text also corrected two R8c misreadings in the 9.5 list:
+     row 054 is **GA0Z** (not GA02) and row 043 is female-only.
+     **HMIS register:** a form-level setting (`service`: "" outpatient, "emergency" for the emergency service register
+     HMIS 8.3), saved with each form version (`dict_versions` data), set in Forms › Form settings › HMIS register.
+     A visit's register is the one on the version it was saved with (`hmis.services`), so a later change never moves
+     an earlier visit. Emergency visits are counted under Emergency Services (page 1 of 9.4 and 9.5) and section 18a,
+     outpatient visits under Hospital Services and section 18, each register's "new" kept apart; this is how the HMIS
+     guideline 2082 fills them. Exports leave `service` out when it is empty, so earlier form files stay valid.
+     Not counted: 9.3's "referred in" column (Aangan does not record where a patient came from); inpatient tables
+     of 9.4 (no admission/discharge registers yet).
+   - **R8f (planned, not built): an HMIS file DHIS2 can import.** `docs/dhis2-export-plan.md`. A data value set
+     written to the clinic PC for a person to upload; nothing sent. Blocked on the HMIS data set metadata (UIDs) from
+     IHIMS: stop and ask before building. Sending straight to DHIS2 is a stop-and-ask, like R5b.
+   - **Still to do in R8, each needs the official source first (don't invent fields):** the emergency register itself
+     (HMIS 8.3; its 2082/83 PDF is in the same tools zip, folder 8), births and deaths, minor procedures.
 
 **Stop and ask** before: any plugin that handles money; any change to what leaves the clinic PC.
 

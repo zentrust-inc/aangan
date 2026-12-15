@@ -1,7 +1,8 @@
-# HMIS 9.5 Non-Public Health Facility Monthly Reporting Form (revised FY 2078/79), section 18 New Outpatient Morbidity:
-# every row as printed, read from the form page by page on 15 Dec 2026. icd11_printed is the form's own text;
-# icd11 is that code where it is a valid ICD-11 code (ICD-11 has no letters I or O, so a scanned O is 0), else blank.
-# only: the sex column left open on the form when the other is shaded. Aangan never maps one code to another.
+# HMIS 9.5 Non-Public Health Facility Monthly Reporting Form (2082/83 edition), section 18 New Outpatient Morbidity: every row as printed (pages 16-20),
+# written by tools/read_hmis_form.py from the official PDF (revised HMIS tools 2082/83; copy in Kakani-3 › Abhilekh).
+# icd11_printed is the form's own text; icd11 is that code where it is a valid ICD-11 code (ICD-11 has no letters
+# I or O, so a printed O is 0), else blank. only: the sex column left open when the other is shaded.
+# Aangan never maps one code to another.
 row,sn,icd11_printed,icd11,name,group,only,note
 1,001,1F03,1F03,Measles,A. Certain Infectious or Parasitic Diseases,,
 2,002,1C17,1C17,Diptheria,A. Certain Infectious or Parasitic Diseases,,
@@ -45,7 +46,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 40,040,MF3A,MF3A,Vaginal Discharge Syndrome (VDS),E. HIV/STI,,
 41,041,MD81.12,MD81.12,Lower Abdominal Pain Syndrome (LAPS),E. HIV/STI,,
 42,042,KA65.0,KA65.0,Neonatal Conjuctive Syndrome (NCS),E. HIV/STI,,
-43,043,GA6Z,GA6Z,Genital User Disease Syndrome (GUDS) - female,E. HIV/STI,,
+43,043,GA6Z,GA6Z,Genital User Disease Syndrome (GUDS) - female,E. HIV/STI,Female,
 44,044,GB0Z,GB0Z,Genital User Disease Syndrome (GUDS) - male,E. HIV/STI,Male,
 45,045,BD90.Y,BD90.Y,Inguinal Bubo Syndrome (IBS),E. HIV/STI,,
 46,046,1A6Z,1A6Z,Syphilis,E. HIV/STI,,
@@ -56,7 +57,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 51,051,CA20,CA20,Bronchitis (Acute & chronic),F. Other Infected Diseases,,
 52,052,GC08,GC08,Urinary Tract Infection (UTI),F. Other Infected Diseases,,
 53,053,1E32,1E32,Viral Influenza,F. Other Infected Diseases,,
-54,054,GA02,GA02,Reproductive Tract Infection (RTI) - Female,F. Other Infected Diseases,Female,
+54,054,GA0Z,GA0Z,Reproductive Tract Infection (RTI) - Female,F. Other Infected Diseases,Female,
 55,055,GB07,GB07,Reproductive Tract Infection (RTI) - Male,F. Other Infected Diseases,Male,
 56,056,5A01,5A01,"Goitre, Cretinism",G. Nutritional & Metabolic Disorder,,
 57,057,5A14,5A14,Diabetes Mellitus (DM),G. Nutritional & Metabolic Disorder,,
@@ -72,7 +73,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 67,067,EA8Z,EA8Z,Dermatitis/Eczema,H. Skin Diseases,,
 68,068,ED70,ED70,Alopecia,H. Skin Diseases,,
 69,069,1B70,1B70,Cellulitis,H. Skin Diseases,,
-70,070,1G00,1G00,Pediculosis (Lice),H. Skin Diseases,,
+70,070,1GOO,1G00,Pediculosis (Lice),H. Skin Diseases,,printed with the letter O for zero
 71,071,ED63.0,ED63.0,Vitiligo,H. Skin Diseases,,
 72,072,EC23.2,EC23.2,Albinism,H. Skin Diseases,,
 73,073,1F00.0,1F00.0,Herpes simplex,H. Skin Diseases,,
@@ -90,7 +91,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 85,085,NE4Z,NE4Z,Frostbite,H. Skin Diseases,,
 86,086,AA90,AA90,Acute Suppurative Otitis Media,"I. Ear, Nose and Throat Infection",,
 87,087,AA91,AA91,Chronic Suppurative Otitis Media,"I. Ear, Nose and Throat Infection",,
-88,088,CA0A,CA0A,Sinusitis,"I. Ear, Nose and Throat Infection",,
+88,088,CAOA,CA0A,Sinusitis,"I. Ear, Nose and Throat Infection",,printed with the letter O for zero
 89,089,CA03,CA03,Acute Tonsilitis,"I. Ear, Nose and Throat Infection",,
 90,090,CA02,CA02,Pharyngitis/Sore throat,"I. Ear, Nose and Throat Infection",,
 91,091,ND71,ND71,Foreign body in ear,"I. Ear, Nose and Throat Infection",,
@@ -172,7 +173,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 167,165,GB31,GB31,Sub- fertility (Female),M. Gynaecological Problems,Female,
 168,166,GB04,GB04,Sub- fertility/ infertility (Male),M. Gynaecological Problems,Male,
 169,167,6D8Z,6D8Z,Dementia,N. Mental Health related problems,,
-170,168,6C40.2,6C40.2,"Addiction (ch. acoholism, Dipsomania, drug)",N. Mental Health related problems,,
+170,168,6C40.2,6C40.2,"Addiction (ch. acoholisim, Dipsomania, drug)",N. Mental Health related problems,,
 171,169,6A20,6A20,Schizophrenia,N. Mental Health related problems,,
 172,170,6A23,6A23,Acute psychotic disorder,N. Mental Health related problems,,
 173,171,6A60.1,6A60.1,Bipolar affective disorder,N. Mental Health related problems,,
@@ -258,7 +259,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 253,251,EK70.0,EK70.0,Sebaceous cyst,S. Surgical Problems,,
 254,252,EG63.0,EG63.0,Pilonidal sinus,S. Surgical Problems,,
 255,253,DB10.,DB10,Appendicitis,S. Surgical Problems,,printed with a stray full stop
-256,254,DC12,DC12,Cholecystitis,S. Surgical Problems,,
+256,254,DC12.,DC12,Cholecystitis,S. Surgical Problems,,printed with a stray full stop
 257,255,DC11.,DC11,Cholelithiasis (gall stone),S. Surgical Problems,,printed with a stray full stop
 258,256,DZD5,,Hernia,S. Surgical Problems,,"printed code is not an ICD-11 code, so nothing is matched to this row"
 259,257,GB00,GB00,Hydrocoele,S. Surgical Problems,,
@@ -281,7 +282,7 @@ row,sn,icd11_printed,icd11,name,group,only,note
 276,274,QB20,QB20,Blood donor,T. Reasons for Contact with Health Services,,
 277,275,QB83,QB83,Follow up care invoving plastic surgery,T. Reasons for Contact with Health Services,,
 278,276,QB94,QB94,Care invoving Dialysis,T. Reasons for Contact with Health Services,,
-279,277,QB95,QB95,Care involving Rehabilitation procedures,T. Reasons for Contact with Health Services,,
+279,277,QB95,QB95,Care involvivg Rehabilitation procedures,T. Reasons for Contact with Health Services,,
 280,278,QB96,QB96,Radiotherapy session,T. Reasons for Contact with Health Services,,
 281,279,QB97,QB97,Chemotherapy session,T. Reasons for Contact with Health Services,,
 282,280,QB9B,QB9B,Palliative care,T. Reasons for Contact with Health Services,,

@@ -487,15 +487,16 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         con, (qs.get("n") or [""])[0], except_key=(qs.get("key") or [""])[0] or None)})
                 if parts == ["api", "reports", "questions"]:
                     return self._json(reports.questions(con))
-                if parts == ["api", "reports", "hmis"]:  # R8a: counts for the HMIS monthly report (doctors, owner)
+                if parts == ["api", "reports", "hmis"]:  # R8a, R8e: counts for the HMIS monthly report (doctors, owner)
                     try:
                         y, m = ((qs.get(k) or [""])[0] for k in ("y", "m"))
                         if not (y.isdigit() and m.isdigit()):
                             raise ValueError("Choose a Nepali year and month.")
-                        sheet = hmis.month(con, int(y), int(m))
+                        sheet = hmis.month(con, int(y), int(m), (qs.get("form") or [hmis.DEFAULT_FORM])[0])
                     except ValueError as exc:
                         return self._json({"errors": [str(exc) or "Choose a Nepali year and month."]}, 400)
-                    accounts.audit(con, actor, "report.hmis", "reports", f"{sheet['year']} {sheet['month_ne']}")
+                    accounts.audit(con, actor, "report.hmis", "reports",
+                                   f"HMIS {sheet['form_id']} · {sheet['year']} {sheet['month_ne']}")
                     con.commit()
                     return self._json(sheet)
                 if parts in (["api", "reports", "run"], ["api", "reports", "csv"]):

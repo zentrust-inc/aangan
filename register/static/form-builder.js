@@ -333,6 +333,16 @@ function builderEditor(state) {
       form.kind === "first" ? el("p", { class: "muted" },
         "Without Staff ticked, staff can still use this form to register a new patient: Who, address and vitals only.") : null);
   }
+  // R8e: which HMIS register this form's visits go to. Saved with the form version, so earlier visits keep theirs.
+  function serviceSettings() {
+    return el("fieldset", { class: "author-access", "data-service": "" },
+      el("legend", {}, "HMIS register"),
+      builderLabel("Visits saved with this form are",
+        builderSelect({ "": "Outpatient (OPD)", emergency: "Emergency service (HMIS 8.3)" }, form.service || "",
+          (value) => { form.service = value; mark(); })),
+      el("p", { class: "muted" }, "The HMIS monthly sheet counts emergency-service visits under Emergency Services and " +
+        "section 18a, and outpatient visits under Hospital Services and section 18."));
+  }
   function formTitle() {
     return el("div", { class: "author-form-title" },
       builderInput(form.label_en, bind(form, "label_en"), { class: "author-inline author-title", "aria-label": "Form name in English",
@@ -436,7 +446,7 @@ function builderEditor(state) {
           }))];
     } else {
       children = [builderTick("In use after publishing", !form.retired, (value) => bind(form, "retired")(!value)),
-        accessSettings(), whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
+        accessSettings(), serviceSettings(), whoEl, sectionSettings(), builderLabel("Publication note", publishNote),
         el("details", {}, el("summary", {}, "Sharing details"),
           builderLabel("Author", builderInput(form.metadata.author, bind(form.metadata, "author"), { maxlength: 120 })),
           builderLabel("Licence", builderInput(form.metadata.licence, bind(form.metadata, "licence"), { maxlength: 100, placeholder: "CC BY 4.0" })),
