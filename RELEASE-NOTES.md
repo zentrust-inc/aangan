@@ -39,6 +39,10 @@ New in this release:
   printed pages and in the Reports CSV.
 - **Medicine codes.** Medicines from the list carry their WHO ATC code in the record, ready for exchange later. The
   printed page shows no codes.
+- **HMIS monthly sheet.** Under Reports, a doctor or the owner picks a Nepali month and gets the counts the HMIS
+  monthly report (HMIS 9.5) asks for: new patients and all outpatient visits by the HMIS age groups and sex, and new
+  health problems by ICD-11 code and sex. Copy them into the monthly report, on paper or online; Aangan sends nothing.
+  Health problems without an ICD-11 code are listed apart, so the owner can add codes in Forms.
 - **Plugins.** Other programs on the clinic PC (billing, pharmacy stock, a lab link) can now work with Aangan through
   its local plugin API. The owner adds each one under Account › Plugins and gives it one role (doctor, staff or
   read-only, never owner). It can read and save only what that role can, every call it makes is in the audit trail,

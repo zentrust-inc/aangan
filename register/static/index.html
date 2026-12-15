@@ -239,6 +239,7 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   @media print {
     @page { size: A4; margin: 14mm; }
     body.printing { background: #fff; }
+    body.printing-hmis header, body.printing-hmis #main > :not(.hmis-sheet), body.printing-hmis .hmis-pick, body.printing-hmis .hmis-sheet button, body.printing-hmis #screen-help { display: none !important; }
     body.printing #screen-help, body.printing header, body.printing .vpage-bar, body.printing .rmenu, body.printing .waiting { display: none !important; }
     body.printing .wrap { max-width: none; padding: 0; margin: 0; }
     body.printing .vpage { border: 0; padding: 0; margin: 0; max-width: none; border-radius: 0; font-size: 11pt; }
@@ -250,6 +251,7 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .form-preview-phone { max-width: 390px; margin-inline: auto; }
   .form-preview-phone .grid { grid-template-columns: 1fr; }
   .clinic-sign-in { max-width: 430px; margin: 16px auto; }
+  .hmis-table caption { text-align: left; font-weight: 600; padding: 10px 0 4px; } .hmis-table .total td { border-top: 2px solid var(--line); }
   .mono { font-family: ui-monospace, Consolas, monospace; } .plugin-key { word-break: break-all; user-select: all; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   .clinic-account-link { position: absolute; right: 0; top: 44px; color: var(--accent); font-size: 13px; }
   #screen-help { color: var(--fg); margin: 8px 0; max-width: 680px; }

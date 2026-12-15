@@ -49,8 +49,58 @@ async function showReports(rest) {
   main.replaceChildren(
     el("h2", { class: "report-title" }, "Reports ", el("span", { class: "ne" }, "प्रतिवेदन")),
     el("div", { class: "muted report-intro" }, "Counts and answers from this clinic's own records, as they were recorded. Nothing is added."),
-    reportForm(state), results);
+    reportForm(state), results, await hmisSection());
   if (rest) drawReport(state, results);
+}
+
+// R8a: counts for the HMIS monthly report (HMIS 9.5), for one Nepali month. Counts only; Aangan sends nothing.
+async function hmisSection() {
+  const box = el("section", { class: "hmis-sheet" },
+    el("h2", {}, "HMIS monthly sheet ", el("span", { class: "ne" }, "HMIS मासिक विवरण")));
+  if (window.REMOTE) return box.appendChild(el("p", { class: "muted" }, "The HMIS sheet is made on the clinic PC.")), box;
+  await bsReady;
+  const now = toBS(today()) || [2083, 1, 1];
+  const last = now[1] === 1 ? [now[0] - 1, 12] : [now[0], now[1] - 1];  // the month just finished
+  const year = el("select", { class: "i", "aria-label": "Nepali year" },
+    ...Array.from({ length: 10 }, (_, i) => now[0] - i).map((y) => el("option", { value: y, selected: y === last[0] }, String(y))));
+  const month = el("select", { class: "i", "aria-label": "Nepali month" },
+    ...(BS?.names || []).map((n, i) => el("option", { value: i + 1, selected: i + 1 === last[1] }, n)));
+  const out = el("div", {});
+  box.append(el("p", { class: "muted" }, "Counts from this clinic's own register for one Nepali month, arranged as HMIS 9.5 " +
+      "asks, to copy into the monthly report. Aangan sends nothing; you copy the numbers."),
+    el("div", { class: "row hmis-pick" }, year, month, builderBtn("Make the HMIS sheet", () => drawHmis(year.value, month.value, out))),
+    out);
+  return box;
+}
+
+async function drawHmis(y, m, out) {
+  out.replaceChildren(el("div", { class: "muted" }, "Counting…"));
+  const r = await api(`/api/reports/hmis?y=${y}&m=${m}`);
+  if (!r.ok) return out.replaceChildren(el("div", { class: "empty" }, (r.data.errors || ["The sheet could not be made."])[0]));
+  const d = r.data, sexes = d.sexes, dot = (n) => (n ? String(n) : "·");
+  const head = (first) => el("thead", {}, el("tr", {}, el("th", {}, first), ...sexes.map((s) => el("th", {}, s))));
+  const opd = (part, title) => el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
+    el("caption", {}, title), head("Age group"),
+    el("tbody", {}, ...d.outpatients.map((row) => el("tr", {}, el("td", {}, row.age), ...sexes.map((s) => el("td", { class: "n" }, dot(row[part][s]))))),
+      el("tr", { class: "total" }, el("td", {}, el("b", {}, "Total")), ...sexes.map((s) => el("td", { class: "n" }, el("b", {}, dot(d.outpatient_totals[part][s]))))))));
+  const morbidity = d.morbidity.length ? el("div", { class: "scroll" }, el("table", { class: "rows report-table hmis-table" },
+    el("caption", {}, "New outpatient morbidity by ICD-11 code (HMIS 9.5, section 18)"),
+    el("thead", {}, el("tr", {}, el("th", {}, "ICD-11"), el("th", {}, "Recorded as"), ...sexes.map((s) => el("th", {}, s)))),
+    el("tbody", {}, ...d.morbidity.map((row) => el("tr", {}, el("td", { class: "mono" }, row.code), el("td", {}, row.answers.join("; ")),
+      ...sexes.map((s) => el("td", { class: "n" }, dot(row[s])))))))) : el("p", { class: "muted" }, "No new health problems with an ICD-11 code this month.");
+  const uncoded = d.uncoded.length ? el("details", {}, el("summary", {}, `Health problems recorded without an ICD-11 code (${d.uncoded.length})`),
+    el("p", { class: "muted" }, "These are not in the table above. The owner can add ICD-11 codes in Forms › Question settings › Answer codes; " +
+      "visits saved from then on carry them."),
+    el("ul", {}, ...d.uncoded.map((u) => el("li", {}, `${u.answer} · ${u.times}`)))) : null;
+  out.replaceChildren(
+    el("p", {}, el("b", {}, `${d.year} ${d.month_ne}`), " · ", fmtDate(d.from), " – ", fmtDate(d.to), el("br"), el("span", { class: "muted" }, d.form)),
+    opd("new", "New patients (first visit in this register) by age group and sex"),
+    opd("all", "All outpatient visits by age group and sex"),
+    morbidity, uncoded || "",
+    el("div", { class: "muted report-note" }, "Age comes from the date of birth, or from the age the patient told, counted on from that visit. " +
+      "Under one year needs a date of birth. A health problem counts as new the first time that patient has that ICD-11 code in the register. " +
+      "Typed-in lab reports are not visits."),
+    builderBtn("Print the sheet", () => { document.body.classList.add("printing-hmis"); window.print(); document.body.classList.remove("printing-hmis"); }));
 }
 
 function reportDateInput(label, value, onchange) {
