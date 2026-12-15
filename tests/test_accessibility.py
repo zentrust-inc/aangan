@@ -75,7 +75,7 @@ def test_keyboard_and_large_text_on_the_clinic_pc(clinic, theme):
         # The setting belongs to the PC even in a second browser profile.
         extra = browser.new_page(viewport={"width": 1366, "height": 768}, color_scheme=theme)
         extra.goto(clinic)
-        extra.wait_for_function("document.querySelector('#text-size').value === 'large'")
+        extra.wait_for_function("() => document.querySelector('#text-size').value === 'large'")
         extra.close()
 
         username = page.get_by_label("Username", exact=True)
@@ -92,7 +92,7 @@ def test_keyboard_and_large_text_on_the_clinic_pc(clinic, theme):
         choice.wait_for()
         choice.focus()
         page.keyboard.press("Space")
-        page.wait_for_function("document.activeElement.dataset.searchCategory === 'patient'")
+        page.wait_for_function("() => document.activeElement.dataset.searchCategory === 'patient'")
         assert choice.get_attribute("aria-pressed") == "true"
         result = page.locator(".result").first
         result.focus()

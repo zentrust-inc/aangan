@@ -1,0 +1,10 @@
+# Aangan rules for the OWASP ZAP baseline scan (.github/workflows/security.yml). Tab-separated: rule id, action, reason.
+# FAIL = the check passes today and must keep passing. IGNORE = reviewed, not a problem for a register on 127.0.0.1.
+10020	FAIL	(Anti-clickjacking header: frame-ancestors and X-Frame-Options are sent)
+10036	FAIL	(Server header must not show the Python version)
+10038	FAIL	(Content Security Policy is sent with every answer)
+10063	FAIL	(Permissions Policy is sent with every answer)
+90004	FAIL	(Cross-Origin Resource, Embedder and Opener policies are sent with every answer)
+10027	IGNORE	(Suspicious comments: plain-language code comments in our open-source scripts; nothing secret)
+10049	IGNORE	(Non-storable content: answers are no-store on purpose so patient pages are never cached)
+10055	WARN	(CSP allows inline scripts: the page still has them; moving them into files will let this become FAIL)

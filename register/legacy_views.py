@@ -18,7 +18,8 @@ def photo_at(path):
     source, sep, digest = path.rpartition("#")
     if sep:
         for data, extension in embedded_photos.images(source):
-            if hashlib.sha1(data).hexdigest() == digest:
+            # a fingerprint to find the same picture again, not a security check
+            if hashlib.sha1(data, usedforsecurity=False).hexdigest() == digest:
                 return data, "image/png" if extension == "png" else "image/jpeg"
         return None
     file = Path(path)

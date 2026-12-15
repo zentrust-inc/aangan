@@ -418,11 +418,11 @@ def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
         drive.put("thumbs.aan", mirror.seal(key, gzip.compress(thumb), "thumbs"), root, names["thumbs.aan"])
         with pg.expect_navigation():
             menu(pg, "Get the latest sync")
-        pg.wait_for_function("document.querySelector('img.thumb')?.naturalWidth > 0")
+        pg.wait_for_function("() => document.querySelector('img.thumb')?.naturalWidth > 0")
         pg.locator(".result").first.click()
         pg.get_by_role("heading", name=heading, exact=True).wait_for()
         assert pg.get_by_role("row").filter(has_text="Sample measure").get_by_role("cell", name="0", exact=True).is_visible()
-        pg.wait_for_function("document.querySelector('img.p-photo')?.naturalWidth > 0")
+        pg.wait_for_function("() => document.querySelector('img.p-photo')?.naturalWidth > 0")
         pg.get_by_role("link", name="Patient photo").click()
         pg.frame_locator("iframe.viewer-frame").locator("img").wait_for()
         pg.get_by_role("button", name="← Back", exact=True).click()
@@ -460,7 +460,7 @@ def test_the_clinic_screens_on_a_phone(synced):
         assert not pg.locator(".rmenu >> text=Lock").is_visible()
         pg.click(".rmenu-btn")
         assert pg.locator(".rmenu >> text=Get the latest sync").is_visible() and pg.locator(".rmenu >> text=Lock").is_visible()
-        pg.wait_for_function("document.querySelector('.rm-info').textContent.includes('records as of')")
+        pg.wait_for_function("() => document.querySelector('.rm-info').textContent.includes('records as of')")
         pg.click("#q")
         assert not pg.locator(".rmenu >> text=Lock").is_visible()
         # the desktop's search: referrer line, spelling folded, marks, tabs
@@ -469,12 +469,12 @@ def test_the_clinic_screens_on_a_phone(synced):
         sita = next(t for t in pg.locator(".result").all_inner_texts() if "Sita Maharjan" in t)
         assert "Referred by" in sita and pg.locator(".result mark").count() > 0
         pg.fill("#q", "shresta")
-        pg.wait_for_function("[...document.querySelectorAll('.r-name')].map(x => x.textContent).join('|').includes('Bikram Shrestha')")
+        pg.wait_for_function("() => [...document.querySelectorAll('.r-name')].map(x => x.textContent).join('|').includes('Bikram Shrestha')")
         names = pg.locator(".r-name").all_inner_texts()
         assert "Bikram Shrestha" in names and "Bikram Shresta" in names
         # the patient page, as on the PC
         pg.fill("#q", "sita maharjan")
-        pg.wait_for_function("(document.querySelector('.r-name') || {}).textContent === 'Sita Maharjan'")
+        pg.wait_for_function("() => (document.querySelector('.r-name') || {}).textContent === 'Sita Maharjan'")
         pg.locator(".result").first.click()
         pg.wait_for_selector("text=HbA1c")
         assert "Sita Maharjan" in pg.inner_text("main")
@@ -487,7 +487,7 @@ def test_the_clinic_screens_on_a_phone(synced):
         pg.locator("a.doc-thumb").first.click()
         pg.wait_for_selector(".viewer .viewer-frame")
         pg.go_back()
-        pg.wait_for_function("!document.querySelector('.viewer')")
+        pg.wait_for_function("() => !document.querySelector('.viewer')")
         # its page: fetched from the pretend Drive by this page, unlocked by the service worker
         head = pg.evaluate("""async () => { const a = [...document.querySelectorAll('a[href^="/page/"]')][0];
             const r = await fetch(a.getAttribute('href')); const b = new Uint8Array(await r.arrayBuffer());
@@ -507,7 +507,7 @@ def test_the_clinic_screens_on_a_phone(synced):
         pg.wait_for_selector(".waiting")
         w = pg.inner_text(".waiting")
         assert "New Follow-up visit" in w and "Paper: Lab report, 1 page" in w
-        pg.wait_for_function("document.querySelector('.rnote a').textContent === '3 changes waiting for the clinic PC'")
+        pg.wait_for_function("() => document.querySelector('.rnote a').textContent === '3 changes waiting for the clinic PC'")
         outbox = synced["drive"].list(pg.evaluate("1") and next(iter([f for f, v in synced["drive"].files.items() if v == ("folder", "outbox")])))
         assert len(outbox) == 3 and all(n.endswith(".aan") for _, n in outbox)
         # the new patient: a page of its own, and found by search
@@ -526,9 +526,9 @@ def test_the_clinic_screens_on_a_phone(synced):
         assert res["phone"]["applied"] == 2 and res["phone"]["held"] == 1  # the paper needs the documents folder: held, with the reason
         synced["by_name"].update({v[0]: fid for fid, v in synced["drive"].files.items()})
         menu(pg, "Get the latest sync")
-        pg.wait_for_function("document.querySelector('.rnote a') && document.querySelector('.rnote a').textContent === ''")
+        pg.wait_for_function("() => document.querySelector('.rnote a') && document.querySelector('.rnote a').textContent === ''")
         pg.fill("#q", "maya gurung")
-        pg.wait_for_function("[...document.querySelectorAll('.r-name')].some((x) => x.textContent === 'Maya Gurung')")
+        pg.wait_for_function("() => [...document.querySelectorAll('.r-name')].some((x) => x.textContent === 'Maya Gurung')")
         assert "saved on this phone" not in pg.inner_text("main")
         # lock, a wrong PIN, the right one: back to the same screens, from the copy kept on the device
         menu(pg, "Lock")
@@ -679,7 +679,7 @@ def test_add_document_with_photos_from_a_phone_on_the_wifi(tmp_path, monkeypatch
             pc.wait_for_selector("text=1 photo received from the phone")
             # a second page from the PC's own files, then put it first
             pc.set_input_files(".doc-panel input[type=file]:not([capture])", photo)
-            pc.wait_for_function("document.querySelectorAll('.doc-pages img').length === 2")
+            pc.wait_for_function("() => document.querySelectorAll('.doc-pages img').length === 2")
             pc.locator(".doc-thumb").nth(1).locator("text=◀").click()
             pc.locator(".doc-thumb").nth(0).locator("text=Undo clean-up").click()
             pc.wait_for_selector(".doc-thumb >> text=Clean up")
@@ -742,7 +742,7 @@ def test_a_copy_from_an_older_pc_says_what_to_do_and_a_new_sync_clears_it(synced
         pg.wait_for_selector(".hint.notice >> text=older Aangan on the clinic PC")
         d.files[fid] = ("index.aan", new_blob)  # the PC was updated and synced again
         menu(pg, "Get the latest sync")
-        pg.wait_for_function("!document.querySelector('.hint.notice') && !!document.querySelector('#q')")
+        pg.wait_for_function("() => !document.querySelector('.hint.notice') && !!document.querySelector('#q')")
         b.close()
 
 
@@ -1120,7 +1120,7 @@ def test_a_doctor_finds_patients_by_their_answers_and_the_owner_downloads_the_li
             staff = sign_in(browser, "staff", "105739")
             assert not staff.get_by_role("link", name="Reports", exact=True).is_visible()
             staff.goto(url + "/#reports")
-            staff.wait_for_function("location.hash === ''")
+            staff.wait_for_function("() => location.hash === ''")
 
             doctor = sign_in(browser, "doctor", "160285")
             ask(doctor)

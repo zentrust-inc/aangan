@@ -123,6 +123,13 @@ class DriveError(Exception):
     pass
 
 
+def _https(req):
+    """Sync talks only to Google over HTTPS: refuse any other address (file:, http:) before opening it."""
+    if not req.full_url.lower().startswith("https://"):
+        raise DriveError("Sync can only reach Google Drive over HTTPS.")
+    return req
+
+
 RESTORE_FIRST = ("This installation has no clinic key. Restore the existing clinic first. "
                  "Sync is disabled to protect your cloud backup.")
 WRONG_KEY = ("This PC's clinic key does not open the existing cloud copy. Restore the existing clinic first. "
@@ -186,7 +193,7 @@ class Drive:
         req = urllib.request.Request(self.client.get("token_uri") or "https://oauth2.googleapis.com/token", body,
                                      {"Content-Type": "application/x-www-form-urlencoded"})
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(_https(req), timeout=30) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             raise DriveError(f"Google sign-in failed: {e.read()[:200]!r}") from None
@@ -215,7 +222,7 @@ class Drive:
         for attempt in range(4):
             req = urllib.request.Request(url, data, h, method=method)
             try:
-                with urllib.request.urlopen(req, timeout=120) as r:
+                with urllib.request.urlopen(_https(req), timeout=120) as r:
                     body = r.read()
                     return (r, body) if raw else (json.loads(body) if body else {})
             except urllib.error.HTTPError as e:
@@ -265,7 +272,7 @@ class Drive:
             hdr = {"Content-Range": f"bytes {pos}-{end}/{len(data)}" if piece else f"bytes */{len(data)}"}
             req = urllib.request.Request(session, piece, {**hdr, "Content-Type": "application/octet-stream"}, method="PUT")
             try:
-                with urllib.request.urlopen(req, timeout=300) as resp:
+                with urllib.request.urlopen(_https(req), timeout=300) as resp:
                     result = json.loads(resp.read() or b"{}")
                     break
             except urllib.error.HTTPError as e:
