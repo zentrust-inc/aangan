@@ -20,7 +20,7 @@ def test_legacy_database_is_copied_before_numbered_migration(tmp_path):
         row = previous.execute(f"SELECT * FROM {table}").fetchone()
         assert tuple(current.execute(f"SELECT * FROM {table}").fetchone())[:len(row)] == row
     assert previous.execute("PRAGMA user_version").fetchone()[0] == 0
-    assert current.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert current.execute("PRAGMA user_version").fetchone()[0] == 4
     previous.close()
     current.close()
 

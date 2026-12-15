@@ -105,7 +105,7 @@ def connect(path: str) -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     try:
         version = con.execute("PRAGMA user_version").fetchone()[0]
-        if version > 3:
+        if version > 4:
             raise ValueError("This register needs a newer Aangan version.")
         if version == 0:
             _migrate_1(con)
@@ -113,12 +113,35 @@ def connect(path: str) -> sqlite3.Connection:
             _migrate_2(con)
         if version <= 2:
             _migrate_3(con)
+        if version <= 3:
+            _migrate_4(con)
         with con:
             con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES ('app_version',?)", (VERSION,))
     except Exception:
         con.close()
         raise
     return con
+
+
+def _migrate_4(con):
+    """Schema 4 (R4b, directive 2081 §46(10)): the owner's two-step sign-in (authenticator app), and how long a
+    sign-in stays stepped up after a good code."""
+    users = {r[1] for r in con.execute("PRAGMA table_info(clinic_users)")}
+    sessions = {r[1] for r in con.execute("PRAGMA table_info(clinic_sessions)")}
+    columns = (("totp_secret", "TEXT NOT NULL DEFAULT ''"), ("totp_pending", "TEXT NOT NULL DEFAULT ''"),
+               ("totp_recovery", "TEXT NOT NULL DEFAULT '[]'"), ("totp_last_step", "INTEGER NOT NULL DEFAULT 0"))
+    adds = [f"ALTER TABLE clinic_users ADD COLUMN {col} {ddl}" for col, ddl in columns if col not in users]
+    if "verified_until" not in sessions:
+        adds.append("ALTER TABLE clinic_sessions ADD COLUMN verified_until REAL NOT NULL DEFAULT 0")
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        for statement in adds:
+            con.execute(statement)
+        con.execute("PRAGMA user_version=4")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
 
 
 def _migrate_3(con):

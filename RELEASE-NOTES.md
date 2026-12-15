@@ -12,6 +12,10 @@ New in this release:
   card, citizenship, voter ID, driving licence, senior citizen card), and who pays for the visit (self, health
   insurance, Social Security Fund, other). Follow-up asks who pays. Search finds a patient by either number. None of
   it is required.
+- **Two-step sign-in for the owner.** Nepal's EMR directive (§46(10)) asks for two-factor sign-in for sensitive
+  matters. Under Account, the owner can set up an authenticator app on their phone (no internet or SMS needed) and
+  gets 8 one-time recovery codes. After that, changing accounts, restoring, the Sync key, corrections and
+  whole-register downloads ask for a code; one code lasts 15 minutes.
 - **Corrections need a reason and the owner's permission.** Nepal's EMR directive (§35) says a saved record is
   not amended, except to change the patient's own details (with evidence) or to fix a mistake, with the permission
   of the head of the health institution. Editing or removing a saved visit now asks why. The owner's own correction

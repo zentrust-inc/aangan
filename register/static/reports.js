@@ -188,7 +188,9 @@ function reportPatients(state, d) {
   };
   draw();
   const download = reportOwner() && d.matched ? el("button", { class: "btn", type: "button", onclick: async () => {
-    const res = await fetch("/api/reports/csv?r=" + reportQuery(state));
+    let res = await fetch("/api/reports/csv?r=" + reportQuery(state));
+    if (res.status === 403 && (await res.clone().json().catch(() => ({}))).needs_code && await askTwoStepCode())
+      res = await fetch("/api/reports/csv?r=" + reportQuery(state));  // directive 2081 §46(10)
     if (!res.ok) return alert(((await res.json().catch(() => ({}))).errors || ["The list could not be downloaded."])[0]);
     const a = el("a", { href: URL.createObjectURL(await res.blob()), download: `Aangan report ${d.from} to ${d.to}.csv` });
     document.body.append(a); a.click(); a.remove();

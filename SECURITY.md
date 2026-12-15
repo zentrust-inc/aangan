@@ -34,3 +34,7 @@ data folder is never touched (see the README).
 - Anyone who has the clinic key or the printed recovery key can open the cloud copy. A lost key means the cloud copy
   cannot be opened; the register on the PC is untouched.
 - The live demo runs in the visitor's browser with a made-up clinic. It holds no real data.
+- Two-step sign-in (the owner's authenticator app) is optional until the owner turns it on. Its secret is kept in
+  `register.db`, protected like the rest of the register; recovery codes are kept only as hashes. Someone at the PC
+  who can run `reset-owner-pin` can also turn it off: that tool already resets the owner's PIN, and the step is
+  audited.
