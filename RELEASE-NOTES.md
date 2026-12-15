@@ -43,8 +43,9 @@ New in this release:
   2081 (Department of Health Services, Annexes 2 and 3) are in the form library, every field in the same order. When
   printed, they carry the patient's age, address and phone from the register and lines for the signatures and stamp.
 - **HMIS monthly sheet.** Under Reports, a doctor or the owner picks a Nepali month and gets the counts the HMIS
-  monthly report (HMIS 9.5) asks for: new patients and all outpatient visits by the HMIS age groups and sex, and new
-  health problems by ICD-11 code and sex. Copy them into the monthly report, on paper or online; Aangan sends nothing.
+  monthly report (HMIS 9.5) asks for: New Clients Served and Total Clients Served by the form's age groups and sex,
+  and new health problems by ICD-11 code and sex. As the HMIS guideline 2082 says, "new" starts again each fiscal
+  year (from Shrawan 1). Copy them into the monthly report, on paper or online; Aangan sends nothing.
   Health problems without an ICD-11 code are listed apart, so the owner can add codes in Forms.
   Each ICD-11 code shows its row on the form (serial number and name, from the form itself), with the two total
   lines under section 18.

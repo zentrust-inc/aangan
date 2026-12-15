@@ -698,7 +698,13 @@ automated test, and the registration answers are generated from the test results
      Codes match exactly: a more specific code (5A11) is never moved to a broader row (5A14). Four printed codes are
      kept as printed: "029" and "DZD5" are not ICD-11 codes (their rows match nothing); "DB10." and "DC11." lose the
      stray full stop. The two lines under section 18 (Total New / Old OPD Visits) come from the outpatient counts.
-     Open question: HMIS may count a "new" visit per fiscal year; Aangan's "new" is the first visit in the register.
+   - **R8d (built 15 Dec 2026):** "new" follows the HMIS Recording and Reporting Guideline 2082 (DoHS IHIMS, 4th
+     edition, Magh 2082; copy in Kakani-3 › ZenHealth APPS): registration numbers start again each fiscal year, so a
+     **New Client** is the first visit in this clinic since Shrawan 1, and a disease is a new case the first time that
+     patient has its ICD-11 code in the fiscal year. The outpatient table uses the form's page-1 age groups (0-9,
+     10-14, 15-19, 20-59, 60-69, ≥70), as HMIS 9.4/9.5 print them. Still to confirm when available: the HMIS
+     Compendium of Indicator Definitions 2083, and the 2082 "minor revision" of the HMIS tools (the 2078/79 HMIS 9.5
+     section 18 list is the latest copy found; the 2082 guideline does not reprint it).
    - **R8b (built 15 Dec 2026, `tools/make_referral_forms.py`):** the referral slip (Annex 2) and the feedback
      referral slip (Annex 3) of the Patient Referral National Directive 2081 (बिरामी प्रेषण राष्ट्रिय निर्देशिका २०८१,
      Department of Health Services, Curative Service Division) ship as library forms, every field in the slip's order,

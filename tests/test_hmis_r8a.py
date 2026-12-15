@@ -48,38 +48,50 @@ def cell(sheet, age, part, sex):
     return next(r for r in sheet["outpatients"] if r["age"] == age)[part][sex]
 
 
-def test_outpatients_by_hmis_age_group_and_sex(coded):
+def test_outpatients_by_the_forms_age_groups_and_sex(coded):
     con, visit = coded
-    asha = visit(KATTIK_DAY, sex="Female", dob="1990-05-01", problems=["Type 2 diabetes"])  # before the month
-    visit("2026-11-20", asha)                                       # follow-up in the month: a visit, not new
+    asha = visit("2026-08-10", sex="Female", dob="1990-05-01", problems=["Type 2 diabetes"])  # earlier this fiscal year
+    visit("2026-11-20", asha)                                       # follow-up in the month: total, not new
     visit("2026-11-21", sex="Male", dob="2026-11-18")               # 3 days old
-    visit("2026-11-22", sex="Male", dob="2026-11-01")               # 21 days old
-    visit("2026-11-23", sex="Female", dob="2026-06-01")             # under a year
+    visit("2026-11-22", sex="Female", dob="2014-06-01")             # 12
+    visit("2026-11-23", sex="Male", dob="2009-01-01")               # 17
     visit("2026-11-24", sex="Other", age=72)                        # told age only
-    visit("2026-11-25")                                             # no sex, no age
+    visit("2026-11-25", sex="Female", dob="1960-01-01")             # 66
+    visit("2026-11-26")                                             # no sex, no age
     sheet = hmis.month(con, *MANGSIR)
-    assert (sheet["from"], sheet["to"]) == ("2026-11-16", "2026-12-15")
-    assert cell(sheet, "30-39 years", "all", "Female") == 1 and cell(sheet, "30-39 years", "new", "Female") == 0
-    assert cell(sheet, "0-7 days", "new", "Male") == 1
-    assert cell(sheet, "8-28 days", "new", "Male") == 1
-    assert cell(sheet, "29 days-<1 year", "new", "Female") == 1
-    assert cell(sheet, "70 years and over", "new", "Other") == 1
+    assert [r["age"] for r in sheet["outpatients"]] == [*hmis.AGE_GROUPS, "Age not known"]
+    assert hmis.AGE_GROUPS == ("0 - 9 Years", "10 - 14 Years", "15 - 19 Years", "20 - 59 Years", "60-69 Years", "≥70 Years")
+    assert cell(sheet, "20 - 59 Years", "all", "Female") == 1 and cell(sheet, "20 - 59 Years", "new", "Female") == 0
+    assert cell(sheet, "0 - 9 Years", "new", "Male") == 1
+    assert cell(sheet, "10 - 14 Years", "new", "Female") == 1
+    assert cell(sheet, "15 - 19 Years", "new", "Male") == 1
+    assert cell(sheet, "60-69 Years", "new", "Female") == 1
+    assert cell(sheet, "≥70 Years", "new", "Other") == 1
     assert cell(sheet, "Age not known", "new", "Sex not recorded") == 1
-    assert sum(sheet["outpatient_totals"]["all"].values()) == 6
-    assert sum(sheet["outpatient_totals"]["new"].values()) == 5
+    assert sum(sheet["outpatient_totals"]["all"].values()) == 7
+    assert sum(sheet["outpatient_totals"]["new"].values()) == 6
+    assert sheet["fiscal_year_from"] == "2026-07-17"  # Shrawan 1, 2083
+
+
+def test_a_patient_is_a_new_client_again_in_a_new_fiscal_year(coded):
+    con, visit = coded
+    key = visit("2026-06-01", sex="Female", dob="1980-01-01")      # Jestha 2083: fiscal year 2082/83
+    visit("2026-11-20", key)                                       # Mangsir 2083: fiscal year 2083/84
+    visit("2026-11-27", key)                                       # same fiscal year: not new again
+    sheet = hmis.month(con, *MANGSIR)
+    assert cell(sheet, "20 - 59 Years", "new", "Female") == 1 and cell(sheet, "20 - 59 Years", "all", "Female") == 2
+
+
+def test_the_fiscal_year_starts_on_shrawan_1():
+    assert hmis.fiscal_year_start("2026-07-16") == "2025-07-17"    # Ashadh 31, 2083
+    assert hmis.fiscal_year_start("2026-07-17") == "2026-07-17"    # Shrawan 1, 2083
 
 
 def test_a_told_age_counts_on_from_the_day_it_was_told(coded):
     con, visit = coded
-    key = visit("2016-12-01", sex="Female", age=25)                 # told 25 ten years before
+    key = visit("2016-12-01", sex="Female", age=8)                  # told 8, ten years before
     visit("2026-11-30", key)
-    assert cell(hmis.month(con, *MANGSIR), "30-39 years", "all", "Female") == 1
-
-
-def test_a_baby_with_only_a_told_age_is_not_placed_in_a_days_group(coded):
-    con, visit = coded
-    visit("2026-11-30", sex="Male", age=0)
-    assert cell(hmis.month(con, *MANGSIR), "Age not known", "new", "Male") == 1
+    assert cell(hmis.month(con, *MANGSIR), "15 - 19 Years", "all", "Female") == 1
 
 
 def test_new_morbidity_counts_a_code_once_per_patient_the_first_time_it_appears(coded):
@@ -162,7 +174,7 @@ def test_a_doctor_makes_the_sheet_on_the_reports_screen(tmp_path, width):
                 page.get_by_label("Nepali year").select_option("2077")
                 page.get_by_label("Nepali month").select_option("11")
                 page.get_by_role("button", name="Make the HMIS sheet").click()
-                table = page.locator("table").filter(has_text="New patients (first visit in this register)")
+                table = page.locator("table").filter(has_text="New Clients Served (first visit this fiscal year)")
                 table.wait_for()
                 shown = table.locator("tr.total td").nth(1).inner_text().strip()
                 n = expected["outpatient_totals"]["new"]["Female"]
@@ -218,10 +230,19 @@ def test_a_code_shows_its_form_row_or_every_row_that_shares_it():
 
 def test_the_sheet_carries_form_rows_and_the_section_18_totals(coded):
     con, visit = coded
-    old = visit(KATTIK_DAY, sex="Female", dob="1960-01-01")
+    old = visit(KATTIK_DAY, sex="Female", dob="1960-01-01")        # Kattik, same fiscal year
     visit("2026-11-20", old, problems=["High blood pressure"])
     visit("2026-11-21", sex="Male", dob="1970-01-01", problems=["Type 2 diabetes"])
     sheet = hmis.month(con, *MANGSIR)
     rows = {r["code"]: r for r in sheet["morbidity"]}
     assert [r["sn"] for r in rows["BA00"]["form_rows"]] == ["204"] and rows["5A11"]["form_rows"] == []
     assert sheet["section18_totals"]["new"]["Male"] == 1 and sheet["section18_totals"]["old"]["Female"] == 1
+
+
+def test_a_long_standing_problem_is_new_again_in_a_new_fiscal_year_but_once(coded):
+    con, visit = coded
+    key = visit("2026-06-01", sex="Female", dob="1960-01-01", problems=["High blood pressure"])  # fiscal year 2082/83
+    visit("2026-11-20", key, problems=["High blood pressure"])                                   # 2083/84: new again
+    visit("2026-11-28", key, problems=["High blood pressure"])                                   # same year: not again
+    rows = {r["code"]: r for r in hmis.month(con, *MANGSIR)["morbidity"]}
+    assert rows["BA00"]["Female"] == 1
