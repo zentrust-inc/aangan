@@ -132,3 +132,40 @@ process.stdout.write(JSON.stringify(ctx.AS.search(ix, "hba1c", "lab").map((r) =>
     out = subprocess.run([NODE, str(script), os.path.join(STATIC, "remote", "search.js")], capture_output=True,
                          text=True, encoding="utf-8", timeout=60)
     assert json.loads(out.stdout) == ["Lab test"], out.stderr
+
+
+def test_the_phone_answers_the_status_and_national_id_check_as_the_pc(both):
+    paths = ["/api/status", "/api/national-id?n=1234567890", "/api/national-id?n=%E0%A5%A7%E0%A5%A8%E0%A5%A9%20456-7890",
+             "/api/national-id?n=9876543210", "/api/national-id?n=12345", "/api/national-id?n="]
+    on_phone = both["phone"](paths)
+    pc_status, phone_status = both["pc"](paths[0])["body"], on_phone[paths[0]]["body"]
+    assert {k: v for k, v in pc_status.items() if k != "mirror_synced_at"} == \
+        {k: v for k, v in phone_status.items() if k != "synced_copy"}
+    for path in paths[1:]:
+        assert both["pc"](path) == on_phone[path], path
+    assert [p["name"] for p in on_phone[paths[2]]["body"]["same"]] == ["Gita Karki"]  # Nepali digits, spaces, dashes
+    key = both["con"].execute("SELECT key FROM patients WHERE name='Gita Karki'").fetchone()[0]
+    own = f"/api/national-id?n=1234567890&key={key}"  # the patient's own number is not "another patient"
+    assert both["pc"](own) == both["phone"]([own])[own] == {"status": 200, "body": {"same": []}}
+
+
+def test_the_phone_asks_the_screens_python_for_medicine_names(both):
+    on_phone = both["phone"](["/api/drugs?q=para", "/api/drugs?q=p"])
+    assert on_phone["/api/drugs?q=para"]["body"] == [{"asked": "para"}]
+    assert on_phone["/api/drugs?q=p"]["body"] == []
+
+
+DEMO_BUILD = os.path.join(os.path.dirname(HERE), "register", "static", "demo", "build", "register.json")
+
+
+@pytest.mark.skipif(not os.path.exists(DEMO_BUILD), reason="no demo build (npm install && npm run build)")
+def test_the_phones_python_suggests_the_same_medicines_as_the_pc():
+    from register import dictionary as dic
+
+    dic.load_drug_index(None)
+    queries = ["para", "metf", "amlo", "ibu", "ome", "insulin", "ator 10", "x"]
+    done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE),
+                           json.dumps([{"type": "drugs", "q": q} for q in queries])],
+                          capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [dic.find_drugs(q) for q in queries]

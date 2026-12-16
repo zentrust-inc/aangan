@@ -1,6 +1,7 @@
 import { loadPyodide } from "/demo/build/pyodide/pyodide.mjs";
 
-// Run the clinic's B4 report code on a projection of the locked copy. This worker uses memory only.
+// Run the clinic PC's own Python on the phone: the B4 reports on a projection of the locked copy, and the medicine
+// box's suggestions from the list Aangan ships with. This worker uses memory only.
 const ready = (async () => {
   const [py, files] = await Promise.all([
     loadPyodide({ indexURL: "/demo/build/pyodide/" }),
@@ -15,7 +16,21 @@ const ready = (async () => {
   return py;
 })();
 
+let drugsLoaded = false;
 self.onmessage = async ({ data }) => {
+  if (data.type === "drugs") {  // the medicine box: the PC's dictionary.find_drugs
+    try {
+      const py = await ready;
+      if (!drugsLoaded) { py.runPython("from register import dictionary as dic\ndic.load_drug_index(None)"); drugsLoaded = true; }
+      py.globals.set("drug_query", String(data.q || ""));
+      try {
+        self.postMessage({ id: data.id, body: JSON.parse(py.runPython("json.dumps(dic.find_drugs(drug_query), ensure_ascii=False)")) });
+      } finally { py.globals.delete("drug_query"); }
+    } catch {
+      self.postMessage({ id: data.id, body: [] });
+    }
+    return;
+  }
   try {
     const py = await ready;
     py.globals.set("report_request", JSON.stringify(data.args));

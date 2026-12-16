@@ -9,7 +9,7 @@
   let KEY = null;
   let reportWorker;
   let reportId = 0;
-  function report(args, reply) {
+  function report(args, reply, extra) {
     reportWorker ||= new Worker("/remote/report-worker.js", { type: "module" });
     const id = ++reportId;
     const done = ({ data }) => {
@@ -18,7 +18,7 @@
       reply(data);
     };
     reportWorker.addEventListener("message", done);
-    reportWorker.postMessage({ id, args });
+    reportWorker.postMessage({ id, args, ...extra });
   }
   const sw = navigator.serviceWorker;
   const tell = (msg) => new Promise((res) => {
@@ -32,6 +32,7 @@
     if (m.type === "need-key") return reply({ key: KEY });
     if (m.type === "flush") { reply({ ok: true }); return flush(); }
     if (m.type === "report") return report(m.args, reply);
+    if (m.type === "drugs") return report(null, reply, { type: "drugs", q: m.q });
     if (m.type === "fetch-file") {
       if (AD.mode() === "link") return reply({ linkOnly: true });
       if (!AD.ready()) { showSignIn(true); return reply({ needSignIn: true }); }
