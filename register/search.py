@@ -123,9 +123,12 @@ def _search(con: sqlite3.Connection, q: str, limit: int = MAX_RESULTS, cat: str 
             except sqlite3.OperationalError:
                 rows = []
         digits_only = term["orig"].isdigit()
-        if digits_only and len(term["orig"]) >= 3 and (allowed is None or "phone" in allowed):
-            for r in con.execute("SELECT id, phones FROM patients WHERE phones LIKE ?", (f"%{term['orig']}%",)):
-                rows.append((r["id"], "phone", r["phones"], 10, r["phones"]))
+        if digits_only and len(term["orig"]) >= 3:
+            # a number typed in part, or without the spaces or dashes it was written with: compare the digits of
+            # each phone number (the phone copy, register/static/remote/search.js, does the same)
+            for r in con.execute("SELECT patient_id, display, weight, raw FROM search WHERE field='phone'"):
+                if term["orig"] in re.sub(r"\D", "", r["display"] or ""):
+                    rows.append((r["patient_id"], "phone", r["display"], r["weight"], r["raw"]))
         for pid, fld, display, weight, raw in rows:
             if step and pid not in per_patient:
                 continue

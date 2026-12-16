@@ -442,6 +442,23 @@ def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
         browser.close()
 
 
+def test_the_phone_search_finds_what_the_clinic_pc_finds(synced):
+    """A lab test found by another of its names, a mobile typed in groups, and the PC's own lab-test line."""
+    with playwright.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = b.new_context(viewport={"width": 390, "height": 844})
+        ctx.add_init_script(FAKE)
+        pg = ctx.new_page()
+        enrol(pg, synced["url"], synced["key"])
+        pg.fill("#q", "sugar")  # another name of the glucose test, as on the clinic PC
+        pg.wait_for_function("() => [...document.querySelectorAll('.r-name')].some(x => x.textContent === 'Sita Maharjan')")
+        sita = next(t for t in pg.locator(".result").all_inner_texts() if "Sita Maharjan" in t)
+        assert "Lab test" in sita and "(2022-03-09)" in sita  # the PC's own line, with the PC's date
+        pg.fill("#q", "9800 000 011")  # a mobile read out in groups
+        pg.wait_for_function("() => (document.querySelector('.r-name') || {}).textContent === 'Sita Maharjan'")
+        b.close()
+
+
 def test_the_clinic_screens_on_a_phone(synced):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -1719,7 +1736,8 @@ def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch
             page.get_by_role("button", name="Sync now", exact=True).click()
             page.get_by_text("You can shut down now.", exact=False).wait_for()
             assert "index.aan" in drive.puts
-            assert " · " in page.locator("#synclink").inner_text()
+            # the link asks for the new sync time once the page shows "done": wait for that answer, not the click
+            playwright.expect(page.locator("#synclink")).to_contain_text(" · ")
             for width in (1280, 390):
                 page.set_viewport_size({"width": width, "height": 900})
                 page.screenshot(path=tmp_path / f"manual-sync-{width}.png")
