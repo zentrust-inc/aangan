@@ -25,6 +25,7 @@ from . import documents
 from . import corrections
 from . import entries
 from . import extra_backup
+from . import logs
 from . import twofactor
 from . import fhir
 from . import formdefs
@@ -204,7 +205,7 @@ def backup(db_path: str, dirs: list[str], keep: int = 30) -> list[str]:
             for old in sorted(glob.glob(os.path.join(d, "register-????-??-??.db")))[:-keep]:
                 os.remove(old)
         except (OSError, sqlite3.Error) as e:  # a missing USB stick must not stop the app
-            print(f"Backup to {d} skipped: {e}")
+            print(f"Backup to {d} skipped: {logs.describe(e)}")
     return made
 
 
@@ -296,7 +297,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
         def _key_refused(self, why):
             page = f"<!doctype html><meta charset=utf-8><body style='font:18px sans-serif;padding:40px'><p>{escape(why)}</p>"
             return self._send(409, page.encode(), "text/html; charset=utf-8")
-        def log_message(self, *args):  # keep the console quiet; nothing is logged to disk
+        def log_message(self, *args):  # no request log: an address can carry a search word or a name (D1)
             pass
 
         def _send(self, code: int, body: bytes, ctype: str, cookie=None):
@@ -856,6 +857,10 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
     return Handler
 
 
+class LocalServer(logs.SafeErrors, ThreadingHTTPServer):
+    """The clinic PC's web server. A failed request goes to aangan.log without patient details (D1)."""
+
+
 def take_in_fn(con, lock, data_dir, docs_dir):
     def run(drive, folder):
         return outbox.take_in(con, drive, mirror.load_key(data_dir), folder, docs_dir, lock)
@@ -881,7 +886,7 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
         daily()
     docs_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "documents")
     extra = [d for d in backup_dirs or [] if os.path.normcase(os.path.abspath(d)) != own_backups(db_path)]
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True,
+    httpd = LocalServer(("127.0.0.1", port), make_handler(con, lock, docs_dir, db_path, require_accounts=True,
                                                                   extra_backup_dir=extra[0] if extra else ""))
     return httpd
 
