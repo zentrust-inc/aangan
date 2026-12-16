@@ -1736,7 +1736,8 @@ def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch
             page.get_by_role("button", name="Sync now", exact=True).click()
             page.get_by_text("You can shut down now.", exact=False).wait_for()
             assert "index.aan" in drive.puts
-            assert " · " in page.locator("#synclink").inner_text()
+            # the link asks for the new sync time once the page shows "done": wait for that answer, not the click
+            playwright.expect(page.locator("#synclink")).to_contain_text(" · ")
             for width in (1280, 390):
                 page.set_viewport_size({"width": width, "height": 900})
                 page.screenshot(path=tmp_path / f"manual-sync-{width}.png")
