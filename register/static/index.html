@@ -622,7 +622,7 @@ function closeViewer(fromHistory) {
   if (!fromHistory && history.state && history.state.viewer) history.back();
 }
 // a photo is always a picture; a paper's page says what it is; an earlier paper is looked at when it arrives
-const viewerKind = (url, kind) => kind || (/^(\/photo\/|blob:)/.test(url) ? "image" : "auto");
+const viewerKind = (url, kind) => kind || (/^\/photo\//.test(url) ? "image" : "auto");
 function openViewer(url, title, set) {
   closeViewer(true);
   const items = set && set.length ? set : [{ url, title }];
@@ -771,7 +771,8 @@ window.addEventListener("popstate", () => { if (document.querySelector(".viewer"
 const viewerTitle = (a) => a.getAttribute("title") || a.textContent.trim().slice(0, 60);
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[href]");
-  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // a link that saves a file (a downloaded list, Save in the viewer) saves it, and is never opened here
+  if (!a || a.hasAttribute("download") || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const href = a.getAttribute("href");
   if (!IN_VIEWER.test(href)) return;
   e.preventDefault();
