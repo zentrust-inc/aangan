@@ -158,14 +158,78 @@ def test_the_phone_asks_the_screens_python_for_medicine_names(both):
 DEMO_BUILD = os.path.join(os.path.dirname(HERE), "register", "static", "demo", "build", "register.json")
 
 
-@pytest.mark.skipif(not os.path.exists(DEMO_BUILD), reason="no demo build (npm install && npm run build)")
-def test_the_phones_python_suggests_the_same_medicines_as_the_pc():
+def phone_python(messages, tmp_path):
+    """The phone's Python worker (register/static/remote/report-worker.js), run in Node on the demo build."""
+    path = tmp_path / "messages.json"
+    path.write_text(json.dumps(messages), encoding="utf-8")
+    done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE), str(path)],
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+needs_demo_build = pytest.mark.skipif(not os.path.exists(DEMO_BUILD), reason="no demo build (npm install && npm run build)")
+
+
+@needs_demo_build
+def test_the_phones_python_suggests_the_same_medicines_as_the_pc(tmp_path):
     from register import dictionary as dic
 
     dic.load_drug_index(None)
     queries = ["para", "metf", "amlo", "ibu", "ome", "insulin", "ator 10", "x"]
-    done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE),
-                           json.dumps([{"type": "drugs", "q": q} for q in queries])],
-                          capture_output=True, text=True, encoding="utf-8", timeout=300)
-    assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout) == [dic.find_drugs(q) for q in queries]
+    assert phone_python([{"type": "drugs", "q": q} for q in queries], tmp_path) == [dic.find_drugs(q) for q in queries]
+
+
+# visits the clinic PC refuses, made up
+BAD_VISITS = [
+    {"form": "first_visit", "date": "2024-05-05", "entered_by": "Nurse", "values": {"name": "Test A", "weight": "abc"}},
+    {"form": "first_visit", "date": "2024-05-05", "entered_by": "Nurse", "values": {"name": "Test B", "national_id": "12345"}},
+    {"form": "first_visit", "date": "2024-13-45", "entered_by": "Nurse", "values": {"name": "Test C"}},
+    {"form": "first_visit", "date": "2024-05-05", "entered_by": "Nurse", "values": {"name": "Test D", "weight": 9999}},
+    {"form": "nope", "date": "2024-05-05", "entered_by": "Nurse", "values": {"name": "Test E"}},
+]
+GOOD_VISIT = {"form": "first_visit", "date": "2024-05-05", "entered_by": "Nurse",
+              "values": {"name": "Test F", "weight": 61, "national_id": "५५५ ५५५-५५५५"}}
+
+
+def copy_check(both, body):
+    """What the phone's Python is asked, from what the copy holds: entries.check_visit's arguments."""
+    form = both["pc"](f"/api/form/{body['form']}")
+    return [body, form["body"] if form["status"] == 200 else None, both["pc"]("/api/concepts")["body"], None, False]
+
+
+def test_the_phone_check_of_a_visit_gives_the_pcs_errors(both):
+    from register import entries
+
+    for body in BAD_VISITS:
+        answer = both["pc"]({"path": "/api/encounter", "body": body})
+        assert answer["status"] == 400 and answer["body"]["errors"]
+        assert entries.check_visit(*copy_check(both, body)) == answer["body"]["errors"], body
+    assert entries.check_visit(*copy_check(both, GOOD_VISIT)) == []
+    # a visit being changed is checked against the form it was saved with
+    pid = both["con"].execute("SELECT id FROM patients WHERE name='Sita Maharjan'").fetchone()[0]
+    enc = next(e for e in both["pc"](f"/api/patient/{pid}")["body"]["encounters"] if e["form"] == "lab_report")
+    reason = {"correction": {"kind": "entry_mistake", "reason": "typed in the wrong box"}}
+    for body in ({"date": enc["date"], "entered_by": "Nurse", "values": {"hba1c": 6.9}},  # no reason given
+                 {"date": enc["date"], "entered_by": "Nurse", "values": {"hba1c": "seven"}, **reason}):
+        answer = both["pc"]({"path": f"/api/encounter/{enc['id']}", "body": body})
+        assert answer["status"] == 400 and answer["body"]["errors"]
+        args = copy_check(both, {**body, "form": enc["form"]})
+        assert entries.check_visit(body, args[1], args[2], enc["form_schema"], True) == answer["body"]["errors"]
+    good = {"date": enc["date"], "entered_by": "Nurse", "values": {"hba1c": 6.9}, **reason}
+    assert entries.check_visit(good, args[1], args[2], enc["form_schema"], True) == []
+
+
+def test_the_phone_asks_the_screens_python_to_check_a_visit_before_keeping_it(both):
+    item = {"key": "visit", "path": "/api/encounter", "body": BAD_VISITS[0]}
+    answer = both["phone"]([item])["visit"]
+    assert answer == {"status": 400, "body": {"errors": ["checked first_visit with the form first_visit and true items"]}}
+
+
+@needs_demo_build
+def test_the_phones_python_checks_a_visit_as_the_pc(both, tmp_path):
+    from register import entries
+
+    bodies = BAD_VISITS + [GOOD_VISIT]
+    expected = [entries.check_visit(*copy_check(both, body)) for body in bodies]
+    assert phone_python([{"type": "check", "args": copy_check(both, body)} for body in bodies], tmp_path) == expected
