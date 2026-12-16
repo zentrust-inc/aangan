@@ -88,7 +88,7 @@ def both(tmp_path_factory):
 
     def phone(items, actor="none"):
         done = subprocess.run([NODE, os.path.join(HERE, "phone_copy.js"), STATIC, index, key.hex(), actor,
-                               json.dumps(items)], capture_output=True, text=True, timeout=120)
+                               json.dumps(items)], capture_output=True, text=True, encoding="utf-8", timeout=120)
         assert done.returncode == 0, done.stderr
         return json.loads(done.stdout)
 
@@ -130,5 +130,5 @@ ix.lines = ctx.AS.build(ix);
 process.stdout.write(JSON.stringify(ctx.AS.search(ix, "hba1c", "lab").map((r) => r.match_field)));
 """)
     out = subprocess.run([NODE, str(script), os.path.join(STATIC, "remote", "search.js")], capture_output=True,
-                         text=True, timeout=60)
+                         text=True, encoding="utf-8", timeout=60)
     assert json.loads(out.stdout) == ["Lab test"], out.stderr
