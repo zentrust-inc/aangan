@@ -19,6 +19,12 @@ New in this release:
   age, sex and address come from the patient's record.
 - **Two corrections to the HMIS 9.5 disease list.** Row 054 (reproductive tract infection, female) is ICD-11
   GA0Z, as printed, and row 043 is for female patients only. A health problem coded GA0Z now finds its row.
+- **Aangan's messages are kept in a file, however Aangan starts.** `aangan.log` in the data folder now gets
+  Aangan's messages whether it was opened with the Aangan icon or with **Start Aangan.bat** (which still shows them in
+  its black window too). The log holds no patient details. It is cut at 5 MB, and the last 5 cut files are kept.
+- **How-to guides for clinics.** Setting up the clinic PC, daily use for the owner and doctors, daily use for the
+  front desk, a checklist to protect the PC, and one page for when something goes wrong, in English and Nepali. They
+  are on GitHub in `docs/guides`, not in the ZIP; print them for the clinic. The Nepali text awaits native review.
 - **The extra backup copy stays at the clinic.** The extra daily copy (`backup_dir` in config.ini) is not locked,
   so Aangan no longer writes it into a folder that a cloud app syncs (OneDrive, Dropbox, Google Drive, iCloud) or
   into the Sync folder. The Sync page says where the extra copy goes. The locked copy for the cloud goes through

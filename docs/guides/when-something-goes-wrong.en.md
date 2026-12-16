@@ -32,7 +32,7 @@ were doing, and follow the line below that fits.
 
 - **aangan.log** is in the data folder (`data_dir` in `config.ini`, by default `C:\Aangan\Register\aangan.log`).
   Older files are next to it (`aangan.log.1` and on), if any.
-- In Aangan 1.2.0 and earlier, `aangan.log` is written only when Aangan was opened with the Aangan icon. If Aangan
+- In Aangan 1.0.0, `aangan.log` is written only when Aangan was opened with the Aangan icon. If Aangan
   was started with **Start Aangan.bat**, the messages are in its black window: take a photo of that window.
 - The version is in **About Aangan** at the bottom of every screen, and on the **Sync** page.
 

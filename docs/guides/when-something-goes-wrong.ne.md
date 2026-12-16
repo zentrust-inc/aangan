@@ -34,7 +34,7 @@ English: [When something goes wrong](when-something-goes-wrong.en.md)
 
 - **aangan.log** डाटा फोल्डरमा छ (`config.ini` को `data_dir`, पूर्वनिर्धारित `C:\Aangan\Register\aangan.log`)।
   पुराना फाइल (`aangan.log.1` र अरू) भए छेउमै हुन्छन्।
-- Aangan 1.2.0 र त्योभन्दा पुरानोमा `aangan.log` Aangan को चिन्हबाट खोल्दा मात्र लेखिन्छ। **Start Aangan.bat** बाट
+- Aangan 1.0.0 मा `aangan.log` Aangan को चिन्हबाट खोल्दा मात्र लेखिन्छ। **Start Aangan.bat** बाट
   खोलेको भए सन्देश कालो झ्यालमा हुन्छन्: त्यो झ्यालको फोटो खिच्नुहोस्।
 - संस्करण हरेक स्क्रिनको तल **About Aangan** (आँगनबारे) र **Sync** पानामा देखिन्छ।
 
