@@ -424,7 +424,7 @@ def test_enrolled_phone_can_read_legacy_photos_and_criteria(synced):
         assert pg.get_by_role("row").filter(has_text="Sample measure").get_by_role("cell", name="0", exact=True).is_visible()
         pg.wait_for_function("() => document.querySelector('img.p-photo')?.naturalWidth > 0")
         pg.get_by_role("link", name="Patient photo").click()
-        pg.frame_locator("iframe.viewer-frame").locator("img").wait_for()
+        pg.locator(".viewer img.viewer-img.ready").wait_for()
         pg.get_by_role("button", name="← Back", exact=True).click()
 
         # The provider publishes a newer index before publishing its thumbnail pack.
@@ -485,7 +485,7 @@ def test_the_clinic_screens_on_a_phone(synced):
         assert "Print status sheet" not in pg.inner_text("main") and "Criteria" not in pg.inner_text("main")
         # a paper opens inside the app with Back; the phone's own back gesture closes it too
         pg.locator("a.doc-thumb").first.click()
-        pg.wait_for_selector(".viewer .viewer-frame")
+        pg.wait_for_selector(".viewer img.viewer-img.ready")
         pg.go_back()
         pg.wait_for_function("() => !document.querySelector('.viewer')")
         # its page: fetched from the pretend Drive by this page, unlocked by the service worker
@@ -627,6 +627,97 @@ def test_pc_serves_the_same_screens_without_the_phone_parts(tmp_path):
             b.close()
     finally:
         httpd.shutdown()
+
+
+def _sample_picture(path, size, colour):
+    """A made-up picture the size of a phone camera's, stamped SAMPLE."""
+    from PIL import Image, ImageDraw
+    image = Image.new("RGB", size, colour)
+    ImageDraw.Draw(image).text((size[0] // 3, size[1] // 2), "SAMPLE", fill="white", font_size=size[1] // 8)
+    image.save(path, quality=70)
+    return path
+
+
+@pytest.mark.parametrize("width,height", [(1280, 850), (390, 844)])
+def test_photos_open_fitted_to_the_screen_and_each_one_shows_large(tmp_path, width, height):
+    """A photo opens whole and as large as the screen allows, not at its full size. With more than one photo (or a
+    paper with more than one page) the large view moves from one to the next. + zooms in, Fit shows it whole again."""
+    import base64
+
+    from register import db, documents
+    dbp = str(tmp_path / "register.db")
+    info = seed_clinic(dbp)
+    docs_dir = str(tmp_path / "documents")
+    con = db.connect(dbp)
+    con.execute("CREATE TABLE photos(id INTEGER PRIMARY KEY, patient_id INTEGER, path TEXT)")
+    con.execute("CREATE TABLE docs(id INTEGER PRIMARY KEY, patient_id INTEGER, date TEXT, path TEXT)")
+    pid = con.execute("SELECT id FROM patients WHERE key=?", (info["sita"]["key"],)).fetchone()[0]
+    sizes = [(4000, 3000), (3000, 4000), (2400, 2400)]
+    for n, (size, colour) in enumerate(zip(sizes, ["#335533", "#553333", "#333355"])):
+        con.execute("INSERT INTO photos VALUES (?,?,?)", (901 + n, pid, _sample_picture(str(tmp_path / f"photo{n}.jpg"), size, colour)))
+    pages = [{"name": f"page{n}.jpg", "data": base64.b64encode(
+        open(_sample_picture(str(tmp_path / f"page{n}.jpg"), (2480, 3508), "#eeeeee"), "rb").read()).decode()} for n in range(2)]
+    assert not documents.add(con, docs_dir, {"patient_key": info["sita"]["key"], "doc_type": "Lab report", "date_written": "2022-03-09",
+                                             "entered_by": "Test Nurse", "pages": pages}).get("errors")
+    con.commit()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), docs_dir, dbp))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    fits = """() => { const stage = document.querySelector('.viewer-stage'), img = document.querySelector('.viewer-img.ready');
+        if (!img) return null;
+        const s = stage.getBoundingClientRect(), i = img.getBoundingClientRect();
+        return { inside: i.width <= s.width + 1 && i.height <= s.height + 1,
+                 fills: Math.abs(i.width - s.width) <= 2 || Math.abs(i.height - s.height) <= 2,
+                 width: i.width, stage: s.width, src: img.getAttribute('src') }; }"""
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            pg = browser.new_page(viewport={"width": width, "height": height})
+            errors = []
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(f"http://127.0.0.1:{httpd.server_port}/#p/{pid}")
+            pg.wait_for_function("() => document.querySelector('img.p-photo')?.naturalWidth > 0")
+            # the other photos show small on the patient page, not as names
+            assert pg.locator(".photo-row img").count() == 2
+            pg.get_by_role("link", name="Patient photo", exact=True).click()
+            pg.locator(".viewer img.viewer-img.ready").wait_for()
+            shape = pg.evaluate(fits)
+            assert shape["inside"] and shape["fills"], shape
+            assert pg.locator(".viewer-count").text_content() == "1 / 3"
+            assert pg.get_by_role("button", name="Previous").is_disabled()
+            pg.screenshot(path=tmp_path / f"photo-{width}.png")
+            # + zooms in past the screen; Fit shows the whole photo again
+            pg.get_by_role("button", name="Zoom in").click()
+            assert pg.evaluate(fits)["width"] > shape["stage"] * 1.2
+            assert pg.locator(".viewer-stage.zoomed").count() == 1
+            pg.get_by_role("button", name="Fit to screen").click()
+            assert pg.evaluate(fits)["inside"]
+            # the next photo, as large as the first, by the button and by the arrow key
+            pg.get_by_role("button", name="Next").click()
+            pg.wait_for_function("() => document.querySelector('.viewer-count').textContent === '2 / 3'")
+            pg.wait_for_function("() => document.querySelector('.viewer-img.ready')?.getAttribute('src') === '/photo/902'")
+            shape = pg.evaluate(fits)
+            assert shape["inside"] and shape["fills"], shape
+            pg.keyboard.press("ArrowRight")
+            pg.wait_for_function("() => document.querySelector('.viewer-img.ready')?.getAttribute('src') === '/photo/903'")
+            assert pg.get_by_role("button", name="Next").is_disabled()
+            pg.get_by_role("button", name="← Back", exact=True).click()
+            pg.wait_for_function("() => !document.querySelector('.viewer')")
+            # a paper's pages are one set too, each page fitted
+            pg.locator("a.doc-thumb").first.click()
+            pg.locator(".viewer img.viewer-img.ready").wait_for()
+            assert pg.locator(".viewer-count").text_content() == "1 / 2"
+            assert pg.evaluate(fits)["inside"]
+            pg.get_by_role("button", name="Next").click()
+            pg.wait_for_function("() => document.querySelector('.viewer-count').textContent === '2 / 2'")
+            pg.locator(".viewer img.viewer-img.ready").wait_for()
+            assert pg.evaluate(fits)["inside"]
+            pg.keyboard.press("Escape")
+            pg.wait_for_function("() => !document.querySelector('.viewer')")
+            assert errors == []
+            browser.close()
+    finally:
+        httpd.shutdown()
+        con.close()
 
 
 def _paper_photo(path):
@@ -1362,7 +1453,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 15  # every page, incl. FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form
+            assert boss.locator(".help-list li").count() == 16  # every page, incl. FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form, photos
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
