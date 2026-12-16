@@ -16,10 +16,10 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-28";
+const SHELL = "aangan-shell-29";
 const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js",
-  "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/accessibility.css", "/display-preferences.js",
+  "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/help/view-photos.md", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;

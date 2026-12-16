@@ -47,6 +47,9 @@ Every screen has **Help · मद्दत**. **Text size** at the top makes the
 3. Click **Choose files**, or **Photo from phone** and scan the code with a phone on the clinic Wi-Fi.
 4. Check each page can be read. Click **Save paper**.
 
+To look at a photo or a paper again, click it. It opens fitted to the screen. **+** zooms in, **Fit** shows it whole,
+and **▶** and **◀** go to the next photo or page. **← Back** closes it.
+
 ## Print a visit for the patient
 
 1. On the visit, click **Print**.

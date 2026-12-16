@@ -384,7 +384,28 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .viewer-bar { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid var(--line);
                 background: var(--card); box-shadow: var(--shadow); }
   .viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+  .viewer-body { position: relative; flex: 1; min-height: 0; display: flex; }
+  .viewer-stage { flex: 1; min-width: 0; display: flex; overflow: auto; position: relative; background: #1a1a1a;
+                  touch-action: none; user-select: none; -webkit-user-select: none; }
+  .viewer-img { display: block; flex: none; margin: auto; cursor: zoom-in; }
+  .viewer-img:not(.ready) { visibility: hidden; }
+  .viewer-stage.zoomed .viewer-img { cursor: zoom-out; }
   .viewer-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+  .viewer-note { margin: auto; color: #eee; padding: 20px; }
+  .viewer-prev, .viewer-next { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; font-size: 20px;
+                               min-width: 44px; min-height: 56px; opacity: .9; }
+  .viewer-prev { left: 8px; } .viewer-next { right: 8px; }
+  .viewer-prev:disabled, .viewer-next:disabled { opacity: .3; }
+  .viewer-foot { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+                 display: flex; align-items: center; gap: 10px; z-index: 1; padding: 6px 10px; border-radius: 12px;
+                 background: var(--card); box-shadow: var(--shadow); }
+  .viewer-foot[hidden] { display: none; }
+  .viewer-tools { display: flex; gap: 6px; }
+  .viewer-tools .btn { min-width: 44px; }
+  .viewer-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .viewer-count:empty { display: none; }
+  .photo-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .photo-row img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; background: var(--line); }
   body.viewing .rmenu { display: none; }
 </style>
 <link rel="stylesheet" href="/accessibility.css">
@@ -586,46 +607,181 @@ $("#hback").addEventListener("click", () => {
   if (history.length > 1 && location.hash) history.back(); else { $("#q").value = ""; location.hash = ""; }
 });
 
-// papers open inside Aangan, under a bar with Back (and Share), so nothing ever leaves the app's own window with no
-// way back (an installed app has no browser buttons)
+// papers and photos open inside Aangan, under a bar with Back (and Save or Share), so nothing ever leaves the app's
+// own window with no way back (an installed app has no browser buttons). A picture opens whole, fitted to the
+// screen. − and + (or a click, a double tap, a pinch, or Ctrl and the mouse wheel) zoom in and out, and Fit shows it
+// whole again. When a patient has more than one photo, or a paper more than one page, ◀ and ▶ (or the arrow keys, or
+// a swipe) move between them, each one shown as large as the screen allows.
 const IN_VIEWER = /^(\/(page|photo|doc)\/|blob:)/;
+let viewerUrls = [];
 function closeViewer(fromHistory) {
   const v = document.querySelector(".viewer");
   if (!v) return;
   v.close(); v.remove(); document.body.classList.remove("viewing");
+  viewerUrls.forEach((u) => URL.revokeObjectURL(u)); viewerUrls = [];
   if (!fromHistory && history.state && history.state.viewer) history.back();
 }
-function openViewer(url, title) {
+// a photo is always a picture; a paper's page says what it is; an earlier paper is looked at when it arrives
+const viewerKind = (url, kind) => kind || (/^(\/photo\/|blob:)/.test(url) ? "image" : "auto");
+function openViewer(url, title, set) {
   closeViewer(true);
-  const frame = el("iframe", { class: "viewer-frame", src: url, title: title || "Paper" });
+  const items = set && set.length ? set : [{ url, title }];
+  let at = Math.max(0, items.findIndex((item) => item.url === url));
+  const MAX = 4;  // zoom in up to four times the picture's own size
+  let img = null, scale = 1, shown = 0;
+  const stage = el("div", { class: "viewer-stage" });
+  const name = el("span", { class: "viewer-title" });
+  const count = el("span", { class: "viewer-count", "aria-live": "polite" });
+  // the whole picture, as large as the screen allows (a small picture at most twice its own size, so it stays sharp)
+  const fitOf = () => Math.min(2, stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight);
+  // size the picture; the point under (fx, fy) on the screen, or the middle, stays where it is
+  function setScale(target, fx = stage.clientWidth / 2, fy = stage.clientHeight / 2) {
+    if (!img || !img.naturalWidth || !stage.clientWidth) return;
+    const fit = fitOf();
+    scale = Math.min(Math.max(target, 1), Math.max(1, MAX / fit));
+    const rx = img.offsetWidth ? (stage.scrollLeft + fx - img.offsetLeft) / img.offsetWidth : .5;
+    const ry = img.offsetHeight ? (stage.scrollTop + fy - img.offsetTop) / img.offsetHeight : .5;
+    img.style.width = Math.round(img.naturalWidth * fit * scale) + "px";
+    img.style.height = Math.round(img.naturalHeight * fit * scale) + "px";
+    stage.scrollLeft = img.offsetLeft + rx * img.offsetWidth - fx;
+    stage.scrollTop = img.offsetTop + ry * img.offsetHeight - fy;
+    img.classList.add("ready");
+    stage.classList.toggle("zoomed", scale > 1.001);
+    zoomOut.disabled = fitBtn.disabled = scale <= 1.001;
+    zoomIn.disabled = scale >= Math.max(1, MAX / fit) - .001;
+  }
+  const zoomBy = (factor, fx, fy) => setScale(scale * factor, fx, fy);
+  const zoomOut = el("button", { class: "btn", type: "button", "aria-label": "Zoom out", title: "Zoom out", onclick: () => zoomBy(1 / 1.5) }, "−");
+  const fitBtn = el("button", { class: "btn", type: "button", "aria-label": "Fit to screen", title: "Fit to screen", onclick: () => setScale(1) }, "Fit");
+  const zoomIn = el("button", { class: "btn", type: "button", "aria-label": "Zoom in", title: "Zoom in", onclick: () => zoomBy(1.5) }, "+");
+  const tools = el("span", { class: "viewer-tools" }, zoomOut, fitBtn, zoomIn);
+  const prev = el("button", { class: "btn viewer-prev", type: "button", "aria-label": "Previous", title: "Previous", onclick: () => show(at - 1) }, "◀");
+  const foot = el("div", { class: "viewer-foot" }, tools, count);
+  const next = el("button", { class: "btn viewer-next", type: "button", "aria-label": "Next", title: "Next", onclick: () => show(at + 1) }, "▶");
+  async function show(i) {
+    if (i < 0 || i >= items.length) return;
+    at = i;
+    const item = items[at], ticket = ++shown;
+    name.textContent = item.title || title || "";
+    count.textContent = items.length > 1 ? `${at + 1} / ${items.length}` : "";
+    prev.hidden = next.hidden = items.length < 2;
+    prev.disabled = at === 0; next.disabled = at === items.length - 1;
+    img = null; scale = 1; stage.classList.remove("zoomed"); stage.scrollTo(0, 0);
+    let kind = viewerKind(item.url, item.kind), src = item.url;
+    if (kind === "auto") {
+      try {
+        const blob = await (await fetch(item.url)).blob();
+        if (ticket !== shown) return;
+        if (blob.type.startsWith("image/")) { src = URL.createObjectURL(blob); viewerUrls.push(src); kind = "image"; } else kind = "frame";
+      } catch (e) { kind = "frame"; }
+    }
+    tools.hidden = kind !== "image";
+    foot.hidden = tools.hidden && items.length < 2;
+    if (kind !== "image") return stage.replaceChildren(el("iframe", { class: "viewer-frame", src: item.url, title: item.title || title || "Paper" }));
+    const pic = el("img", { class: "viewer-img", src, alt: item.title || title || "Photo", draggable: "false" });
+    pic.addEventListener("load", () => { if (img === pic) setScale(1); });
+    pic.addEventListener("error", () => { if (img === pic) stage.replaceChildren(el("div", { class: "viewer-note" }, "This picture could not be opened.")); });
+    img = pic;
+    stage.replaceChildren(pic);
+    // the next and previous pictures are fetched ahead, so ◀ and ▶ are quick
+    for (const near of [items[at + 1], items[at - 1]]) if (near && viewerKind(near.url, near.kind) === "image") new Image().src = near.url;
+  }
+  // a click (or a double tap) zooms in where it lands, and out again; a drag moves a zoomed picture; two fingers
+  // pinch; a swipe on a whole picture goes to the next one
+  const pointers = new Map();
+  let pinch = null, drag = null, lastTap = 0;
+  const local = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  stage.addEventListener("pointerdown", (e) => {
+    if (!img) return;
+    stage.setPointerCapture?.(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, scale }; drag = null;
+    } else drag = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop, moved: false };
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()], r = stage.getBoundingClientRect();
+      setScale(pinch.scale * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+    } else if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+      if (scale > 1.001) { stage.scrollLeft = drag.left - dx; stage.scrollTop = drag.top - dy; }
+    }
+  });
+  const lift = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
+    if (pinch) { if (!pointers.size) pinch = null; drag = null; return; }
+    const d = drag; drag = null;
+    if (!d || e.type === "pointercancel" || !img) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (d.moved) {
+      if (e.pointerType !== "mouse" && scale <= 1.001 && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
+      return;
+    }
+    const now = Date.now();
+    if (e.pointerType !== "mouse" && now - lastTap > 350) { lastTap = now; return; }  // a finger needs a double tap
+    lastTap = 0;
+    if (scale > 1.001) setScale(1); else setScale(2.5, ...local(e));
+  };
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
+  stage.addEventListener("wheel", (e) => {
+    if (!img || !e.ctrlKey) return;  // the wheel alone scrolls a zoomed picture
+    e.preventDefault();
+    zoomBy(e.deltaY < 0 ? 1.25 : 1 / 1.25, ...local(e));
+  }, { passive: false });
+  const onResize = () => { if (img) setScale(scale); };
   const share = async () => {
+    const item = items[at], label = item.title || title || "Aangan paper";
     try {
-      const blob = await (await fetch(url)).blob();
-      const name = (title || "Aangan paper").replace(/[^\w .-]+/g, "") + (blob.type === "application/pdf" ? ".pdf" : blob.type.startsWith("image/") ? ".jpg" : ".html");
-      const file = new File([blob], name, { type: blob.type });
+      const blob = await (await fetch(item.url)).blob();
+      const fileName = label.replace(/[^\w .-]+/g, "") + (blob.type === "application/pdf" ? ".pdf" : blob.type.startsWith("image/") ? ".jpg" : ".html");
+      const file = new File([blob], fileName, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] });
-      const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
+      const a = el("a", { href: URL.createObjectURL(blob), download: fileName }); document.body.append(a); a.click(); a.remove();
     } catch (e) { /* closed by the person */ }
   };
   const bar = el("div", { class: "viewer-bar" },
     el("button", { class: "btn", type: "button", onclick: () => closeViewer() }, "← Back"),
-    el("span", { class: "viewer-title" }, title || ""),
+    name,
     el("button", { class: "btn", type: "button", onclick: share }, window.REMOTE ? "Share" : "Save"));
-  const viewer = el("dialog", { class: "viewer", "aria-label": title || "Paper viewer" }, bar, frame);
+  const body = el("div", { class: "viewer-body" }, stage, prev, next, foot);
+  const viewer = el("dialog", { class: "viewer", "aria-label": title || "Paper viewer" }, bar, body);
   viewer.addEventListener("cancel", (event) => { event.preventDefault(); closeViewer(); });
+  viewer.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const keys = { ArrowLeft: () => show(at - 1), ArrowRight: () => show(at + 1),
+      "+": () => zoomBy(1.5), "=": () => zoomBy(1.5), "-": () => zoomBy(1 / 1.5), "0": () => setScale(1) };
+    if (keys[e.key] && (img || e.key.startsWith("Arrow"))) { e.preventDefault(); keys[e.key](); }
+  });
+  viewer.addEventListener("close", () => window.removeEventListener("resize", onResize));
+  window.addEventListener("resize", onResize);
   document.body.append(viewer);
   viewer.showModal();
   document.body.classList.add("viewing");
   history.pushState({ viewer: true }, "");
+  show(at);
 }
 window.addEventListener("popstate", () => { if (document.querySelector(".viewer")) closeViewer(true); });
+// a link with data-gallery opens with every other link of the same set, so ◀ and ▶ move between them
+const viewerTitle = (a) => a.getAttribute("title") || a.textContent.trim().slice(0, 60);
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[href]");
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const href = a.getAttribute("href");
   if (!IN_VIEWER.test(href)) return;
   e.preventDefault();
-  openViewer(href, a.getAttribute("title") || a.textContent.trim().slice(0, 60));
+  const group = a.dataset.gallery;
+  const set = new Map();
+  if (group) for (const x of document.querySelectorAll("a[data-gallery]")) {
+    const url = x.getAttribute("href");
+    if (x.dataset.gallery === group && IN_VIEWER.test(url) && !set.has(url)) set.set(url, { url, title: viewerTitle(x), kind: x.dataset.kind });
+  }
+  openViewer(href, viewerTitle(a), [...set.values()]);
 }, true);
 $("#plus").addEventListener("click", () => { location.hash = "new"; });
 window.addEventListener("hashchange", route);
@@ -762,7 +918,8 @@ function addDocumentPanel(d, id, replaces, onDone) {
       list.replaceChildren(...pages.map((pg, i) => el("div", { class: "doc-thumb" + (pg.busy ? " busy" : "") },
         pg.pdf ? el("div", { class: "pdf" }, "PDF") : pg.busy ? el("div", { class: "pdf" }, "…")
           : el("button", { type: "button", class: "text-action paper-preview", "aria-label": `Enlarge paper page ${i + 1}`,
-              onclick: () => openViewer(pg.url, `page ${i + 1}`) }, el("img", { src: pg.url, alt: "" })),
+              onclick: () => openViewer(pg.url, `page ${i + 1}`, pages.map((x, n) => ({ url: x.url, title: `page ${n + 1}`, kind: "image" }))
+                .filter((x, n) => !pages[n].pdf && !pages[n].busy && x.url)) }, el("img", { src: pg.url, alt: "" })),
         el("div", { class: "muted" }, `page ${i + 1}`),
         el("div", { class: "pg-tools" },
           i > 0 ? tool("◀", "Move earlier", () => { pages.splice(i - 1, 0, pages.splice(i, 1)[0]); draw(); }) : null,
@@ -878,7 +1035,8 @@ function documentsView(d, id) {
   const holder = el("div");
   const canEditPaper = clinician() && canRegister();
   const addBtn = el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, null, reload)) }, "+ Add document");
-  const page = (pg) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb" },
+  const page = (x, pg, n) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb", "data-gallery": "paper-" + x.id,
+      "data-kind": pg.mime.startsWith("image/") ? "image" : "frame", title: x.pages.length > 1 ? `${x.type} · page ${n + 1}` : x.type },
     pg.mime.startsWith("image/") ? el("img", { src: "/page/" + pg.id, alt: "", loading: "lazy" }) : el("div", { class: "pdf" }, "PDF"));
   const docRow = (x, isOld) => el("div", { class: "enc" + (isOld ? " muted" : "") },
     el("div", { class: "row" }, el("b", {}, x.type), x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "date not written"),
@@ -891,7 +1049,7 @@ function documentsView(d, id) {
         if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
       } }, "Remove")),
     x.note ? el("div", {}, x.note) : null,
-    el("div", { class: "doc-pages" }, ...x.pages.map(page)));
+    el("div", { class: "doc-pages" }, ...x.pages.map((pg, n) => page(x, pg, n))));
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), canEditPaper ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
@@ -919,7 +1077,7 @@ async function showPatient(id) {
     !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn",
       href: `/api/fhir/patient/${id}`, download: `${d.clinic_id || "patient"} NP Core FHIR.json` }, "Download as FHIR") : null);
   const photos = (d.photos || []).filter(Number.isSafeInteger);
-  const cover = photos[0] ? el("a", { href: "/photo/" + photos[0], title: "Patient photo" },
+  const cover = photos[0] ? el("a", { href: "/photo/" + photos[0], title: "Patient photo", "data-gallery": "photos" },
     el("img", { class: "p-photo", src: "/photo/" + photos[0], alt: "Patient photo" })) : null;
   const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
@@ -964,11 +1122,13 @@ async function showPatient(id) {
   if (photos.length > 1 || d.missing_photo_count) secs.push(el("section", {}, el("h2", {}, "Photos"),
     d.missing_photo_count ? el("p", { class: "muted" },
       "Some photos are still missing from this clinic copy. Get the latest sync after the clinic PC finishes uploading.") : null,
-    photos.length > 1 ? el("div", { class: "row" }, ...photos.slice(1).map((photo, i) => el("a",
-      { href: "/photo/" + photo, title: "Patient photo" }, "Photo " + (i + 2)))) : null));
+    // on the clinic PC each photo shows small; the phone copy keeps names, so it fetches a photo only when opened
+    photos.length > 1 ? el("div", { class: window.REMOTE ? "row" : "photo-row" }, ...photos.slice(1).map((photo, i) => el("a",
+      { href: "/photo/" + photo, title: "Patient photo " + (i + 2), "data-gallery": "photos" },
+      window.REMOTE ? "Photo " + (i + 2) : el("img", { src: "/photo/" + photo + "?s=1", alt: "Photo " + (i + 2), loading: "lazy" })))) : null));
   secs.push(documentsView(d, id));
   if (d.docs?.length) secs.push(el("section", {}, el("h2", {}, "Earlier papers"),
-    el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id }, doc.name))))));
+    el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id, "data-gallery": "earlier-papers" }, doc.name))))));
   if (d.changes.length) secs.push(el("section", {}, el("details", {}, el("summary", {}, `Corrections (${d.changes.length})`),
     el("ul", {}, ...d.changes.map((c) => el("li", { class: "muted" },
       `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));

@@ -75,6 +75,10 @@ name, and type each result with its unit as printed.
 **Choose files**, or **Photo from phone** to take photos with any phone on the clinic Wi-Fi. Check each page, then
 **Save paper**. **Replace** keeps the old copy; **Remove** hides it with a reason.
 
+**Look at a photo or a paper:** click it. It opens whole, fitted to the screen. **+** or a click zooms in (on a
+phone, tap twice or spread two fingers), and **Fit** shows it whole again. When there are more photos, or more pages,
+**▶** and **◀** (or the arrow keys, or a swipe on a phone) go to the next one. **← Back** closes it.
+
 **Print:** on a visit, click **Print**, then **Print or save as PDF**. The page carries the clinic's name, the
 patient's name and clinic number (also as a QR code), and the answers as recorded, in English and Nepali. Questions
 left blank are left off. Codes are not printed.
