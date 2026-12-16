@@ -1943,7 +1943,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
   const sameNationalId = async (n) => {
     if (!n) return [];
     const r = await api(`/api/national-id?n=${encodeURIComponent(n)}&key=${encodeURIComponent(ninPatientKey)}`).catch(() => null);
-    return r && r.ok ? r.data.same || [] : [];  // the phone copy and the demo have no check: the clinic PC does it at Sync
+    return r && r.ok ? r.data.same || [] : [];  // the demo has no check; the phone copy checks the patients in its copy
   };
   formBody.addEventListener("change", async () => {
     const n = getters.national_id ? getters.national_id() : null;
