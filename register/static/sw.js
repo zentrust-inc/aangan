@@ -152,12 +152,19 @@ async function saveHere(req, path, clientId, skipId) {
     if (!allowed) return json({ errors: ["Your clinic account cannot make this change."] }, 403);
     body.entered_by = ACTOR.display_name;
   }
-  // the same first checks as the clinic PC; the rest are made there when it takes this in
+  // the same checks as the clinic PC; it checks again when it takes this in
   if (!String(body.entered_by || "").trim()) return json({ errors: ["please choose who is entering this"] }, 400);
   if (path === "/api/encounter" && !body.patient_key && !(body.values || {}).name) return json({ errors: ["a new patient needs a name"] }, 400);
   if (paper) {
     if (!(IX.api["/api/document-types"] || []).includes(body.doc_type)) return json({ errors: ["please choose what kind of paper this is"] }, 400);
     if (!(body.pages || []).length) return json({ errors: ["add at least one page"] }, 400);
+  }
+  if (visit && !visit[2]) {  // the rest of the clinic PC's checks (entries.check_visit), run by the screen's Python
+    const enc = visit[1] && IX.patients[ENC_PID[visit[1]]]?.encounters.find((e) => String(e.id) === visit[1]);
+    const form = enc?.form || body.form;
+    const reply = await ask(await helper(clientId, skipId), { type: "check", args: [body, IX.api?.["/api/form/" + form] || null,
+      IX.api?.["/api/concepts"] || {}, enc?.form_schema || null, !!enc] }, 30000);  // no answer: the PC checks at Sync
+    if (reply?.errors?.length) return json({ errors: reply.errors }, 400);
   }
   if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);
   const id = hex(16);

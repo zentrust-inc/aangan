@@ -14,10 +14,12 @@ const ctx = {
   indexedDB: null, fetch: async () => new Response("", { status: 404 }),
 };
 ctx.self = ctx;
-// one open screen, as bridge.js answers: the Python worker's medicine names are tested in tests/phone_python.mjs,
-// so here the screen answers with the words it was asked for
+// one open screen, as bridge.js answers: the Python worker itself is tested in tests/phone_python.mjs, so here the
+// screen answers with what it was asked
 const screen = { id: "screen", postMessage: (m, [port]) => port.postMessage(m.type === "ping" ? { bridge: true }
-  : m.type === "drugs" ? { body: [{ asked: m.q }] } : {}) };
+  : m.type === "drugs" ? { body: [{ asked: m.q }] }
+  : m.type === "check" ? { errors: [`checked ${m.args[0].form} with the form ${m.args[1]?.name} and ${Object.keys(m.args[2]).length > 0} items`] }
+  : {}) };
 ctx.self.clients = { matchAll: async () => [screen], get: async () => screen, claim: async () => {} };
 ctx.self.addEventListener = () => {};
 ctx.self.skipWaiting = () => {};

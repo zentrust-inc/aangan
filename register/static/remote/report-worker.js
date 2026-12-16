@@ -1,8 +1,10 @@
-import { loadPyodide } from "/demo/build/pyodide/pyodide.mjs";
-
-// Run the clinic PC's own Python on the phone: the B4 reports on a projection of the locked copy, and the medicine
-// box's suggestions from the list Aangan ships with. This worker uses memory only.
+// Run the clinic PC's own Python on the phone: the B4 reports on a projection of the locked copy, the medicine
+// box's suggestions from the list Aangan ships with, and the PC's checks of a visit before it is kept.
+// This worker uses memory only.
+// Python is loaded on first use. If it cannot be (no copy of it here yet, or no internet the first time), each
+// request below still gets its answer: an empty list, no checks here, or a report that could not be made.
 const ready = (async () => {
+  const { loadPyodide } = await import("/demo/build/pyodide/pyodide.mjs");
   const [py, files] = await Promise.all([
     loadPyodide({ indexURL: "/demo/build/pyodide/" }),
     fetch("/demo/build/register.json").then((r) => r.json()),
@@ -15,6 +17,7 @@ const ready = (async () => {
   py.runPython("import sys, json\nsys.path.insert(0, '/app')\nfrom register import reports");
   return py;
 })();
+ready.catch(() => {});  // answered per request below
 
 let drugsLoaded = false;
 self.onmessage = async ({ data }) => {
@@ -28,6 +31,19 @@ self.onmessage = async ({ data }) => {
       } finally { py.globals.delete("drug_query"); }
     } catch {
       self.postMessage({ id: data.id, body: [] });
+    }
+    return;
+  }
+  if (data.type === "check") {  // the PC's entries.check_visit: the errors saving would give on the clinic PC
+    try {
+      const py = await ready;
+      py.globals.set("check_request", JSON.stringify(data.args));
+      try {
+        const errors = py.runPython("from register import entries\njson.dumps(entries.check_visit(*json.loads(check_request)))");
+        self.postMessage({ id: data.id, errors: JSON.parse(errors) });
+      } finally { py.globals.delete("check_request"); }
+    } catch {
+      self.postMessage({ id: data.id, errors: null });  // the clinic PC checks it when it takes the visit in
     }
     return;
   }

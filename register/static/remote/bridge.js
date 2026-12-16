@@ -33,6 +33,7 @@
     if (m.type === "flush") { reply({ ok: true }); return flush(); }
     if (m.type === "report") return report(m.args, reply);
     if (m.type === "drugs") return report(null, reply, { type: "drugs", q: m.q });
+    if (m.type === "check") return report(m.args, reply, { type: "check" });
     if (m.type === "fetch-file") {
       if (AD.mode() === "link") return reply({ linkOnly: true });
       if (!AD.ready()) { showSignIn(true); return reply({ needSignIn: true }); }
