@@ -1,3 +1,18 @@
+# Aangan v1.2.1
+
+An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.1`) before it starts.
+
+Fixed in this release:
+
+- **Photos and papers open fitted to the screen.** A patient photo or a page of a paper used to open at full size,
+  so only a corner of it showed. It now opens whole, fitted to the screen. **+** and **−** zoom in and out (a click or
+  a double tap on the picture does too, and two fingers on a phone), and **Fit** shows the whole picture again.
+- **Each photo can be seen large.** When a patient has more than one photo, or a paper has more than one page,
+  **◀** and **▶** (or the arrow keys, or a swipe on a phone) move from one to the next, each one large, with a count
+  such as 2 / 3. On the PC, the patient's other photos show as small pictures under the main one.
+- **A new help page, "Look at photos and papers"**, in Nepali and English, and a short note in the how-to guides for
+  the owner and doctors and for the front desk. The Nepali text awaits native review.
+
 # Aangan v1.2.0
 
 Made for Nepal's Integrated EMR Operation and Management Directives, 2081. An update keeps your data folder; Aangan
