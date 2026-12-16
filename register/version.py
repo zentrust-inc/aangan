@@ -5,7 +5,7 @@ import os
 import sqlite3
 import tempfile
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 
 def before_update(path):

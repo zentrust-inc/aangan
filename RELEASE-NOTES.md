@@ -1,3 +1,23 @@
+# Aangan v1.2.2
+
+An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.2`) before it starts.
+
+Fixed in this release, so the phone and notebook copy (clinic.abhilekh.org) works as the clinic PC does:
+
+- **Search finds the same patients on a phone as on the PC.** A search by lab test, or by part of a phone number
+  (with or without spaces or dashes), now gives the same list on both.
+- **The phone suggests medicine names** from the clinic's medicine list as you type, as the PC does.
+- **The phone warns when a National ID number is already used** by another patient, in the PC's words.
+- **The phone shows the same clinic status** as the PC.
+- **The phone checks a visit with the PC's own rules before keeping it.** A weight that is not a number or looks
+  like a typing mistake, a National ID number with the wrong number of digits, an impossible date, a form the clinic
+  does not have, or a change to a saved visit without a reason is now refused at once, in the same words as on the
+  PC, while the patient is still there. Before, the phone kept these and the PC held them at Sync, often days later.
+  If the phone has not finished getting ready to check, it keeps the visit as before and the PC checks it at Sync.
+
+Still made only on the clinic PC, as before: forms, accounts, Sync, removing a visit, approving corrections, sharing,
+restoring and plugins.
+
 # Aangan v1.2.1
 
 An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.1`) before it starts.
