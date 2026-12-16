@@ -1,6 +1,6 @@
 /* Aangan on a phone or notebook: the desktop's search (register/search.py and register/textnorm.py), for the
  * service worker, answering /api/search exactly as the clinic PC does, from the search lines the PC sent.
- * The Lab test tab searches the latest value of each lab test, made here from the lab values.
+ * A copy from an older clinic PC has no lab-test lines: for that one, they are made here from the lab values.
  */
 "use strict";
 var AS = (function () {
@@ -62,11 +62,13 @@ var AS = (function () {
 
   function build(ix) {
     const lines = [];
+    const pcLabs = Object.values(ix.search || {}).some((rows) => rows.some((r) => r[0] === "lab test"));
     for (const [pid, d] of Object.entries(ix.patients)) {
       const rows = (ix.search && ix.search[pid]) || [];
       for (const [field, display, weight, raw, skel] of rows)
         lines.push({ pid, field, display: display || "", weight: +weight || 1, raw: toks(raw), skel: (skel || "").split(" ") });
-      for (const r of d.labs || []) {  // the latest value of each lab test (the PC's own lab-test lines are not sent)
+      if (pcLabs) continue;
+      for (const r of d.labs || []) {  // a copy from an older PC: the latest value of each lab test
         const ds = Object.keys(r.values || {}).filter((x) => r.values[x] != null).sort();
         if (!ds.length) continue;
         const last = ds[ds.length - 1];
@@ -99,20 +101,29 @@ var AS = (function () {
     return out;
   }
   function search(ix, q, cat, limit = 30) {
+    const found = searchOnce(ix, q, cat, limit), s = (q || "").trim();
+    // a number read off a card in groups ("123 456 7890"): the register keeps IDs such as the NIN as one run of digits
+    if (!found.length && /^[\d\s-]+$/.test(s) && /[\s-]/.test(s)) return searchOnce(ix, s.replace(/\D/g, ""), cat, limit);
+    return found;
+  }
+  function searchOnce(ix, q, cat, limit) {
     const allowed = cat && cat !== "all" ? CATS[cat] : null, ts = terms(q);
     if (!ts.length) return [];
     let per = null;
     for (const t of ts) {
       const hits = new Map(), digits = /^\d+$/.test(t.orig);
-      for (const L of ix.lines) {
-        const exact = t.romans.some((r) => r && L.raw.some((x) => x.startsWith(r))) || (t.deva && L.display.toLowerCase().includes(t.orig));
-        let m = exact || t.skels.some((s) => L.skel.some((x) => x === s || (s.length >= 4 && x.startsWith(s))));
-        if (!m && digits && t.orig.length >= 3 && L.field === "phone") m = L.display.replace(/\D/g, "").includes(t.orig);
-        if (!m) continue;
+      const take = (L, exact) => {
         const score = L.weight * (exact || L.field === "phone" ? 2 : 1) * (allowed && allowed.includes(L.field) ? 3 : 1);
         const h = hits.get(L.pid);
         if (!h || score > h.score) hits.set(L.pid, { score, field: L.field, display: L.display });
+      };
+      for (const L of ix.lines) {
+        const exact = t.romans.some((r) => r && L.raw.some((x) => x.startsWith(r))) || (t.deva && L.display.toLowerCase().includes(t.orig));
+        if (exact || t.skels.some((s) => L.skel.some((x) => x === s || (s.length >= 4 && x.startsWith(s))))) take(L, exact);
       }
+      // then, as on the PC, a number typed in part or without its spaces: the digits of each phone number
+      if (digits && t.orig.length >= 3)
+        for (const L of ix.lines) if (L.field === "phone" && L.display.replace(/\D/g, "").includes(t.orig)) take(L, true);
       if (per === null) per = new Map([...hits].map(([pid, h]) => [pid, { score: h.score, hits: [h] }]));
       else for (const [pid, d] of per) { const h = hits.get(pid); if (!h) per.delete(pid); else { d.score += h.score; d.hits.push(h); } }
       if (!per.size) return [];

@@ -173,14 +173,14 @@ def test_start_does_not_schedule_cloud_work(clinic, monkeypatch):
     httpd.server_close()
 
 
-def test_index_carries_search_lines_but_not_the_lab_test_lines(clinic):
+def test_index_carries_the_pcs_search_lines_including_the_lab_test_lines(clinic):
     drive = FakeDrive()
     _sync(clinic, drive)
     key = mirror.load_key(clinic["data_dir"])
     names = {v[0]: v[1] for v in drive.files.values() if v[0] != "folder"}
     index = json.loads(gzip.decompress(mirror.unseal(key, names["index.aan"], "index")))
     fields = {row[0] for rows in index["search"].values() for row in rows}
-    assert {"name", "phone", "clinic number"} <= fields and "lab test" not in fields  # the phone makes those from the values
+    assert {"name", "phone", "clinic number", "lab test"} <= fields  # so the Lab test tab finds what the PC finds
     assert "thumbs.aan" not in names and "thumbs_digest" not in index
 
 

@@ -1,0 +1,134 @@
+"""The phone or notebook copy (clinic.abhilekh.org, answered by register/static/sw.js) and the clinic PC give the
+same answers to the same requests, for the same made-up clinic. The copy runs in Node (tests/phone_copy.js)."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import shutil
+import subprocess
+import threading
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from fixtures import make_jpg, seed_clinic
+from register import db as dbm, documents, entries, mirror, server
+from test_mirror import FakeDrive
+
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(not NODE, reason="node not installed")
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(os.path.dirname(HERE), "register", "static")
+
+# made-up patients only
+EXTRA = [
+    {"form": "first_visit", "date": "2024-02-02", "entered_by": "Test Nurse", "values": {
+        "name": "Gita Karki", "national_id": "1234567890", "health_id": "HID-55-77", "mobile": "9841 123 456",
+        "sex": "Female", "address_text": "Balaju", "chief_complaint": "headache and fever", "allergen": "penicillin",
+        "assessment": "viral fever", "plan": "rest, fluids", "email": "gita@example.org"}},
+    {"form": "first_visit", "date": "2024-03-03", "entered_by": "Test Nurse", "values": {
+        "name": "राम बहादुर थापा", "mobile": "9812000099", "sex": "Male", "address_text": "गोंगबु",
+        "chief_complaint": "खोकी", "family_history": "father diabetes"}},
+    {"form": "first_visit", "date": "2024-04-04", "entered_by": "Test Nurse", "values": {
+        "name": "Ram Bahadur Thapa", "mobile": "9812000098", "national_id": "9876543210", "sex": "Male",
+        "address_text": "Gongabu", "hpi": "cough for two weeks"}},
+]
+QUERIES = ["sita", "Sita Devi", "gita", "karki", "1234567890", "123 456 7890", "123-456-7890", "9841123456",
+           "9841 123 456", "123456", "9812", "राम", "ram bahadur", "thapa", "balaju", "gongabu", "गोंगबु", "headache",
+           "fever", "खोकी", "cough", "diabetes", "metformin", "penicillin", "hba1c", "sugar", "glucose", "weight",
+           "HID", "gita@example", "viral", "nurse", "zzz", ""]
+TABS = ["", "patient", "diagnosis", "medication", "symptoms", "lab", "notes"]
+
+
+@pytest.fixture(scope="module")
+def both(tmp_path_factory):
+    tmp = str(tmp_path_factory.mktemp("parity"))
+    dbp = os.path.join(tmp, "Register", "register.db")
+    os.makedirs(os.path.dirname(dbp))
+    info = seed_clinic(dbp)
+    docs_dir = os.path.join(os.path.dirname(dbp), "documents")
+    con = dbm.connect(dbp)
+    jpg = open(make_jpg(os.path.join(tmp, "p.jpg")), "rb").read()
+    documents.add(con, docs_dir, {"patient_key": info["sita"]["key"], "doc_type": "Lab report",
+                                  "date_written": "2022-03-09", "entered_by": "Test Nurse",
+                                  "pages": [{"name": "p.jpg", "data": base64.b64encode(jpg).decode()}]})
+    for spec in EXTRA:
+        assert not entries.save(con, spec).get("errors")
+    con.commit()
+    con.close()
+    drive = FakeDrive()
+    res = mirror.sync(dbp, drive, server.patient,
+                      lambda c, pid, d: server.mirror_files(c, pid, d, docs_dir), mirror.Status(),
+                      search_fn=server.search_rows, api_fn=server.read_api_all)
+    assert not res.get("error"), res
+    key = mirror.load_key(os.path.dirname(dbp))
+    index = os.path.join(tmp, "index.aan")
+    with open(index, "wb") as f:
+        f.write(next(v[1] for v in drive.files.values() if v[0] == "index.aan"))
+    con = dbm.connect(dbp)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), docs_dir=docs_dir,
+                                                                      db_path=dbp))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_port}"
+
+    def pc(item):
+        path = item if isinstance(item, str) else item["path"]
+        data = None if isinstance(item, str) else json.dumps(item["body"]).encode()
+        req = urllib.request.Request(base + path, data=data,
+                                     headers={"Content-Type": "application/json", "Origin": base} if data else {})
+        try:
+            r = urllib.request.urlopen(req)
+            body, status = r.read(), r.status
+        except urllib.error.HTTPError as e:
+            body, status = e.read(), e.code
+        return {"status": status, "body": json.loads(body)}
+
+    def phone(items, actor="none"):
+        done = subprocess.run([NODE, os.path.join(HERE, "phone_copy.js"), STATIC, index, key.hex(), actor,
+                               json.dumps(items)], capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout)
+
+    yield {"pc": pc, "phone": phone, "con": con}
+    httpd.shutdown()
+    con.close()
+
+
+def test_search_finds_the_same_on_the_phone_as_on_the_pc(both):
+    paths = [f"/api/search?q={urllib.request.quote(q)}" + (f"&cat={t}" if t else "") for q in QUERIES for t in TABS]
+    on_phone = both["phone"](paths)
+    differ = [p for p in paths if both["pc"](p) != on_phone[p]]
+    assert not differ, differ[:5]
+
+
+def test_a_number_read_off_a_card_in_groups_is_found_on_both(both):
+    for q in ("123 456 7890", "123-456-7890"):
+        path = f"/api/search?q={urllib.request.quote(q)}"
+        assert [r["name"] for r in both["pc"](path)["body"]] == ["Gita Karki"]
+        assert [r["name"] for r in both["phone"]([path])[path]["body"]] == ["Gita Karki"]
+
+
+def test_a_mobile_written_with_spaces_is_found_by_its_digits_on_both(both):
+    path = "/api/search?q=9841123456"
+    assert [r["name"] for r in both["pc"](path)["body"]] == ["Gita Karki"]
+    assert [r["name"] for r in both["phone"]([path])[path]["body"]] == ["Gita Karki"]
+
+
+def test_a_copy_from_an_older_pc_still_searches_lab_tests(tmp_path):
+    """An older clinic PC sent no lab-test lines: the copy makes them from the lab values, as before."""
+    script = tmp_path / "old.js"
+    script.write_text("""
+const fs = require("fs"), vm = require("vm"), ctx = {};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), ctx);
+const ix = {patients: {"1": {patient: {name: "Asha"}, labs: [{name: "HbA1c", code: "hba1c", unit: "%",
+  values: {"2024-01-01": 7.2}}]}}, search: {"1": [["name", "Asha", 10, "asha", "as"]]}};
+ix.lines = ctx.AS.build(ix);
+process.stdout.write(JSON.stringify(ctx.AS.search(ix, "hba1c", "lab").map((r) => r.match_field)));
+""")
+    out = subprocess.run([NODE, str(script), os.path.join(STATIC, "remote", "search.js")], capture_output=True,
+                         text=True, timeout=60)
+    assert json.loads(out.stdout) == ["Lab test"], out.stderr

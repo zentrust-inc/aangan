@@ -157,10 +157,9 @@ def mirror_files(con: sqlite3.Connection, pid: int, data: dict, docs_dir: str | 
 
 
 def search_rows(con: sqlite3.Connection) -> dict:
-    """The desktop's search lines, for the phone app: all but the lab-test lines, which the app makes from the
-    lab values it already has."""
+    """The desktop's search lines, for the phone app, so a search there finds what it finds on the clinic PC."""
     out: dict[str, list] = {}
-    for r in con.execute("SELECT patient_id, field, display, weight, raw, skel FROM search WHERE field != 'lab test'"):
+    for r in con.execute("SELECT patient_id, field, display, weight, raw, skel FROM search"):
         out.setdefault(str(r[0]), []).append([r[1], r[2], r[3], r[4], r[5]])
     return out
 
