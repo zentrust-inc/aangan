@@ -13,6 +13,9 @@ own screens: its name, its clinic-number prefix, its forms, its Google account. 
 The repository holds code and made-up test patients only; a test fails if any spreadsheet, PDF, image or
 database file is committed, or if one clinic's name or account appears in the code.
 
+**How-to guides for clinics** (setup, daily use for doctors and for staff, a checklist to protect the PC, and a
+one-page sheet for when something goes wrong), in English and Nepali: [docs/guides](docs/guides/README.md).
+
 ## Start (Windows)
 
 1. Download the versioned Windows ZIP from [GitHub Releases](https://github.com/zentrust-inc/aangan/releases) and unzip it onto the clinic PC. `Get-FileHash` in PowerShell can check the ZIP against the accompanying SHA-256 file.
