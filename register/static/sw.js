@@ -163,7 +163,7 @@ async function saveHere(req, path, clientId, skipId) {
     const enc = visit[1] && IX.patients[ENC_PID[visit[1]]]?.encounters.find((e) => String(e.id) === visit[1]);
     const form = enc?.form || body.form;
     const reply = await ask(await helper(clientId, skipId), { type: "check", args: [body, IX.api?.["/api/form/" + form] || null,
-      IX.api?.["/api/concepts"] || {}, enc?.form_schema || null, !!enc] }, 60000);
+      IX.api?.["/api/concepts"] || {}, enc?.form_schema || null, !!enc] }, 30000);  // no answer: the PC checks at Sync
     if (reply?.errors?.length) return json({ errors: reply.errors }, 400);
   }
   if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);

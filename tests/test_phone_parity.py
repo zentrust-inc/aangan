@@ -158,12 +158,12 @@ def test_the_phone_asks_the_screens_python_for_medicine_names(both):
 DEMO_BUILD = os.path.join(os.path.dirname(HERE), "register", "static", "demo", "build", "register.json")
 
 
-def phone_python(messages, tmp_path):
+def phone_python(messages, tmp_path, build=None):
     """The phone's Python worker (register/static/remote/report-worker.js), run in Node on the demo build."""
     path = tmp_path / "messages.json"
     path.write_text(json.dumps(messages), encoding="utf-8")
-    done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE), str(path)],
-                          capture_output=True, text=True, encoding="utf-8", timeout=300)
+    done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE), str(path)] +
+                          ([build] if build else []), capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
@@ -233,3 +233,12 @@ def test_the_phones_python_checks_a_visit_as_the_pc(both, tmp_path):
     bodies = BAD_VISITS + [GOOD_VISIT]
     expected = [entries.check_visit(*copy_check(both, body)) for body in bodies]
     assert phone_python([{"type": "check", "args": copy_check(both, body)} for body in bodies], tmp_path) == expected
+
+
+def test_a_phone_without_python_still_answers_at_once_so_saving_goes_on(tmp_path):
+    """No Python on the phone yet (not downloaded, or no internet the first time): every request still gets an answer
+    straight away. A visit is then kept without the phone's check, and the clinic PC checks it at Sync."""
+    messages = [{"type": "check", "args": [{"form": "lab_report", "date": "2026-12-16"}, None, {}, None, False]},
+                {"type": "drugs", "q": "para"}, {"type": "report", "args": []}]
+    answers = phone_python(messages, tmp_path, build=str(tmp_path / "no-build-here"))
+    assert answers == [None, [], {"error": "The report could not be made from this copy."}]

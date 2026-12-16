@@ -1,13 +1,14 @@
 // Runs the phone's Python worker (register/static/remote/report-worker.js) in Node, on the demo build that
 // tools/demo_build.mjs makes, and prints its answers. Used by tests/test_phone_parity.py.
-// argv: repo_root messages_file (a JSON list of messages as the screen sends them, e.g. {"type": "drugs", "q": "para"})
+// argv: repo_root messages_file [build_dir]: the messages are a JSON list as the screen sends them, e.g.
+// {"type": "drugs", "q": "para"}; build_dir stands in for the demo build (a missing one is a phone without Python)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [root, messagesFile] = process.argv.slice(2);
-const build = path.join(root, "register", "static", "demo", "build");
+const [root, messagesFile, buildDir] = process.argv.slice(2);
+const build = buildDir || path.join(root, "register", "static", "demo", "build");
 const source = fs.readFileSync(path.join(root, "register", "static", "remote", "report-worker.js"), "utf8")
   .replace('"/demo/build/pyodide/pyodide.mjs"', JSON.stringify(pathToFileURL(path.join(build, "pyodide", "pyodide.mjs")).href))
   .replace('"/demo/build/pyodide/"', JSON.stringify(path.join(build, "pyodide") + path.sep));

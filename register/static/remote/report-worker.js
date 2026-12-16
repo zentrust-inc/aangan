@@ -1,9 +1,10 @@
-import { loadPyodide } from "/demo/build/pyodide/pyodide.mjs";
-
 // Run the clinic PC's own Python on the phone: the B4 reports on a projection of the locked copy, the medicine
 // box's suggestions from the list Aangan ships with, and the PC's checks of a visit before it is kept.
 // This worker uses memory only.
+// Python is loaded on first use. If it cannot be (no copy of it here yet, or no internet the first time), each
+// request below still gets its answer: an empty list, no checks here, or a report that could not be made.
 const ready = (async () => {
+  const { loadPyodide } = await import("/demo/build/pyodide/pyodide.mjs");
   const [py, files] = await Promise.all([
     loadPyodide({ indexURL: "/demo/build/pyodide/" }),
     fetch("/demo/build/register.json").then((r) => r.json()),
@@ -16,6 +17,7 @@ const ready = (async () => {
   py.runPython("import sys, json\nsys.path.insert(0, '/app')\nfrom register import reports");
   return py;
 })();
+ready.catch(() => {});  // answered per request below
 
 let drugsLoaded = false;
 self.onmessage = async ({ data }) => {
