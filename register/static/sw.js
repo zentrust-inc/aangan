@@ -152,12 +152,19 @@ async function saveHere(req, path, clientId, skipId) {
     if (!allowed) return json({ errors: ["Your clinic account cannot make this change."] }, 403);
     body.entered_by = ACTOR.display_name;
   }
-  // the same first checks as the clinic PC; the rest are made there when it takes this in
+  // the same checks as the clinic PC; it checks again when it takes this in
   if (!String(body.entered_by || "").trim()) return json({ errors: ["please choose who is entering this"] }, 400);
   if (path === "/api/encounter" && !body.patient_key && !(body.values || {}).name) return json({ errors: ["a new patient needs a name"] }, 400);
   if (paper) {
     if (!(IX.api["/api/document-types"] || []).includes(body.doc_type)) return json({ errors: ["please choose what kind of paper this is"] }, 400);
     if (!(body.pages || []).length) return json({ errors: ["add at least one page"] }, 400);
+  }
+  if (visit && !visit[2]) {  // the rest of the clinic PC's checks (entries.check_visit), run by the screen's Python
+    const enc = visit[1] && IX.patients[ENC_PID[visit[1]]]?.encounters.find((e) => String(e.id) === visit[1]);
+    const form = enc?.form || body.form;
+    const reply = await ask(await helper(clientId, skipId), { type: "check", args: [body, IX.api?.["/api/form/" + form] || null,
+      IX.api?.["/api/concepts"] || {}, enc?.form_schema || null, !!enc] }, 30000);  // no answer: the PC checks at Sync
+    if (reply?.errors?.length) return json({ errors: reply.errors }, 400);
   }
   if (!IX.outbox) return json({ errors: ["Press Sync on the clinic PC once, then Get the latest sync here: saving from the phone needs it."] }, 400);
   const id = hex(16);
@@ -208,6 +215,11 @@ self.addEventListener("message", (e) => {
 });
 
 // after the phone stopped this worker, the key is asked back from an open Aangan page (it keeps it in memory)
+// the PC's dictionary.national_id: the 10 digits of a National ID number (NIN), or "" when it is not one
+function ninDigits(raw) {
+  const d = String(raw || "").trim().replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x0966)).replace(/[\s\-./]/g, "");
+  return /^\d{10}$/.test(d) ? d : "";
+}
 function ask(client, msg, ms = 4000) {
   return new Promise((res) => {
     if (!client) return res(null);
@@ -354,13 +366,27 @@ async function answer(req, url, clientId, skipId) {
       d.pending = await pendingFor(d.patient.key);
       return json(d);
     }
-    if (path === "/api/status") {  // the PC's settings as at the last Sync (clinic name, Google account), with this copy's own counts
+    if (path === "/api/status") {  // the PC's settings as at the last Sync (clinic name, facility code, version), with this copy's own counts
       const pc = (IX.api && IX.api["/api/status"]) || {};
-      return json({ clinic_name: pc.clinic_name || "", clinic_prefix: pc.clinic_prefix || "", google_account: pc.google_account || "",
-        patients: Object.keys(IX.patients).length, synced_copy: IX.made_at });
+      return json(Object.assign({}, pc, { clinic_name: pc.clinic_name || "", clinic_prefix: pc.clinic_prefix || "",
+        google_account: pc.google_account || "", patients: Object.keys(IX.patients).length, synced_copy: IX.made_at }));
+    }
+    if (path === "/api/national-id") {  // the PC's entries.national_id_owners, from the copy's search lines
+      const nin = ninDigits(url.searchParams.get("n")), except = url.searchParams.get("key") || "", same = [];
+      for (const [pid, rows] of Object.entries((nin && IX.search) || {})) {
+        const d = IX.patients[pid];
+        if (d && d.patient.key !== except && rows.some((r) => r[0] === "National ID" && r[1] === nin))
+          same.push({ patient_id: +pid, name: d.patient.name, clinic_id: d.clinic_id ?? null });
+      }
+      return json({ same });
     }
     if (IX.api && path in IX.api) return json(IX.api[path]);
-    if (path === "/api/drugs") return json([]);
+    if (path === "/api/drugs") {  // the PC's own medicine suggestions, made by its Python in the open screen
+      const q = url.searchParams.get("q") || "";
+      if (q.trim().length < 2) return json([]);
+      const reply = await ask(await helper(clientId, skipId), { type: "drugs", q }, 60000);
+      return json(Array.isArray(reply?.body) ? reply.body : []);
+    }
     return json({ error: "not on the phone" }, 404);
   }
   if (["page", "photo", "doc"].includes(parts[0]) && /^\d+$/.test(parts[1])) {

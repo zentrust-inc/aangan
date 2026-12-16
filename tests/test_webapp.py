@@ -459,6 +459,55 @@ def test_the_phone_search_finds_what_the_clinic_pc_finds(synced):
         b.close()
 
 
+def test_the_phone_warns_of_a_national_id_already_on_another_patient(synced):
+    """As on the clinic PC: a National ID number typed in groups that is already on a patient in the copy."""
+    import gzip
+    import json
+
+    drive, key, names = synced["drive"], synced["key"], synced["by_name"]
+    root = drive.parents[names["index.aan"]]
+    index = json.loads(gzip.decompress(mirror.unseal(key, drive.get(names["index.aan"]), "index")))
+    pid = next(pid for pid, page in index["patients"].items() if page["patient"]["name"] == "Sita Maharjan")
+    index["search"][pid].append(["National ID", "1234567890", 10, "1234567890", ""])  # made up
+    drive.put("index.aan", mirror.seal(key, gzip.compress(json.dumps(index).encode()), "index"), root, names["index.aan"])
+    with playwright.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = b.new_context(viewport={"width": 390, "height": 844})
+        ctx.add_init_script(FAKE)
+        pg = ctx.new_page()
+        enrol(pg, synced["url"], key)
+        pg.evaluate("location.hash = '#new/first_visit'")
+        pg.locator("label", has_text="Full name").locator("input").fill("SAMPLE Asha Gurung")
+        nin = pg.locator("label", has_text="National ID number").locator("input")
+        nin.fill("123 456 7890")
+        nin.blur()
+        note = pg.get_by_role("status").filter(has_text="already on Sita Maharjan")
+        note.wait_for()
+        assert note.get_by_role("link", name="Open Sita Maharjan", exact=False).get_attribute("href") == f"#p/{pid}"
+        b.close()
+
+
+DEMO_BUILT = os.path.exists(os.path.join(STATIC, "demo", "build", "register.json"))
+
+
+@pytest.mark.skipif(not DEMO_BUILT, reason="the phone's Python needs the demo build (npm install && npm run build)")
+def test_the_phone_refuses_a_visit_the_clinic_pc_would_refuse(synced):
+    """A likely typing mistake is shown at once on the phone, as on the PC, not found at the next Sync."""
+    with playwright.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = b.new_context(viewport={"width": 390, "height": 844})
+        ctx.add_init_script(FAKE)
+        pg = ctx.new_page()
+        enrol(pg, synced["url"], synced["key"])
+        pg.evaluate("location.hash = '#new/first_visit'")
+        pg.locator("label", has_text="Full name").locator("input").fill("SAMPLE Asha Gurung")
+        pg.locator("label", has_text="Weight").locator("input").first.fill("9999")
+        pg.get_by_role("button", name="Save", exact=True).click()
+        pg.get_by_text("looks like a typing mistake", exact=False).wait_for(timeout=60_000)
+        assert "waiting for the clinic PC" not in pg.inner_text("body")
+        b.close()
+
+
 def test_the_clinic_screens_on_a_phone(synced):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:

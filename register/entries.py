@@ -55,6 +55,61 @@ def _flatten(payload: dict) -> list[tuple[str, int, object]]:
     return out
 
 
+def check_values(definition: dict, payload: dict, permitted=None, concepts: dict | None = None):
+    """What save() checks in what was typed, before it writes anything: the answers the form requires, and each value
+    (a number, a choice, a date, a National ID number, a likely typing mistake).
+    -> (payload, clean [(concept, row, value)], hidden, errors)
+
+    The phone copy makes the same checks before it keeps a visit for the clinic PC (check_visit, run by
+    register/static/remote/report-worker.js), with the clinic's own items from the copy in `concepts`."""
+    clean, errors, hidden, fields = [], [], set(), {}
+    if definition.get("managed"):
+        values, rows, hidden, errors = builder.visit_values(definition["sections"], payload.get("values") or {},
+                                                            payload.get("rows") or {}, permitted)
+        if errors:
+            return payload, [], hidden, errors
+        payload = {**payload, "values": values, "rows": rows}
+        fields = {q["id"]: q for section in definition["sections"] for q in section["concepts"]}
+    for cid, row, raw, unit in _flatten(payload):
+        if cid in fields:
+            v, err = builder.validate_answer(fields[cid], raw, unit)
+        elif concepts is not None:
+            v, err = dic.validate(cid, raw, unit, concept=concepts[cid]) if cid in concepts else (None, f"unknown item {cid}")
+        else:
+            v, err = dic.validate(cid, raw, unit)
+        if err:
+            errors.append(err)
+        elif v is not None:
+            clean.append((cid, row, v))
+    return payload, clean, hidden, errors
+
+
+def check_visit(payload: dict, definition: dict | None, concepts: dict, saved_schema: dict | None = None,
+                editing: bool = False) -> list[str]:
+    """The phone copy's check of a visit before it is kept for the clinic PC: the errors save() would give, so the
+    person sees them at once, as on the PC, and not at the next Sync. `definition` is the copy's /api/form/<name>,
+    `concepts` its /api/concepts and `saved_schema` the form a visit being changed was saved with."""
+    if editing:  # a saved visit is changed only as a correction, with its reason (corrections.request)
+        from . import corrections
+        err = corrections.check(payload)[1]
+        if err:
+            return [err]
+    if not definition:
+        return [f"unknown form {payload.get('form') or ''}"]
+    if saved_schema and (saved_schema.get("managed") or definition.get("managed")):
+        definition = saved_schema
+    elif not editing and definition.get("managed"):
+        if definition.get("retired"):
+            return ["This form is no longer in use."]
+        if payload.get("form_version") != definition["version"]:
+            return ["The form has changed. Reopen the visit form and try again."]
+    try:
+        dt.date.fromisoformat(payload.get("date") or dt.date.today().isoformat())
+    except ValueError:
+        return ["visit date must be YYYY-MM-DD"]
+    return check_values(definition, payload, None, concepts)[3]
+
+
 def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None, actor=None) -> dict:
     enc = con.execute("SELECT * FROM encounters WHERE id=? AND voided=0", (encounter_id,)).fetchone() if encounter_id else None
     if encounter_id and not enc:
@@ -90,21 +145,9 @@ def save(con: sqlite3.Connection, payload: dict, encounter_id: int | None = None
     if not who:
         return {"errors": ["please choose who is entering this"]}
 
-    clean, errors, hidden, fields = [], [], set(), {}
-    if definition.get("managed"):
-        permitted = accounts.staff_fields(definition, form_name) if accounts.registers_only(actor, form_name) else None
-        values, rows, hidden, errors = builder.visit_values(definition["sections"], payload.get("values") or {},
-                                                            payload.get("rows") or {}, permitted)
-        if errors:
-            return {"errors": errors}
-        payload = {**payload, "values": values, "rows": rows}
-        fields = {q["id"]: q for section in definition["sections"] for q in section["concepts"]}
-    for cid, row, raw, unit in _flatten(payload):
-        v, err = builder.validate_answer(fields[cid], raw, unit) if cid in fields else dic.validate(cid, raw, unit)
-        if err:
-            errors.append(err)
-        elif v is not None:
-            clean.append((cid, row, v))
+    permitted = accounts.staff_fields(definition, form_name) if definition.get("managed") and accounts.registers_only(
+        actor, form_name) else None
+    payload, clean, hidden, errors = check_values(definition, payload, permitted)
     if errors:
         return {"errors": errors}
 

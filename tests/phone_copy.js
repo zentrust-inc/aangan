@@ -14,7 +14,13 @@ const ctx = {
   indexedDB: null, fetch: async () => new Response("", { status: 404 }),
 };
 ctx.self = ctx;
-ctx.self.clients = { matchAll: async () => [], get: async () => null, claim: async () => {} };
+// one open screen, as bridge.js answers: the Python worker itself is tested in tests/phone_python.mjs, so here the
+// screen answers with what it was asked
+const screen = { id: "screen", postMessage: (m, [port]) => port.postMessage(m.type === "ping" ? { bridge: true }
+  : m.type === "drugs" ? { body: [{ asked: m.q }] }
+  : m.type === "check" ? { errors: [`checked ${m.args[0].form} with the form ${m.args[1]?.name} and ${Object.keys(m.args[2]).length > 0} items`] }
+  : {}) };
+ctx.self.clients = { matchAll: async () => [screen], get: async () => screen, claim: async () => {} };
 ctx.self.addEventListener = () => {};
 ctx.self.skipWaiting = () => {};
 ctx.importScripts = (...files) => { for (const f of files) vm.runInContext(fs.readFileSync(path.join(staticDir, f), "utf8"), ctx, { filename: f }); };
@@ -40,5 +46,5 @@ vm.runInContext(fs.readFileSync(path.join(staticDir, "sw.js"), "utf8").replace(/
     let answerBody; try { answerBody = JSON.parse(text); } catch { answerBody = text.slice(0, 200); }
     out[typeof item === "string" ? item : item.key] = { status: r.status, body: answerBody };
   }
-  process.stdout.write(JSON.stringify(out));
+  process.stdout.write(JSON.stringify(out), () => process.exit(0));  // open message ports would keep Node running
 })().catch((e) => { console.error(e); process.exit(1); });
