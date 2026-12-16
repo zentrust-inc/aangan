@@ -166,6 +166,6 @@ def test_the_phones_python_suggests_the_same_medicines_as_the_pc():
     queries = ["para", "metf", "amlo", "ibu", "ome", "insulin", "ator 10", "x"]
     done = subprocess.run([NODE, os.path.join(HERE, "phone_python.mjs"), os.path.dirname(HERE),
                            json.dumps([{"type": "drugs", "q": q} for q in queries])],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == [dic.find_drugs(q) for q in queries]
