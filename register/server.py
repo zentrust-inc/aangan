@@ -876,6 +876,9 @@ def start(db_path: str, port: int = 8765, drug_index: str | None = None,
     """Everything serve() does except waiting: returns the server, not yet answering (call serve_forever)."""
     version.before_update(db_path)
     con = dbm.connect(db_path)
+    fixed = entries.refresh_imported(con)  # Excel patients whose Aangan visits were left out of the count
+    if fixed:
+        print(f"Visit counts brought up to date for {fixed} patients from the Excel register")
     n = dic.load_drug_index(drug_index)
     where = "from the drug_index setting" if drug_index and os.path.exists(drug_index) else "the list that ships with Aangan"
     print(f"Medicine list: {n} registered products ({where})" if n else "Medicine list: the common list only")
