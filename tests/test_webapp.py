@@ -47,11 +47,17 @@ def synced(tmp_path, request):
     con = dbm.connect(dbp)
     grant = None
     scenario = getattr(request, "param", None)
+    # "<role>-after-sync": the editing code is made after the last Sync, so the synced copy does not know it yet
+    late = bool(scenario) and scenario.endswith("-after-sync")
+    if late:
+        scenario = scenario[: -len("-after-sync")]
+    owner = user = None
     if scenario:
         owner, _ = accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
         if scenario != "legacy":
             user = accounts.create(con, owner, {"username": "remote", "display_name": "Test Clinician", "pin": "160285", "role": scenario})
-            grant = remote_access.issue(con, owner, user["id"])
+            if not late:
+                grant = remote_access.issue(con, owner, user["id"])
     from pathlib import Path
     photo = Path(make_jpg(str(tmp_path / "p.jpg")))
     jpg = photo.read_bytes()
@@ -93,6 +99,18 @@ def synced(tmp_path, request):
         assert res["files_sent"] == 1  # the new document; reuse the photo from the previous folder
     key = mirror.load_key(os.path.dirname(dbp))
     by_name = {v[0]: fid for fid, v in drive.files.items()}
+    if late:
+        con = dbm.connect(dbp)
+        grant = remote_access.issue(con, owner, user["id"])
+        con.commit()
+        con.close()
+
+    def resync():
+        """The clinic PC clicks Sync now again."""
+        again = mirror.sync(dbp, drive, server.patient, lambda c, pid, d: server.mirror_files(c, pid, d, docs_dir), mirror.Status(),
+                            search_fn=server.search_rows, api_fn=server.read_api_all)
+        assert not again.get("error"), again
+        by_name.update({v[0]: fid for fid, v in drive.files.items()})
 
     class H(SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):
@@ -140,7 +158,7 @@ def synced(tmp_path, request):
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield {"url": f"http://localhost:{httpd.server_port}/", "key": key, "drive": drive, "dbp": dbp,
-           "by_name": by_name, "code": mirror.device_code(key, grant) if grant else None}
+           "by_name": by_name, "code": mirror.device_code(key, grant) if grant else None, "resync": resync}
     httpd.shutdown()
 
 
@@ -1795,6 +1813,48 @@ def test_sync_screen_reads_local_status_until_owner_clicks(tmp_path, monkeypatch
         httpd.shutdown()
         httpd.server_close()
         con.close()
+
+
+@pytest.mark.parametrize("synced", ["owner-after-sync"], indirect=True)
+def test_an_editing_code_made_after_the_last_sync_gets_the_newer_copy(synced, tmp_path):
+    """The phone is set up read-only; the owner makes an editing code after the last Sync. The phone's copy does not
+    know that account, so the phone says so, and Get the latest sync after the clinic PC's Sync opens it for editing."""
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = browser.new_context(viewport={"width": 390, "height": 860})
+        ctx.add_init_script(FAKE)
+        page = ctx.new_page()
+        enrol(page, synced["url"], synced["key"])
+        assert page.get_by_role("link", name="Reports", exact=True).count() == 0
+        menu(page, "Lock")
+        page.locator("input.pin").fill("2468")
+        page.get_by_role("button", name="Add an editing code").click()
+        page.get_by_label("Editing code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use editing code").click()
+        page.get_by_role("heading", name="Editing code kept").wait_for()
+        page.screenshot(path=tmp_path / "editing-code-kept-390.png")
+        # the copy in Google Drive is still the old one: the phone says what to do on the clinic PC
+        page.get_by_role("button", name="Get the latest sync").click()
+        page.get_by_text("was made before this editing code", exact=False).wait_for()
+        # opened before the clinic PC syncs: read-only, with a line saying why
+        page.get_by_role("button", name="Open read-only for now").click()
+        page.get_by_text("Your editing code is waiting for the clinic PC", exact=False).wait_for()
+        assert page.get_by_role("link", name="Reports", exact=True).count() == 0
+        # the clinic PC clicks Sync now; the phone gets the latest sync and can edit
+        synced["resync"]()
+        menu(page, "Get the latest sync")
+        page.get_by_role("link", name="Reports", exact=True).wait_for()
+        assert "Your editing code is waiting" not in page.inner_text("body")
+        assert page.evaluate("""async () => (await (await fetch('/api/session')).json()).user.role""") == "owner"
+        # the same from the Lock screen: Add an editing code with an up-to-date copy opens the screens at once
+        menu(page, "Lock")
+        page.locator("input.pin").fill("2468")
+        page.get_by_role("button", name="Add an editing code").click()
+        page.get_by_label("Editing code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use editing code").click()
+        page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
+        assert page.get_by_role("heading", name="Editing code kept").count() == 0
+        browser.close()
 
 
 @pytest.mark.parametrize("synced", ["doctor", "owner"], indirect=True)

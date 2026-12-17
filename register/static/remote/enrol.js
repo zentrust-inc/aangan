@@ -27,10 +27,14 @@
     return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data); w.postMessage(msg, [ch.port2]); });
   }
   // the screens open only once the worker holds the unlocked copy
-  async function open(key) {
+  async function unlockCopy(key) {
     const w = await worker();
     const r = await tell(w, { type: "unlock", key });
     if (!r.ok) throw new Error(r.error === "no records on this device yet" ? "No records on this device yet." : "The records could not be opened: " + r.error);
+    return r;
+  }
+  async function open(key) {
+    await unlockCopy(key);
     location.replace("/");
   }
 
@@ -116,7 +120,9 @@
         catch { throw new Error("This code is for a different clinic."); }
         await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
       } finally { raw.fill(0); }
-      await open(key);
+      // the phone's copy may be older than this code: then it does not know the account yet, so get the newest copy
+      if ((await unlockCopy(key)).editing === "waiting") return latestCopy(key);
+      location.replace("/");
     };
     const back = (e) => editingCode(key, e);
     show(el("button", { type: "button", class: "text-action back", onclick: () => lockScreen() }, "← back"),
@@ -131,6 +137,33 @@
           catch (x) { message.replaceChildren(err(x.message)); }
           finally { button.disabled = false; }
         } }, "Use editing code")));
+  }
+
+  // after an editing code: the copy on this phone was made before the code, so it still opens read-only
+  function latestCopy(key, error) {
+    const message = el("div", { role: "status" }, err(error));
+    if (AD.mode() === "link") {
+      return show(el("h1", {}, "Editing code kept"), el("section", {}, message,
+        el("p", {}, "This device opens a shared link, and a shared link copy is always read-only. To make changes here, tap ",
+          el("b", {}, "Remove Aangan from this device"), " on the Locked screen and add it again with ", el("b", {}, "Sign in to Google"), "."),
+        el("div", { class: "row" }, el("button", { class: "btn primary", type: "button", onclick: () => open(key) }, "Open read-only"))));
+    }
+    const get = el("button", { class: "btn primary", type: "button", disabled: AD.mode() === "google", onclick: async () => {
+      get.disabled = true;
+      try {
+        await AD.signIn();   // straight from the tap, so the Google window may open
+        if (!(await AD.downloadIndex(key))) throw new Error("No synced copy found yet. On the clinic PC: Sync → Sync now.");
+        if ((await unlockCopy(key)).editing === "waiting")
+          throw new Error("The copy in Google Drive was made before this editing code. On the clinic PC click Sync now, wait until it finishes, then tap Get the latest sync again.");
+        location.replace("/");
+      } catch (x) { latestCopy(key, x.message); }
+    } }, "Get the latest sync");
+    AD.loadGoogle().catch(() => {}).finally(() => { get.disabled = false; });
+    show(el("h1", {}, "Editing code kept"), el("section", {}, message,
+      el("p", {}, "The records on this device were copied before this editing code was made, so they still open read-only."),
+      el("ol", {}, el("li", {}, "On the clinic PC: ", el("b", {}, "Sync"), " → ", el("b", {}, "Sync now"), ". Wait until it finishes."),
+        el("li", {}, "Here: tap ", el("b", {}, "Get the latest sync"), ".")),
+      el("div", { class: "row" }, get, el("button", { class: "btn", type: "button", onclick: () => open(key) }, "Open read-only for now"))));
   }
 
   function setPin(raw, grant) {
