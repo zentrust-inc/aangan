@@ -1,3 +1,22 @@
+# Aangan v1.2.4
+
+An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.4`) before it starts.
+
+New in this release: **printout layouts**, so a patient's visits can be printed from Aangan in place of the Excel sheet.
+
+- **One page for all of a patient's visits.** Tables of numbers across the visit dates, graphs, and the clinic's
+  own text. Numbers imported from Excel and numbers saved in Aangan sit side by side, by date.
+- **The clinic writes its own layout.** In **Forms**, under Printout layouts, click **New layout**. Each row can show a
+  recorded number or one worked out by a formula, such as {weight} / ({height} / 100) ^ 2, with an Ideal column, a
+  limit printed in bold and a note. A graph can shade the clinic's ideal band. Each save is a new version, and the
+  earlier versions are kept.
+- **The page says the clinic wrote it.** The ideal text, the shaded bands, the bold limits and the notes are the
+  clinic's own words, and the printout says so. Aangan ships no clinic's own layout.
+- **Print from the patient page.** Each layout has its own **Print** button there; **Print or save as PDF** prints it.
+- Two new help pages, in Nepali and English, show how to make a layout and how to print one.
+
+This changes only the clinic PC. Phones and notebooks need nothing new.
+
 # Aangan v1.2.3
 
 An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.3`) before it starts.

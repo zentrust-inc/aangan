@@ -6,9 +6,11 @@ A layout is a list of blocks, printed in order:
     "waist") or a number the owner's formula works out from that date's values (formula.py, the same rules as a
     calculated question, for example BMI). A row may carry the owner's own "ideal" text, a limit past which the
     value is printed bold, and a note.
+  * graph: one measure (a code or a formula, as a table row) drawn across the visit dates, with the owner's own
+    ideal band shaded behind it ("18.5–25", "<88" or ">60", or one of these for each sex).
 
 Rule 1 (record and show, never advise) and its exception for layouts: everything the page adds beyond the recorded
-values (ideal text, bold limits, notes, text blocks) is written by the clinic owner, as owner-written form text is.
+values (ideal text, ideal bands, bold limits, notes, text blocks) is written by the clinic owner, as owner-written form text is.
 Aangan ships none of it, and the printed page says that these come from the clinic.
 
 The page itself is drawn on the screen by register/static/layout-print.js (layoutPrintModel), from the patient page
@@ -43,35 +45,38 @@ def number_codes() -> set[str]:
     return {k for k, c in dic.concepts().items() if c.get("datatype") in ("Numeric", "Calculated")} | {"age"}
 
 
-def _rule(raw, where):
-    """A bold limit: '>2', '<60', '90–140' (outside the range), or one of these for each sex {'F': …, 'M': …}."""
+def _rule(raw, where, what="bold limit", example=">2, <60 or 90–140"):
+    """A bold limit or an ideal band: '>2', '<60', '90–140', or one of these for each sex {'F': …, 'M': …}.
+
+    As a bold limit, a value above '>x', below '<x' or outside 'a–b' is printed bold. As a graph's ideal band, the
+    shaded part is above x, below x, or from a to b."""
     if raw in (None, "", {}):
         return ""
     if isinstance(raw, dict):
         if not set(raw) <= {"F", "M"}:
-            raise ValueError(f"{where}: a bold limit by sex has only F and M.")
-        out = {k: _rule(v, where) for k, v in raw.items()}
+            raise ValueError(f"{where}: a {what} by sex has only F and M.")
+        out = {k: _rule(v, where, what, example) for k, v in raw.items()}
         out = {k: v for k, v in out.items() if v}
         return out if out else ""
     if not isinstance(raw, str) or not RULE.fullmatch(raw):
-        raise ValueError(f"{where}: write the bold limit as >2, <60 or 90–140.")
-    return raw.strip().replace("-", "–")
+        raise ValueError(f"{where}: write the {what} as {example}.")
+    rule = re.sub(r"\s+", "", raw).replace("-", "–")
+    m = re.fullmatch(r"([\d.]+)–([\d.]+)", rule)
+    if m and float(m[1]) > float(m[2]):
+        raise ValueError(f"{where}: in a {what} the first number comes first, as 90–140.")
+    return rule
 
 
-def _row(raw, codes, n):
-    if not isinstance(raw, dict):
-        raise ValueError(f"Row {n} is not readable.")
-    en = _text(raw.get("en"), 80, f"Row {n}'s name")
-    if not en:
-        raise ValueError(f"Row {n} needs a name.")
+def _measure(raw, codes, en) -> dict:
+    """What a row or a graph shows: a recorded number by its code, or the owner's formula; and its decimals."""
     code, expression = _text(raw.get("code"), 60), _text(raw.get("formula"), formula.MAX_LENGTH + 1)
     if bool(code) == bool(expression):
         raise ValueError(f"{en}: give either a code or a formula.")
-    row = {"en": en, "ne": _text(raw.get("ne"), 80, f"{en}: the Nepali name")}
+    out = {}
     if code:
         if not CODE.fullmatch(code) or code not in codes:
             raise ValueError(f"{en}: this clinic has no number question with the code “{code}”.")
-        row["code"] = code
+        out["code"] = code
     else:
         try:
             _, fields = formula.parse(expression)
@@ -80,12 +85,22 @@ def _row(raw, codes, n):
         unknown = [f for f in fields if f not in codes]
         if unknown:
             raise ValueError(f"{en}: this clinic has no number question with the code “{unknown[0]}”.")
-        row["formula"] = expression
+        out["formula"] = expression
     decimals = raw.get("decimals")
     if decimals not in (None, ""):
         if isinstance(decimals, bool) or decimals not in (0, 1, 2, 3, 4):
             raise ValueError(f"{en}: decimals must be 0, 1, 2, 3 or 4.")
-        row["decimals"] = int(decimals)
+        out["decimals"] = int(decimals)
+    return out
+
+
+def _row(raw, codes, n):
+    if not isinstance(raw, dict):
+        raise ValueError(f"Row {n} is not readable.")
+    en = _text(raw.get("en"), 80, f"Row {n}'s name")
+    if not en:
+        raise ValueError(f"Row {n} needs a name.")
+    row = {"en": en, "ne": _text(raw.get("ne"), 80, f"{en}: the Nepali name"), **_measure(raw, codes, en)}
     for key, cap, what in (("ideal", 40, "the ideal"), ("note_en", 300, "the note"), ("note_ne", 300, "the Nepali note")):
         value = _text(raw.get(key), cap, f"{en}: {what}")
         if value:
@@ -96,9 +111,26 @@ def _row(raw, codes, n):
     return row
 
 
+def _graph(raw, codes, n):
+    en = _text(raw.get("en"), 120, f"Graph {n}'s title")
+    if not en:
+        raise ValueError(f"Graph {n} needs a title.")
+    graph = {"type": "graph", "en": en, "ne": _text(raw.get("ne"), 120, f"{en}: the Nepali title"),
+             **_measure(raw, codes, en)}
+    unit = _text(raw.get("unit"), 20, f"{en}: the unit")
+    if unit:
+        graph["unit"] = unit
+    band = _rule(raw.get("band"), en, "ideal band", "18.5–25, <88 or >60")
+    if band:
+        graph["band"] = band
+    return graph
+
+
 def _block(raw, codes, n):
-    if not isinstance(raw, dict) or raw.get("type") not in ("text", "table"):
-        raise ValueError(f"Part {n} must be a text or a table.")
+    if not isinstance(raw, dict) or raw.get("type") not in ("text", "table", "graph"):
+        raise ValueError(f"Part {n} must be a text, a table or a graph.")
+    if raw["type"] == "graph":
+        return _graph(raw, codes, n)
     if raw["type"] == "text":
         block = {"type": "text", "en": _text(raw.get("en"), 2000, f"Text {n}"), "ne": _text(raw.get("ne"), 2000, f"Text {n} in Nepali")}
         if not block["en"] and not block["ne"]:
@@ -124,7 +156,7 @@ def normalize(raw) -> dict:
         raise ValueError("Give the layout a name.")
     blocks = raw.get("blocks")
     if not isinstance(blocks, list) or not blocks:
-        raise ValueError("A layout needs at least one table or text.")
+        raise ValueError("A layout needs at least one table, graph or text.")
     if len(blocks) > MAX_BLOCKS:
         raise ValueError(f"A layout can have at most {MAX_BLOCKS} parts.")
     carry = raw.get("carry") or []
@@ -153,6 +185,14 @@ def _newest(con) -> dict[str, dict]:
         out[r["key"]] = {**json.loads(r["data"]), "name": r["key"], "version": r["version"],
                          "saved_by": r["saved_by"], "saved_at": r["saved_at"]}
     return out
+
+
+def get(con, name) -> dict:
+    """One layout as last saved, retired or not, for the owner's layout screen."""
+    layout = _newest(con).get(name)
+    if not layout:
+        raise ValueError("Layout not found.")
+    return layout
 
 
 def in_use(con) -> list[dict]:

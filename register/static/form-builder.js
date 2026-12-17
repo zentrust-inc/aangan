@@ -72,6 +72,7 @@ function builderLooksLike(typed, q) {
 
 async function productionBuilder(path) {
   if (!path.length) return builderHome();
+  if (path[0] === "layouts" && path[1]) return layoutEditor(decodeURIComponent(path[1]));
   const r = await adminApi("/api/admin/builder/" + encodeURIComponent(path[0]));
   if (!r.ok) return adminPage(el("div", { class: "errors" }, r.data.errors));
   builderEditor(r.data);
@@ -164,6 +165,7 @@ function layoutsPanel(who) {
     list.replaceChildren(...(r.data.layouts.length ? r.data.layouts.map((l) => el("div", { class: "item" },
       el("div", { class: "grow" }, el("b", {}, l.label_en), l.label_ne ? el("span", { class: "ne" }, " · " + l.label_ne) : null,
         el("div", { class: "muted" }, ["Version " + l.version, l.saved_by, l.retired ? "Out of use" : ""].filter(Boolean).join(" · "))),
+      el("a", { class: "btn small", href: "#admin/builder/layouts/" + encodeURIComponent(l.name), "aria-label": "Edit " + l.label_en }, "Edit"),
       el("button", { type: "button", class: "btn small", "aria-label": "Export " + l.label_en, onclick: async () => {
         const x = await adminApi("/api/admin/builder/layouts/export/" + encodeURIComponent(l.name));
         if (!x.ok) return showErr(err, x);
@@ -203,7 +205,182 @@ function layoutsPanel(who) {
   return el("section", { "aria-labelledby": "layouts-heading" },
     el("h3", { id: "layouts-heading" }, "Printout layouts", el("span", { class: "ne" }, " प्रिन्ट ढाँचा")),
     el("p", { class: "muted" }, "All of one patient's visits on one page, as your clinic sets it out. Each layout gets a Print button on the patient page."),
-    err, list, builderLabel("Layout file", upload), review);
+    err, list, el("div", { class: "row" }, el("a", { class: "btn primary", href: "#admin/builder/layouts/new" }, "New layout")),
+    builderLabel("Layout file", upload), review);
+}
+
+// The owner's screen for one printout layout: its name, then its parts in order (text, tables and graphs).
+// A table row or a graph shows one number: a question of this clinic, picked by name, or the owner's formula.
+// What the page adds to the numbers (ideal text, ideal bands, bold limits, notes) is the owner's own words.
+async function layoutEditor(name) {
+  const fresh = name === "new";
+  const r = await adminApi("/api/admin/builder/layouts/" + (fresh ? "questions" : "get/" + encodeURIComponent(name)));
+  if (!r.ok) return adminPage(el("div", { class: "errors" }, r.data.errors));
+  const questions = r.data.questions || [];
+  const layout = fresh ? { label_en: "", label_ne: "", carry: [], max_visits: 0, blocks: [] } : structuredClone(r.data.layout);
+  layout.carry = layout.carry || [];
+  layout.blocks = layout.blocks || [];
+  const [whoEl, who] = whoField();
+  const err = errBox();
+  const status = el("div", { class: "muted", role: "status", "aria-live": "polite" },
+    fresh ? "New layout" : "Version " + r.data.layout.version);
+  const parts = el("div", { class: "stack" });
+  const askName = (q) => q.name_en + (q.units ? " (" + q.units + ")" : "") + " · " + q.code;
+  const FORMULA = "__formula";
+
+  // A bold limit or an ideal band: one for everyone, or one for women and one for men.
+  function limitField(target, key, title, example) {
+    const bySex = typeof target[key] === "object" && target[key] !== null;
+    const one = builderInput(bySex ? "" : target[key], (v) => { target[key] = v; }, { placeholder: example });
+    const women = builderInput(bySex ? target[key].F : "", (v) => { target[key] = { ...target[key], F: v }; }, { placeholder: example });
+    const men = builderInput(bySex ? target[key].M : "", (v) => { target[key] = { ...target[key], M: v }; }, { placeholder: example });
+    const split = el("div", { class: "grid", hidden: !bySex }, builderLabel(title + ", women", women), builderLabel(title + ", men", men));
+    const single = builderLabel(title, one);
+    single.hidden = bySex;
+    const tick = builderTick("Different for women and men", bySex, (on) => {
+      target[key] = on ? { F: one.value, M: one.value } : (women.value || "");
+      if (on) { women.value = men.value = one.value; } else { one.value = women.value; }
+      split.hidden = !on; single.hidden = on;
+    });
+    return el("div", { class: "stack" }, single, split, tick);
+  }
+
+  // What a row or graph shows: a recorded number picked by name, or a formula over the clinic's codes.
+  function measureField(target, title) {
+    const choices = { "": "Choose a number", ...Object.fromEntries(questions.map((q) => [q.code, askName(q)])), [FORMULA]: "Worked out by a formula" };
+    const current = target.formula ? FORMULA : (target.code || "");
+    const formulaInput = builderInput(target.formula, (v) => { target.formula = v; delete target.code; },
+      { placeholder: "{weight} / ({height} / 100) ^ 2", spellcheck: false });
+    const formulaLabel = builderLabel("Formula (codes in braces, as shown after the dot in the list)", formulaInput);
+    formulaLabel.hidden = current !== FORMULA;
+    const pick = builderSelect(choices, current, (v) => {
+      formulaLabel.hidden = v !== FORMULA;
+      if (v === FORMULA) { delete target.code; target.formula = formulaInput.value; }
+      else { delete target.formula; target.code = v; }
+    });
+    const places = target.decimals == null ? "" : String(target.decimals);
+    const decimals = el("select", { class: "i", onchange: (e) => {
+      if (e.target.value === "") delete target.decimals; else target.decimals = Number(e.target.value);
+    } }, ...[["", "As recorded"], ...["0", "1", "2", "3", "4"].map((d) => [d, d])].map(([v, t]) => option(v, t, places)));
+    return el("div", { class: "grid" }, builderLabel(title, pick), builderLabel("Decimals", decimals), formulaLabel);
+  }
+
+  function move(list, i, by) {
+    const j = i + by;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    draw();
+  }
+  const tools = (list, i, what) => el("div", { class: "row" },
+    builderBtn("Move up", () => move(list, i, -1)), builderBtn("Move down", () => move(list, i, 1)),
+    builderBtn("Remove " + what, () => { list.splice(i, 1); draw(); }));
+
+  function rowEditor(table, row, i) {
+    return el("fieldset", { class: "stack layout-row" }, el("legend", {}, "Row " + (i + 1)),
+      el("div", { class: "grid" },
+        builderLabel("Row name", builderInput(row.en, (v) => { row.en = v; })),
+        builderLabel("Row name in Nepali", builderInput(row.ne, (v) => { row.ne = v; }))),
+      measureField(row, "Number to show"),
+      builderLabel("Ideal (printed in the Ideal column)", builderInput(row.ideal, (v) => { row.ideal = v; }, { maxlength: 40 })),
+      limitField(row, "bold", "Bold limit", ">2, <60 or 90–140"),
+      el("div", { class: "grid" },
+        builderLabel("Note", builderInput(row.note_en, (v) => { row.note_en = v; }, { maxlength: 300 })),
+        builderLabel("Note in Nepali", builderInput(row.note_ne, (v) => { row.note_ne = v; }, { maxlength: 300 }))),
+      tools(table.rows, i, "row"));
+  }
+
+  function partEditor(block, i) {
+    const head = { text: "Text", table: "Table", graph: "Graph" }[block.type];
+    const box = el("fieldset", { class: "stack layout-part" }, el("legend", {}, `Part ${i + 1}: ${head}`));
+    if (block.type === "text") {
+      box.append(
+        builderLabel("Text", el("textarea", { class: "i", rows: 3, oninput: (e) => { block.en = e.target.value; } }, block.en || "")),
+        builderLabel("Text in Nepali", el("textarea", { class: "i", rows: 3, oninput: (e) => { block.ne = e.target.value; } }, block.ne || "")));
+    } else if (block.type === "table") {
+      block.rows = block.rows || [];
+      box.append(el("div", { class: "grid" },
+        builderLabel("Table title", builderInput(block.en, (v) => { block.en = v; })),
+        builderLabel("Table title in Nepali", builderInput(block.ne, (v) => { block.ne = v; }))),
+      ...block.rows.map((row, n) => rowEditor(block, row, n)),
+      el("div", { class: "row" }, builderBtn("Add row", () => { block.rows.push({ en: "" }); draw(); })));
+    } else {
+      box.append(el("div", { class: "grid" },
+        builderLabel("Graph title", builderInput(block.en, (v) => { block.en = v; })),
+        builderLabel("Graph title in Nepali", builderInput(block.ne, (v) => { block.ne = v; }))),
+      measureField(block, "Number to draw"),
+      builderLabel("Unit", builderInput(block.unit, (v) => { block.unit = v; }, { maxlength: 20, placeholder: "kg" })),
+      limitField(block, "band", "Ideal band (shaded)", "18.5–25, <88 or >60"));
+    }
+    box.append(tools(layout.blocks, i, "part"));
+    return box;
+  }
+
+  const carryList = el("div", { class: "row" });
+  function drawCarry() {
+    carryList.replaceChildren(...layout.carry.map((code, i) => {
+      const q = questions.find((x) => x.code === code);
+      return el("span", { class: "chip" }, q ? q.name_en : code,
+        el("button", { type: "button", class: "text-action", "aria-label": "Stop carrying " + (q ? q.name_en : code),
+          onclick: () => { layout.carry.splice(i, 1); drawCarry(); } }, " ×"));
+    }));
+  }
+  const carryPick = builderSelect({ "": "Add a number to carry forward", ...Object.fromEntries(questions
+    .filter((q) => q.code !== "age").map((q) => [q.code, askName(q)])) }, "", (v) => {
+    if (v && !layout.carry.includes(v)) layout.carry.push(v);
+    carryPick.value = "";
+    drawCarry();
+  });
+
+  function draw() {
+    parts.replaceChildren(...(layout.blocks.length ? layout.blocks.map(partEditor)
+      : [el("div", { class: "muted" }, "No parts yet. Add a table, a graph or a text.")]));
+  }
+
+  const trial = el("input", { class: "i", type: "search", placeholder: "Name or clinic number" });
+  const trialOut = el("div", { class: "stack", "aria-live": "polite" });
+  async function tryOn() {
+    trialOut.replaceChildren();
+    if (!layout.name) return trialOut.append(el("div", { class: "muted" }, "Save the layout first."));
+    const found = await api("/api/search?q=" + encodeURIComponent(trial.value.trim()));
+    const list = Array.isArray(found.data) ? found.data.slice(0, 5) : [];
+    trialOut.append(...(list.length ? list.map((p) => el("a", { class: "text-action", href: "#layout/" + p.id + "/" + encodeURIComponent(layout.name) },
+      "Print " + p.name)) : [el("div", { class: "muted" }, "No patient matches.")]));
+  }
+
+  async function saveLayout() {
+    err.replaceChildren();
+    const x = await adminApi("/api/admin/builder/layouts/save", { layout, saved_by: who() });
+    if (!x.ok) return showErr(err, x);
+    layout.name = x.data.name;
+    status.textContent = "Saved as version " + x.data.version + ".";
+    if (fresh) history.replaceState(null, "", "#admin/builder/layouts/" + encodeURIComponent(x.data.name));
+  }
+
+  drawCarry();
+  draw();
+  adminPage(el("div", { class: "builder-page layout-editor" },
+    el("h2", {}, "Printout layout", el("span", { class: "ne" }, " प्रिन्ट ढाँचा")),
+    el("p", { class: "muted" }, "The ideal text, ideal bands, bold limits and notes you write here are printed as your clinic's own words."),
+    status, err,
+    el("section", { class: "stack" },
+      el("div", { class: "grid" },
+        builderLabel("Layout name", builderInput(layout.label_en, (v) => { layout.label_en = v; }, { maxlength: 80 })),
+        builderLabel("Layout name in Nepali", builderInput(layout.label_ne, (v) => { layout.label_ne = v; }, { maxlength: 80 })),
+        builderLabel("Visits to print (0 prints all)", builderInput(layout.max_visits, (v) => { layout.max_visits = Number(v) || 0; },
+          { type: "number", min: 0, max: 24, inputmode: "numeric" }))),
+      el("div", {}, el("b", {}, "Carried forward"),
+        el("div", { class: "muted" }, "A formula can use the last value recorded before that date, such as height."),
+        carryList, carryPick)),
+    el("section", { "aria-labelledby": "layout-parts-heading" }, el("h3", { id: "layout-parts-heading" }, "Parts, printed in this order"),
+      parts,
+      el("div", { class: "row" },
+        builderBtn("Add table", () => { layout.blocks.push({ type: "table", en: "", ne: "", rows: [{ en: "" }] }); draw(); }),
+        builderBtn("Add graph", () => { layout.blocks.push({ type: "graph", en: "", ne: "" }); draw(); }),
+        builderBtn("Add text", () => { layout.blocks.push({ type: "text", en: "", ne: "" }); draw(); }))),
+    el("section", { class: "stack" }, whoEl, el("div", { class: "row" }, builderBtn("Save layout", saveLayout, true))),
+    el("section", { class: "stack", "aria-labelledby": "layout-try-heading" },
+      el("h3", { id: "layout-try-heading" }, "Try it on a patient"),
+      el("div", { class: "row" }, trial, builderBtn("Find", tryOn)), trialOut)));
 }
 
 function builderEditor(state) {
