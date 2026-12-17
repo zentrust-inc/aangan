@@ -162,7 +162,7 @@ def test_the_phone_reaches_the_clinics_drive_with_the_pass_alone(tmp_path):
     drive_pass = mirror.drive_pass(str(tmp_path))
     script = tmp_path / "phone.js"
     script.write_text(PHONE, encoding="utf-8")
-    done = subprocess.run([NODE, str(script), str(STATIC), "11" * 32, drive_pass], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([NODE, str(script), str(STATIC), "11" * 32, drive_pass], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
     out = json.loads(done.stdout)
     assert out["before"] == {"ready": False, "has": False}

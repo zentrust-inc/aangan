@@ -229,7 +229,7 @@ def test_one_scan_gets_the_records_from_the_clinics_own_drive(synced):
             if "?q=" in route.request.url:
                 return route.fulfill(json={"files": [{"id": file_id}]})
             return route.fulfill(body=synced["drive"].get(file_id), content_type="application/octet-stream")
-        page.route("https://www.googleapis.com/drive/v3/files*", files)
+        page.route("https://www.googleapis.com/drive/v3/files**", files)  # ** also covers files/<id>?alt=media
         drive_pass = base64.urlsafe_b64encode(b"123-sample\nsample-secret\n1//sample-refresh").decode().rstrip("=")
         page.goto(synced["url"] + "remote/")
         page.get_by_text("Type the recovery key", exact=True).click()
