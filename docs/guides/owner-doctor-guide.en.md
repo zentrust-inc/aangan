@@ -194,6 +194,9 @@ A visit always keeps the form version it was saved with. Changing a form never c
 1. On the clinic PC: **Sync** → **Show the device code**. Choose the person's clinic account and click
    **Make device code**. Click **Sync now**.
 2. On the phone or notebook: open clinic.abhilekh.org/remote/ and scan or type the code. Set the device's PIN.
+   If Aangan is already set up on that device, open it, tap **Lock** → **Add an editing code** and scan the code.
+   If the device says **Editing code kept**, click **Sync now** on the clinic PC, then tap **Get the latest sync**.
+   On an iPhone, the home-screen app and Safari keep separate copies: scan in the home-screen app.
 3. The device reads the locked copy from the last Sync. Visits recorded there show "Waiting for the clinic PC" and
    reach the register when the owner clicks **Sync now** on the clinic PC.
 

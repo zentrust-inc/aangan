@@ -925,7 +925,7 @@ ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan �
 <label>Clinic account <select id="account"><option value="">Read-only recovery key</option>{ACCOUNTS}</select></label>
 <button type="button" id="make">Make device code</button>
 <p id="message" role="status"></p><output id="code" style="overflow-wrap:anywhere"></output>
-<ol><li>On the phone, open clinic.abhilekh.org/remote/. For a new device, tap <b>Scan the code on the clinic PC</b>. If the app is already set up, use <b>Lock → Add an editing code</b> in the app you use to view records.</li>
+<ol><li>On the phone, open clinic.abhilekh.org/remote/. For a new device, tap <b>Scan the code on the clinic PC</b>. If the app is already set up, use <b>Lock → Add an editing code</b> in the app you use to view records. On an iPhone, the home-screen app and Safari keep separate copies: scan in the home-screen app.</li>
 <li>Point the phone at this code.</li>
 <li>Close this page when done.</li></ol>
 <div class="qr" id="qr">{QR}</div>
@@ -941,7 +941,7 @@ document.getElementById('make').onclick=async function(){
   const data=await r.json();
   if(!r.ok){message.textContent=data.errors?.join(' ') || 'Could not make the code.';return;}
   qr.innerHTML=data.qr; code.textContent=data.code;
-  message.textContent='Click Sync on the clinic PC to make this account available in the copy. Scan the code or type it on your device.';
+  message.textContent='Scan the code or type it on your device, then click Sync now on the clinic PC. Until that Sync, and Get the latest sync on the device, the device stays read-only.';
 };
 function hide(){qr.replaceChildren();code.textContent='';message.textContent='The code is hidden.';}
 document.getElementById('hide').onclick=hide;

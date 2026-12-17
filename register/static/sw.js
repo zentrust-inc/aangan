@@ -16,7 +16,7 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-30";
+const SHELL = "aangan-shell-31";
 const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js",
   "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/help/view-photos.md", "/accessibility.css", "/display-preferences.js",
@@ -24,7 +24,7 @@ const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
 let THUMB_BY_PHOTO = {};
-let GRANT = null, ACTOR = null;
+let GRANT = null, ACTOR = null, EDITING = "none";  // EDITING: "none" (no editing code here), "ready", or "waiting" (the copy is older than the code)
 const PHONE_PATHS = /^\/api\/(encounter|encounter\/\d+|encounter\/\d+\/void|document|document\/\d+\/void)$/;
 const IDENTITY = { name: "name", mobile: "phones", tole: "address", address_text: "address", municipality: "address", referred_by: "referred_by",
   accompanied_by: "accompanied_by", profession: "profession", email: "email", dob: "dob", sex: "sex" };
@@ -60,7 +60,7 @@ async function load(key) {
     } catch (error) { /* Keep the register usable if its optional thumbnail cache is damaged. */ }
   }
   KEY = key; IX = ix; PENDING = null;
-  GRANT = ACTOR = null;
+  GRANT = ACTOR = null; EDITING = "none";
   const proof = await AL.store.get("remote-grant");
   if (proof && ix.api?.remote_grants) {
     try {
@@ -72,6 +72,9 @@ async function load(key) {
       ACTOR = ix.api.remote_grants[id] || null;
     } catch { GRANT = null; }
   }
+  // an editing code reaches the copy only when the clinic PC syncs after making it; until this phone gets that copy,
+  // the account is unknown here and the screens open read-only
+  if (proof && ix.api?.remote_grants !== null) EDITING = ACTOR ? "ready" : "waiting";
   // what the clinic PC has taken in is no longer waiting here
   const taken = new Set(ix.taken_in || []);
   for (const k of await AL.store.keys()) if (String(k).startsWith("out:") && taken.has(String(k).slice(4))) await AL.store.del(k);
@@ -186,8 +189,8 @@ async function saveHere(req, path, clientId, skipId) {
 
 self.addEventListener("message", (e) => {
   const m = e.data || {}, reply = (x) => e.ports[0] && e.ports[0].postMessage(x);
-  if (m.type === "unlock") load(m.key).then(() => reply({ ok: true }), (err) => reply({ ok: false, error: String(err.message || err) }));
-  else if (m.type === "lock") { KEY = IX = PENDING = GRANT = ACTOR = null; THUMB_BY_PHOTO = {}; reply({ ok: true }); }
+  if (m.type === "unlock") load(m.key).then(() => reply({ ok: true, editing: EDITING }), (err) => reply({ ok: false, error: String(err.message || err) }));
+  else if (m.type === "lock") { KEY = IX = PENDING = GRANT = ACTOR = null; EDITING = "none"; THUMB_BY_PHOTO = {}; reply({ ok: true }); }
   else if (m.type === "unsent") {  // locked notes not yet in Google Drive: the page sends them
     (async () => {
       const out = [];
@@ -210,7 +213,7 @@ self.addEventListener("message", (e) => {
       reply({ waiting, unsent });
     })();
   }
-  else if (m.type === "state") reply({ unlocked: !!IX, made_at: IX && IX.made_at });
+  else if (m.type === "state") reply({ unlocked: !!IX, made_at: IX && IX.made_at, editing: IX ? EDITING : "none" });
   else if (m.type === "get-key") reply({ key: IX ? KEY : null });
 });
 

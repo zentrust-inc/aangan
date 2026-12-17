@@ -183,6 +183,9 @@
     AD.loadGoogle().catch(() => {});
     showSignIn();
     flush();
+    // an editing code this copy does not know yet: the screens are read-only until the newer copy arrives
+    if ((await tell({ type: "state" })).editing === "waiting")
+      note.textContent = "Your editing code is waiting for the clinic PC: click Sync now there, then choose Get the latest sync in the ⋯ menu.";
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
