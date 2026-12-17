@@ -1,11 +1,13 @@
 /* The clinic owner's printout layout: one patient across all visits (register/layouts.py keeps the layouts).
  *
- * Each table has one row per measure and one column per date that has a value in that table. A value is a number
+ * Each table has one row per measure and one column per date that has a value in that table. A graph draws one
+ * measure across the dates that have a value, with the owner's ideal band shaded behind it. A value is a number
  * recorded that date (an Excel import or a visit saved in Aangan, side by side by date) or a number the owner's
- * formula works out from that date's values. Ideal text, bold limits and notes are the owner's own words: Aangan adds
+ * formula works out from that date's values. Ideal text, ideal bands, bold limits and notes are the owner's own words: Aangan adds
  * nothing about what a value means, and the page says so.
  *
- * layoutPrintModel is pure (no page, no network) so the tests run it in Node; index.html draws the page from it.
+ * layoutPrintModel and layoutGraphShape are pure (no page, no network) so the tests run them in Node; index.html
+ * draws the page from them.
  * It needs formulaParse, formulaEvaluate and roundHalfAway from visit-form.js.
  */
 "use strict";
@@ -103,6 +105,21 @@ function layoutPrintModel(layout, page, { date = (d) => d } = {}) {
   const blocks = [];
   for (const block of layout.blocks || []) {
     if (block.type === "text") { blocks.push({ kind: "text", en: block.en || "", ne: block.ne || "" }); continue; }
+    if (block.type === "graph") {
+      let used = dates.filter((d) => cell(block, d) != null);
+      if (layout.max_visits > 0) used = used.slice(-layout.max_visits);
+      if (!used.length) continue;
+      const rule = layoutRule(block.band, sex);
+      blocks.push({
+        kind: "graph", en: block.en || "", ne: block.ne || "", unit: block.unit || "",
+        band: layoutBand(rule), band_text: rule,
+        points: used.map((d) => {
+          const v = roundHalfAway(cell(block, d), block.decimals ?? 2);
+          return { iso: d, date: date(d), value: v, text: layoutText(v, block.decimals) };
+        }),
+      });
+      continue;
+    }
     const rows = block.rows || [];
     let used = dates.filter((d) => rows.some((r) => cell(r, d) != null));
     if (layout.max_visits > 0) used = used.slice(-layout.max_visits);
@@ -126,4 +143,56 @@ function layoutPrintModel(layout, page, { date = (d) => d } = {}) {
     });
   }
   return { label_en: layout.label_en || "", label_ne: layout.label_ne || "", blocks };
+}
+
+// The owner's ideal band as numbers: "18.5–25" is from 18.5 to 25, "<88" is up to 88, ">60" is from 60 up.
+function layoutBand(rule) {
+  if (!rule || typeof rule !== "string") return null;
+  let m = /^\s*([<>])\s*([\d.]+)\s*$/.exec(rule);
+  if (m) return m[1] === "<" ? { from: null, to: Number(m[2]) } : { from: Number(m[2]), to: null };
+  m = /^\s*([\d.]+)\s*[–-]\s*([\d.]+)\s*$/.exec(rule);
+  return m ? { from: Number(m[1]), to: Number(m[2]) } : null;
+}
+
+// A step of 1, 2 or 5 times a power of ten, so the scale reads in round numbers.
+function layoutStep(span) {
+  if (!(span > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(span / 4));
+  const step = [1, 2, 5, 10].map((f) => f * power).find((x) => span / x <= 5);
+  return step || 10 * power;
+}
+
+// Where everything of one graph goes, in the page's units: the scale, the shaded band, the line and its points.
+// Dates sit at their true distance apart, so a gap of a year looks like one.
+function layoutGraphShape(graph, { width = 640, height = 200 } = {}) {
+  const plot = { x: 52, y: 12, w: width - 52 - 16, h: height - 12 - 40 };
+  const values = graph.points.map((p) => p.value);
+  const band = graph.band;
+  const edges = [...values, band?.from, band?.to].filter((v) => typeof v === "number" && Number.isFinite(v));
+  let bottom = Math.min(...edges), top = Math.max(...edges);
+  if (bottom === top) { bottom -= Math.abs(bottom) * 0.1 || 1; top += Math.abs(top) * 0.1 || 1; }
+  const step = layoutStep(top - bottom);
+  bottom = Math.floor(bottom / step) * step;
+  top = Math.ceil(top / step) * step;
+  if (bottom === top) top = bottom + step;
+  const y = (v) => plot.y + plot.h - ((v - bottom) / (top - bottom)) * plot.h;
+  const times = graph.points.map((p) => Date.parse(p.iso + "T00:00:00Z"));
+  const first = Math.min(...times), last = Math.max(...times);
+  const x = (t) => last === first ? plot.x + plot.w / 2 : plot.x + ((t - first) / (last - first)) * plot.w;
+  const round = (n) => Math.round(n * 10) / 10;
+  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const ticks = [];
+  for (let v = bottom; v <= top + step / 2; v += step) ticks.push({ y: round(y(v)), text: v.toFixed(digits) });
+  const points = graph.points.map((p, i) => ({ x: round(x(times[i])), y: round(y(p.value)), text: p.text }));
+  const every = Math.ceil(points.length / 6);
+  const labels = graph.points.map((p, i) => ({ x: points[i].x, text: p.date }))
+    .filter((_, i) => i % every === 0 || i === points.length - 1);
+  let shade = null;
+  if (band) {
+    const from = band.from == null ? bottom : Math.max(bottom, band.from);
+    const to = band.to == null ? top : Math.min(top, band.to);
+    if (to > from) shade = { x: plot.x, w: plot.w, y: round(y(to)), h: round(y(from) - y(to)) };
+  }
+  return { width, height, plot, ticks, shade, points, labels, line: points.map((p) => p.x + "," + p.y).join(" "),
+    values: points.length <= 12 };
 }

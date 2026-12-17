@@ -138,3 +138,9 @@ body.patient:has(.visual-author, .builder-page) > .wrap > header { position: rel
 .author-answer-codes { grid-column: 1 / -1; }
 .author-answer-codes > summary { cursor: pointer; }
 .author-answer-codes > .grid { margin-top: 8px; }
+
+/* Printout layout screen */
+.layout-editor .layout-part, .layout-editor .layout-row { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; }
+.layout-editor .layout-part > legend, .layout-editor .layout-row > legend { font-weight: 600; padding: 0 4px; }
+.layout-editor .layout-row { margin-left: 8px; }
+.layout-editor .chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }

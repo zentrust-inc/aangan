@@ -28,9 +28,10 @@ something truly needs the maintainer (a sign-in, a decision), ask for exactly th
    - alarms, scores, averages, or suggestions
 
    The one exception is a warning range the owner set on a question. It shows at entry only and is never printed.
-   The second exception is a printout layout written by the owner (`register/layouts.py`): its ideal text, bold limits
-   and notes are the owner's own words and are printed, on a page that says the clinic wrote them. Aangan itself
-   ships no layout with ideals, limits or notes, and adds none.
+   The second exception is a printout layout written by the owner (`register/layouts.py`): its ideal text, ideal
+   bands on graphs, bold limits and notes are the owner's own words and are printed, on a page that says the clinic
+   wrote them. Aangan adds nothing to a clinic's layouts, and never ships one clinic's own layout. Any layout Aangan
+   ships is a sample, marked as one, for each clinic to change into its own (the maintainer's decision, 17 Dec 2026).
    Reports show counts and recorded values only, until the maintainer decides otherwise.
 2. **No real patient data in the repository**: no names, photos or results. Tests and the demo use made-up people
    only, and every made-up paper is stamped `SAMPLE · नमूना`. `tests/test_repo.py` fails if a spreadsheet, PDF, image

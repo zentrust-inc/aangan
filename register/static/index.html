@@ -233,6 +233,10 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .vpage .vp-row { border: 1px solid #999; padding: 4px 6px; margin: 4px 0; font-size: 13px; }
   .vpage .vp-layout .vp-num { text-align: right; white-space: nowrap; } .vpage .vp-layout tbody th { background: none; font-weight: 600; }
   .vpage .vp-text p { margin: 6px 0; white-space: pre-wrap; }
+  .vpage .vp-graph { margin: 12px 0; break-inside: avoid; } .vpage .vp-graph svg { width: 100%; max-width: 680px; height: auto; display: block; font-size: 11px; }
+  .vpage .vp-graph .vp-band { fill: #000; fill-opacity: .1; } .vpage .vp-graph .vp-grid { stroke: #000; stroke-opacity: .12; }
+  .vpage .vp-graph .vp-axis { stroke: #000; } .vpage .vp-graph .vp-line { fill: none; stroke: #000; stroke-width: 1.5; }
+  .vpage .vp-graph .vp-dot { fill: #000; } .vpage .vp-graph text { fill: #000; } .vpage .vp-graph figcaption { font-size: 12px; }
   .vpage .vp-scroll { overflow-x: auto; }
   @media (max-width: 560px) { .vpage { padding: 12px; } .vpage .vp-who { grid-template-columns: auto 1fr; }
     .vpage .vp-answers { grid-template-columns: minmax(110px, 40%) 1fr; } }
@@ -1393,6 +1397,7 @@ async function showLayoutPage(pid, name) {
     .filter(([, v]) => v);
   const blocks = m.blocks.map((b) => {
     if (b.kind === "text") return el("div", { class: "vp-text" }, b.en ? el("p", {}, b.en) : null, b.ne ? el("p", {}, b.ne) : null);
+    if (b.kind === "graph") return layoutGraph(b, two);
     const head = [el("th", {}, ""), ...b.dates.map((x) => el("th", { class: "vp-num" }, x.text))];
     if (b.show_ideal) head.push(el("th", {}, "Ideal"));
     if (b.show_note) head.push(el("th", {}, "Note"));
@@ -1410,7 +1415,7 @@ async function showLayoutPage(pid, name) {
       el("div", { class: "vp-form" }, ...two({ en: m.label_en, ne: m.label_ne })),
       el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
     ...(blocks.length ? blocks : [el("p", {}, "Nothing is recorded yet for this printout.")]),
-    el("div", { class: "vp-foot" }, "The ideal values, the limits shown in bold and the notes on this page were written by the clinic, not by Aangan. ",
+    el("div", { class: "vp-foot" }, "The ideal values, the shaded ideal bands, the limits shown in bold and the notes on this page were written by the clinic, not by Aangan. ",
       "Worked-out rows use the values recorded on the same date. ", `Printed ${dateWords(today())} from the clinic's record in Aangan.`));
   const bar = el("div", { class: "vpage-bar" },
     el("button", { class: "btn", type: "button", onclick: () => history.back() }, "← Back"),
@@ -1420,6 +1425,33 @@ async function showLayoutPage(pid, name) {
   window.addEventListener("hashchange", () => { document.title = before; }, { once: true });
   $("#main").replaceChildren(bar, page);
   window.scrollTo(0, 0);
+}
+
+// One graph of a printout layout: the measure across its dates, with the clinic's ideal band shaded behind it.
+function layoutGraph(b, two) {
+  const svg = (tag, attrs = {}, ...kids) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    node.append(...kids.filter((k) => k != null));
+    return node;
+  };
+  const g = layoutGraphShape({ ...b, points: b.points.map((p) => ({ ...p, date: fmtDate(p.iso) })) });
+  const { plot } = g;
+  const title = b.unit ? { en: `${b.en} (${b.unit})`, ne: b.ne } : b;
+  const words = b.points.map((p) => `${p.date}: ${p.text}`).join("; ");
+  return el("figure", { class: "vp-graph" }, el("h3", {}, ...two(title)),
+    svg("svg", { viewBox: `0 0 ${g.width} ${g.height}`, role: "img", "aria-label": `${b.en}. ${words}` },
+      g.shade ? svg("rect", { x: g.shade.x, y: g.shade.y, width: g.shade.w, height: g.shade.h, class: "vp-band" }) : null,
+      ...g.ticks.map((t) => svg("g", {},
+        svg("line", { x1: plot.x, x2: plot.x + plot.w, y1: t.y, y2: t.y, class: "vp-grid" }),
+        svg("text", { x: plot.x - 6, y: t.y + 4, "text-anchor": "end" }, t.text))),
+      svg("line", { x1: plot.x, x2: plot.x, y1: plot.y, y2: plot.y + plot.h, class: "vp-axis" }),
+      svg("line", { x1: plot.x, x2: plot.x + plot.w, y1: plot.y + plot.h, y2: plot.y + plot.h, class: "vp-axis" }),
+      ...g.labels.map((l) => svg("text", { x: l.x, y: plot.y + plot.h + 18, "text-anchor": "middle" }, l.text)),
+      g.points.length > 1 ? svg("polyline", { points: g.line, class: "vp-line" }) : null,
+      ...g.points.map((p) => svg("g", {}, svg("circle", { cx: p.x, cy: p.y, r: 3.5, class: "vp-dot" }),
+        g.values ? svg("text", { x: p.x, y: p.y - 8, "text-anchor": "middle", class: "vp-value" }, p.text) : null))),
+    b.band_text ? el("figcaption", {}, "Shaded: the clinic's ideal band, " + b.band_text + (b.unit ? " " + b.unit : "") + ".") : null);
 }
 
 // ---------------- forms ----------------
