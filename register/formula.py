@@ -3,7 +3,7 @@
     round({weight} / ({height} / 100) ^ 2, 1)
 
 A small parser, never eval(). Allowed: numbers, earlier number questions in braces,
-+ - * / ^, brackets, and round(x, digits), min(...), max(...), ln(x), sqrt(x), abs(x).
++ - * / ^, brackets, and round(x, digits), min(...), max(...), ln(x), exp(x), sqrt(x), abs(x).
 × ÷ and − are accepted as * / and -.
 
 register/static/visit-form.js has the same rules in JavaScript for the live screen;
@@ -15,7 +15,7 @@ import re
 
 MAX_LENGTH = 300
 MAX_DEPTH = 20
-FUNCTIONS = {"round": (1, 2), "min": (1, 12), "max": (1, 12), "ln": (1, 1), "sqrt": (1, 1), "abs": (1, 1)}
+FUNCTIONS = {"round": (1, 2), "min": (1, 12), "max": (1, 12), "ln": (1, 1), "exp": (1, 1), "sqrt": (1, 1), "abs": (1, 1)}
 _TOKEN = re.compile(r"\s*(?:(\d+(?:\.\d+)?|\.\d+)|\{([^{}]{1,80})\}|([A-Za-z]+)|(.))", re.DOTALL)
 
 
@@ -110,7 +110,7 @@ def parse(text):
             at[0] += 1
             name = tok[1]
             if name not in FUNCTIONS:
-                raise FormulaError(f"“{name}” is not a formula word. Use round, min, max, ln, sqrt or abs, "
+                raise FormulaError(f"“{name}” is not a formula word. Use round, min, max, ln, exp, sqrt or abs, "
                                    "and put question names in braces, like {Weight}.")
             if not take("op", "("):
                 raise FormulaError(f"Put brackets after {name}, like {name}(…).")
@@ -145,7 +145,8 @@ def parse(text):
 
 
 def evaluate(tree, values):
-    """values maps field name to a number or None. Blank input, division by zero or ln of 0 give None."""
+    """values maps field name to a number or None. Blank input, division by zero, ln of 0 or a result too large
+    to hold (exp of a big number) give None."""
     def run(node):
         kind = node[0]
         if kind == "num":
@@ -166,6 +167,8 @@ def evaluate(tree, values):
                 return (min if name == "min" else max)(args)
             if name == "abs":
                 return abs(args[0])
+            if name == "exp":
+                return math.exp(args[0])  # too large: OverflowError, left blank below
             if name == "sqrt":
                 if args[0] < 0:
                     raise _Blank

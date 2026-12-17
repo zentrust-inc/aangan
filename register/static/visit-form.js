@@ -36,7 +36,7 @@ function roundHalfAway(value, digits = 0) {
 
 // The clinic owner's formula, e.g. round({weight} / ({height} / 100) ^ 2, 1).
 // Same grammar, limits and messages as register/formula.py (checked by tests/test_formula.py).
-const FORMULA_FUNCTIONS = { round: [1, 2], min: [1, 12], max: [1, 12], ln: [1, 1], sqrt: [1, 1], abs: [1, 1] };
+const FORMULA_FUNCTIONS = { round: [1, 2], min: [1, 12], max: [1, 12], ln: [1, 1], exp: [1, 1], sqrt: [1, 1], abs: [1, 1] };
 class FormulaError extends Error {}
 function formulaParse(text) {
   if (typeof text !== "string" || !text.trim()) throw new FormulaError("Write a formula.");
@@ -88,7 +88,7 @@ function formulaParse(text) {
     if (kind === "field") { at++; if (!fields.includes(value)) fields.push(value); return ["field", value]; }
     if (kind === "word") {
       at++;
-      if (!(value in FORMULA_FUNCTIONS)) throw new FormulaError(`“${value}” is not a formula word. Use round, min, max, ln, sqrt or abs, ` +
+      if (!(value in FORMULA_FUNCTIONS)) throw new FormulaError(`“${value}” is not a formula word. Use round, min, max, ln, exp, sqrt or abs, ` +
         "and put question names in braces, like {Weight}.");
       if (!take("op", "(")) throw new FormulaError(`Put brackets after ${value}, like ${value}(…).`);
       const args = [expression(depth + 1)];
@@ -128,6 +128,7 @@ function formulaEvaluate(tree, values) {
       if (name === "min") return Math.min(...args);
       if (name === "max") return Math.max(...args);
       if (name === "abs") return Math.abs(args[0]);
+      if (name === "exp") return Math.exp(args[0]);  // too large: Infinity, left blank below
       if (name === "sqrt") { if (args[0] < 0) throw blank; return Math.sqrt(args[0]); }
       if (args[0] <= 0) throw blank;
       return Math.log(args[0]);
