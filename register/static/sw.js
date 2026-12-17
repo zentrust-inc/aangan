@@ -3,7 +3,7 @@
  * The screens are the clinic PC's own (index.html, the same file). They ask "/api/…", "/page/…" and so on, as
  * on the PC; here this service worker answers, from the locked copy the PC sent on Sync, unlocked in memory
  * with the clinic key. So the phone shows the same screens, and a change to them reaches the phone by itself.
- * Papers are fetched from Google Drive by the open page (it holds the Google sign-in) and unlocked
+ * Papers are fetched from Google Drive by the open page (it holds the clinic's Google Drive pass) and unlocked
  * here; nothing unlocked is ever written to the phone's storage.
  *
  * Saving: the screens send the same requests as on the PC. Here each one is locked with the clinic key and kept as
@@ -16,7 +16,7 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-31";
+const SHELL = "aangan-shell-32";
 const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js",
   "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/help/view-photos.md", "/accessibility.css", "/display-preferences.js",
@@ -263,7 +263,7 @@ async function paper(ref, clientId, skipId) {
   if (!client) return "sign-in";
   const got = await ask(client, { type: "fetch-file", id: typeof f === "string" ? f : f.id }, 60000);
   if (got?.linkOnly) return "folder-needed";
-  if (!got || got.needSignIn) return "sign-in";
+  if (!got || got.needCode) return "sign-in";
   if (!got.bytes) return null;
   const bytes = new Uint8Array(await AL.unseal(KEY, got.bytes, got.name.replace(/\.aan$/, "")));
   return new Response(bytes, { headers: { "Content-Type": kind(bytes), "Cache-Control": "no-store" } });
@@ -403,7 +403,7 @@ async function answer(req, url, clientId, skipId) {
     if (r === "folder-needed") return req.destination === "image" ? new Response(null, { status: 204 })
       : html("<p>Choose the synced mirror folder to open papers and photos.</p>");
     if (r === "sign-in") return req.destination === "image" ? new Response("", { status: 204 })
-      : html("<p>To open papers, sign in to Google first: go back and tap <b>Sign in to Google</b> at the top.</p>");
+      : html("<p>To open papers here, this device needs the newest code from the clinic PC. Go back, tap <b>⋯</b> → <b>Lock</b> → <b>Scan a new code</b>, and scan the device code on the clinic PC (Sync → Show the device code).</p>");
     return r || html("<p>This paper was not in the last sync.</p>", 404);
   }
   return null;

@@ -151,7 +151,7 @@ Sync गर्नैपर्छ भन्ने छैन। यसले अ�
    Workspace खाता भए **Internal**)। एपको नाम, जस्तै "Aangan", र क्लिनिकको इमेल राख्नुहोस्।
 4. scopes (वा **Data access**) मा `https://www.googleapis.com/auth/drive.file` मात्र थप्नुहोस्। अरू केही नथप्नुहोस्।
 5. क्लिनिकको Google खातालाई test user मा थप्नुहोस्। अनि **Publish app** गर्नुहोस् (**In production**)। **Testing** मै
-   छोडे ७ दिनपछि फेरि जोड्न सोध्न सक्छ।
+   छोडे ७ दिनपछि फेरि जोड्न सोध्न सक्छ, र त्यसपछि हरेक फोनलाई नयाँ कोड चाहिन्छ।
 6. **Credentials** (वा **Clients**) → **Create credentials** → **OAuth client ID** खोल्नुहोस्।
 7. Application type: **Desktop app**। नाम दिनुहोस्। **Create** थिच्नुहोस्।
 8. **Download JSON** थिच्नुहोस्।

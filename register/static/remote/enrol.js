@@ -1,5 +1,5 @@
 /* Aangan on a phone or notebook: before the screens open. Enrol (the code on the clinic PC, or the recovery
- * key), choose a PIN, fetch the locked copy from Google Drive, and unlock with the PIN. Then the clinic's own
+ * key), choose a PIN, fetch the locked copy from Google Drive (with the pass the code carries), and unlock with the PIN. Then the clinic's own
  * screens open (index.html), answered by the service worker from the unlocked copy.
  */
 "use strict";
@@ -78,7 +78,7 @@
       if (video.readyState >= 2) {
         c.width = video.videoWidth; c.height = video.videoHeight; ctx.drawImage(video, 0, 0);
         const code = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-        if (code && /^aangan:[12]:/.test(code.data)) { stop(); try { return await onCode(code.data); } catch (x) { return back(x.message); } }
+        if (code && /^aangan:[123]:/.test(code.data)) { stop(); try { return await onCode(code.data); } catch (x) { return back(x.message); } }
       }
       setTimeout(tick, 200);
     };
@@ -89,54 +89,67 @@
     const t = el("textarea", { class: "i", rows: 3, placeholder: "ABCD EFGH …", autocapitalize: "characters", spellcheck: "false" });
     const box = el("div");
     show(el("button", { type: "button", class: "text-action back", onclick: () => welcome() }, "← back"), el("h1", {}, "Recovery key"),
-      el("section", {}, el("p", {}, "Type the device code shown on the clinic PC, or the 13 groups from the printed recovery key for read-only access."), t, box,
+      el("section", {}, el("p", {}, "Type the device code shown on the clinic PC, or the 13 groups from the printed recovery key for read-only access. " +
+        "The recovery key alone opens a synced folder or a shared link; the device code also opens the clinic's Google Drive copy."), t, box,
         el("div", { class: "row" }, el("button", { class: "btn primary", onclick: () => {
           try { enrolCode(t.value); } catch (e) { box.replaceChildren(err(e.message)); }
         } }, "Next"))));
   }
 
+  // "aangan:3:<key>:<editing grant or nothing>:<Google Drive pass>", "aangan:2:<key>:<grant>", "aangan:1:<key>" or the recovery key
   function parseCode(text) {
     const code = text.trim();
+    const full = /^aangan:3:([A-Za-z0-9_-]{43}):((?:[0-9a-f]{48}\.[A-Za-z0-9_-]+)?):([A-Za-z0-9_-]{20,})$/.exec(code);
+    if (full) return { raw: AL.keyFromText("aangan:1:" + full[1]), grant: full[2] || undefined, pass: full[3] };
+    if (code.startsWith("aangan:3:")) throw new Error("That device code is incomplete.");
     const grant = /^aangan:2:([A-Za-z0-9_-]{43}):([0-9a-f]{48}\.[A-Za-z0-9_-]+)$/.exec(code);
     if (code.startsWith("aangan:2:") && !grant) throw new Error("That device code is incomplete.");
     return { raw: AL.keyFromText(grant ? "aangan:1:" + grant[1] : code), grant: grant?.[2] };
   }
 
   function enrolCode(text) {
-    const { raw, grant } = parseCode(text);
-    setPin(raw, grant);
+    const { raw, grant, pass } = parseCode(text);
+    setPin(raw, grant, pass);
   }
 
-  function editingCode(key, error) {
+  // a newer code from the clinic PC, on a device already set up: an editing code, the Google Drive pass, or both
+  async function useCode(key, text) {
+    const { raw, grant, pass } = parseCode(text);
+    try {
+      if (!grant && !pass) throw new Error("On the clinic PC: Sync → Show the device code, and scan the code it shows now.");
+      const candidate = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      const check = await AL.seal(key, new Uint8Array([1]), "verify-editing-code");
+      try { await AL.unseal(candidate, check, "verify-editing-code"); }
+      catch { throw new Error("This code is for a different clinic."); }
+      if (grant) await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
+      if (pass) { await AD.keepPass(key, pass); await AD.selectSource("google"); }
+    } finally { raw.fill(0); }
+    if (pass) {
+      try { await AD.downloadIndex(key); } catch (x) { return latestCopy(key, x.message); }
+    }
+    // the phone's copy may be older than this code: then it does not know the account yet, so get the newest copy
+    if ((await unlockCopy(key)).editing === "waiting") return latestCopy(key);
+    location.replace("/");
+  }
+
+  function newCode(key, error) {
     const field = el("textarea", { class: "i", rows: 3, autocomplete: "off", spellcheck: "false" });
     const message = el("div", { role: "status" }, err(error));
-    const apply = async (text) => {
-      const { raw, grant } = parseCode(text);
-      try {
-        if (!grant) throw new Error("Choose a clinic account on the PC and make an editing code.");
-        const candidate = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
-        const check = await AL.seal(key, new Uint8Array([1]), "verify-editing-code");
-        try { await AL.unseal(candidate, check, "verify-editing-code"); }
-        catch { throw new Error("This code is for a different clinic."); }
-        await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
-      } finally { raw.fill(0); }
-      // the phone's copy may be older than this code: then it does not know the account yet, so get the newest copy
-      if ((await unlockCopy(key)).editing === "waiting") return latestCopy(key);
-      location.replace("/");
-    };
-    const back = (e) => editingCode(key, e);
+    const back = (e) => newCode(key, e);
     show(el("button", { type: "button", class: "text-action back", onclick: () => lockScreen() }, "← back"),
-      el("h1", {}, "Add an editing code"),
+      el("h1", {}, "Scan a new code"),
       el("section", {}, message,
-        el("button", { class: "btn", type: "button", onclick: () => scan(apply, back) }, "Scan the editing code"),
-        el("label", {}, "Editing code", field),
+        el("p", {}, "On the clinic PC: ", el("b", {}, "Sync"), " → ", el("b", {}, "Show the device code"),
+          ". The code brings an editing code for a clinic account and the pass to the clinic's Google Drive copy."),
+        el("button", { class: "btn", type: "button", onclick: () => scan((text) => useCode(key, text), back) }, "Scan the code"),
+        el("label", {}, "Device code", field),
         el("button", { class: "btn primary", type: "button", onclick: async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
-          try { await apply(field.value); }
+          try { await useCode(key, field.value); }
           catch (x) { message.replaceChildren(err(x.message)); }
           finally { button.disabled = false; }
-        } }, "Use editing code")));
+        } }, "Use this code")));
   }
 
   // after an editing code: the copy on this phone was made before the code, so it still opens read-only
@@ -145,20 +158,19 @@
     if (AD.mode() === "link") {
       return show(el("h1", {}, "Editing code kept"), el("section", {}, message,
         el("p", {}, "This device opens a shared link, and a shared link copy is always read-only. To make changes here, tap ",
-          el("b", {}, "Remove Aangan from this device"), " on the Locked screen and add it again with ", el("b", {}, "Sign in to Google"), "."),
+          el("b", {}, "Scan a new code"), " on the Locked screen and scan the device code on the clinic PC."),
         el("div", { class: "row" }, el("button", { class: "btn primary", type: "button", onclick: () => open(key) }, "Open read-only"))));
     }
-    const get = el("button", { class: "btn primary", type: "button", disabled: AD.mode() === "google", onclick: async () => {
+    const get = el("button", { class: "btn primary", type: "button", onclick: async () => {
       get.disabled = true;
       try {
-        await AD.signIn();   // straight from the tap, so the Google window may open
+        await AD.signIn();
         if (!(await AD.downloadIndex(key))) throw new Error("No synced copy found yet. On the clinic PC: Sync → Sync now.");
         if ((await unlockCopy(key)).editing === "waiting")
           throw new Error("The copy in Google Drive was made before this editing code. On the clinic PC click Sync now, wait until it finishes, then tap Get the latest sync again.");
         location.replace("/");
       } catch (x) { latestCopy(key, x.message); }
     } }, "Get the latest sync");
-    AD.loadGoogle().catch(() => {}).finally(() => { get.disabled = false; });
     show(el("h1", {}, "Editing code kept"), el("section", {}, message,
       el("p", {}, "The records on this device were copied before this editing code was made, so they still open read-only."),
       el("ol", {}, el("li", {}, "On the clinic PC: ", el("b", {}, "Sync"), " → ", el("b", {}, "Sync now"), ". Wait until it finishes."),
@@ -166,7 +178,7 @@
       el("div", { class: "row" }, get, el("button", { class: "btn", type: "button", onclick: () => open(key) }, "Open read-only for now"))));
   }
 
-  function setPin(raw, grant) {
+  function setPin(raw, grant, pass) {
     const a = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 8 });
     const b = el("input", { class: "i pin", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: 8 });
     const box = el("div");
@@ -177,7 +189,14 @@
       const key = await AL.keepKey(raw, a.value);
       if (grant) await AL.store.put("remote-grant", await AL.seal(key, new TextEncoder().encode(grant), "remote-grant"));
       else await AL.store.del("remote-grant");
-      connect(key);
+      if (!pass) { await AL.store.del("drive-pass"); return connect(key); }
+      // the code carried the pass to the clinic's Google Drive: get the records straight away, no second step
+      go.textContent = "Getting the records…";
+      try {
+        await AD.keepPass(key, pass);
+        await AD.selectSource("google");
+        await download(key, go);
+      } catch (x) { connect(key, x.message); }
     } }, "Keep the key on this device");
     show(el("h1", {}, "Choose a PIN"), el("section", {},
       el("p", {}, "Choose a PIN of 4 to 8 digits. Aangan asks for it each time it opens on this device."),
@@ -186,18 +205,14 @@
     a.focus();
   }
 
-  function connect(key, e) {
-    const btn = el("button", { class: "btn primary", disabled: true, onclick: async () => {
-      btn.disabled = true;
-      try {
-        // The popup must open from the tap, before waiting on IndexedDB or the network.
-        await AD.signIn("google");
-        await AD.selectSource("google");
-        await download(key, btn);
-      }
+  async function connect(key, e) {
+    await AD.openPass(key).catch(() => false);
+    const google = AD.hasPass() || window.AANGAN_DRIVE ? el("button", { class: "btn primary", onclick: async (event) => {
+      const button = event.currentTarget;
+      try { await AD.selectSource("google"); await download(key, button); }
       catch (x) { connect(key, x.message); }
-    } }, "Sign in to Google and get the records");
-    AD.loadGoogle("google").catch(() => {}).finally(() => { btn.disabled = false; });
+    } }, "Get the records from Google Drive") : el("button", { class: "btn primary", onclick: () =>
+      scan((text) => useCode(key, text), (x) => connect(key, x)) }, "Scan the code on the clinic PC");
     const folder = window.showDirectoryPicker ? el("button", { class: "btn", onclick: async (event) => {
       const button = event.currentTarget;
       try { await AD.chooseFolder(); await download(key, button); }
@@ -210,8 +225,10 @@
       catch (x) { connect(key, x.message); }
     } }, "Open shared copy");
     show(el("h1", {}, "Get the records"), el("section", {},
-      el("p", {}, "Open the locked copy from the clinic’s Google Drive, a synced folder, or a direct link to index.aan."),
-      err(e), el("div", { class: "row" }, btn, folder),
+      el("p", {}, AD.hasPass() || window.AANGAN_DRIVE
+        ? "Open the locked copy from the clinic’s Google Drive, a synced folder, or a direct link to index.aan."
+        : "To open the clinic’s Google Drive copy, scan the device code on the clinic PC (Sync → Show the device code). Or open a synced folder, or a direct link to index.aan."),
+      err(e), el("div", { class: "row" }, google, folder),
       el("p", { class: "muted" }, "A shared link opens a read-only register copy. Choose the synced folder to open papers and send changes."),
       el("label", {}, "Shared link", shared), openLink));
   }
@@ -226,8 +243,8 @@
     } }, "Open");
     const edit = el("button", { class: "btn", onclick: async () => {
       edit.disabled = true;
-      try { editingCode(await AL.unlock(pin.value)); } catch (x) { lockScreen(x.message); }
-    } }, "Add an editing code");
+      try { newCode(await AL.unlock(pin.value)); } catch (x) { lockScreen(x.message); }
+    } }, "Scan a new code");
     pin.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go.click(); });
     show(el("h1", {}, "Locked"), el("section", {}, el("label", {}, "PIN", pin), err(e), el("div", { class: "row" }, go, edit),
       el("p", { class: "muted" }, el("a", { href: "#", onclick: async (ev) => {

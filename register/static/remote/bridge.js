@@ -1,7 +1,7 @@
 /* Aangan on a phone or notebook: loaded into the clinic's own screens (index.html) when they run here.
  * It keeps the unlocked key in this page's memory for the service worker, fetches papers from Google Drive when
- * the worker asks, and adds a ⋯ menu in the corner: Get the latest sync, Sign in to Google (for papers),
- * what is waiting for the clinic PC, and Lock. It locks by itself after 10 minutes away.
+ * the worker asks (with the clinic's own Google Drive pass from the code scanned at the clinic), and adds a ⋯ menu in
+ * the corner: Get the latest sync, what is waiting for the clinic PC, and Lock. It locks by itself after 10 minutes away.
  */
 "use strict";
 (function () {
@@ -36,13 +36,13 @@
     if (m.type === "check") return report(m.args, reply, { type: "check" });
     if (m.type === "fetch-file") {
       if (AD.mode() === "link") return reply({ linkOnly: true });
-      if (!AD.ready()) { showSignIn(true); return reply({ needSignIn: true }); }
+      if (!AD.ready()) { showSignIn(true); return reply({ needCode: true }); }
       try {
         const name = await AD.drive.name(m.id), bytes = await AD.drive.file(m.id);
         reply({ name, bytes }, [bytes]);
       } catch (x) {
-        if (x.needSignIn) showSignIn(true);
-        reply({ needSignIn: !!x.needSignIn });
+        if (x.needCode) showSignIn(true, x.message);
+        reply({ needCode: !!x.needCode });
       }
     }
   });
@@ -58,7 +58,7 @@
         if (!(st.notes && st.notes.length && st.folder && AD.ready())) break;
         for (const n of st.notes) {
           try { await AD.drive.put(n.id + ".aan", n.sealed, st.folder); await tell({ type: "sent", id: n.id }); }
-          catch (x) { if (x.needSignIn) showSignIn(); again = false; break; }
+          catch (x) { if (x.needCode) showSignIn(true, x.message); again = false; break; }
         }
       } while (again);
     })().finally(() => { flushing = null; showWaiting(); });
@@ -68,7 +68,7 @@
   async function showWaiting() {
     const st = await tell({ type: "outbox-state" });
     const words = !st.waiting ? "" : `${st.waiting} change${st.waiting > 1 ? "s" : ""} waiting for the clinic PC` +
-      (st.unsent ? ` (${st.unsent} not sent yet${AD.ready() ? "" : ": sign in to Google"})` : "");
+      (st.unsent ? ` (${st.unsent} not sent yet${AD.ready() ? "" : ": scan a new code from the clinic PC"})` : "");
     waitLink.textContent = words;
     waitNote.textContent = words;
   }
@@ -81,7 +81,6 @@
   menuBtn.setAttribute("aria-controls", "remote-menu-links");
   const list = Object.assign(document.createElement("div"), { className: "rmenu-list", id: "remote-menu-links" });
   const info = Object.assign(document.createElement("div"), { className: "rm-info" });
-  const signBtn = Object.assign(document.createElement("button"), { textContent: "Sign in to Google" });
   const syncBtn = Object.assign(document.createElement("button"), { textContent: "Get the latest sync" });
   const folderBtn = Object.assign(document.createElement("button"), { textContent: "Choose mirror folder", hidden: true });
   const lockBtn = Object.assign(document.createElement("button"), { textContent: "Lock" });
@@ -99,7 +98,7 @@
       : "In the browser menu (⋮): Add to Home screen, or Install app.";
   });
   showInstall();
-  list.append(info, syncBtn, folderBtn, signBtn, waitLink, installBtn, lockBtn);
+  list.append(info, syncBtn, folderBtn, waitLink, installBtn, lockBtn);
   menu.append(menuBtn, list);
   function menuOpen(open, restoreFocus = false) {
     menu.classList.toggle("open", open);
@@ -127,15 +126,12 @@
     }
   }
   window.addEventListener("aangan-status", showInfo);
-  function showSignIn(nudge) {
-    signBtn.style.display = AD.mode() !== "google" || AD.ready() ? "none" : "";
+  // a device set up before the code carried the Google Drive pass: one new scan at the clinic PC
+  function showSignIn(nudge, message) {
     folderBtn.hidden = AD.mode() !== "folder" || !window.showDirectoryPicker;
-    if (nudge && !AD.ready()) note.textContent = "Papers need Google sign-in.";
+    if (nudge && (message || !AD.ready()))
+      note.textContent = message || "Papers need the newest code from the clinic PC: ⋯ → Lock → Scan a new code.";
   }
-  signBtn.addEventListener("click", async () => {
-    try { await AD.signIn(); note.textContent = ""; showSignIn(); flush(); window.dispatchEvent(new HashChangeEvent("hashchange")); }
-    catch (x) { note.textContent = x.message; }
-  });
   syncBtn.addEventListener("click", async () => {
     menuOpen(false);
     syncBtn.disabled = true; note.textContent = "Fetching the latest sync…";
@@ -180,7 +176,7 @@
     if (!st.key) return lock();
     KEY = st.key;
     await AD.restoreSource();
-    AD.loadGoogle().catch(() => {});
+    await AD.openPass(KEY).catch(() => false);
     showSignIn();
     flush();
     // an editing code this copy does not know yet: the screens are read-only until the newer copy arrives
