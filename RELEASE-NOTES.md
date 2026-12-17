@@ -2,7 +2,18 @@
 
 An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.2`) before it starts.
 
-Fixed in this release, so the phone and notebook copy (clinic.abhilekh.org) works as the clinic PC does:
+**Phones and notebooks scan once.** The device code on the clinic PC (**Sync** → **Show the device code**) now also
+carries the clinic's own Google Drive pass. Scan it, set a PIN, and the device gets the records from the clinic's
+Google Drive by itself: nobody signs in to Google on the phone, and only the clinic's own Google sign-in is used, so
+any clinic can use Aangan with its own Google account, Gmail included.
+
+- **Update the clinic PC first.** The phone site already expects the new code; a PC still on v1.2.1 shows the old
+  code, and a phone can't get the records with it.
+- **Each phone or notebook set up before this scans the new code once:** **Lock** → **Scan a new code**.
+- **A lost phone or notebook:** see "When something goes wrong" for how to end its pass.
+- **An editing code added after the last Sync** now gets the newer copy instead of staying read-only.
+
+Also fixed in this release, so the phone and notebook copy (clinic.abhilekh.org) works as the clinic PC does:
 
 - **Search finds the same patients on a phone as on the PC.** A search by lab test, or by part of a phone number
   (with or without spaces or dashes), now gives the same list on both.
