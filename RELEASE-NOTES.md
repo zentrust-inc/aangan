@@ -1,3 +1,18 @@
+# Aangan v1.2.3
+
+An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.3`) before it starts.
+
+Fixed in this release:
+
+- **A new visit counts for a patient from the Excel register.** A visit added in Aangan (on the PC or from a phone)
+  for a patient carried over from Excel now shows in the patient's header (the number of visits and the dates), its
+  vitals appear as a new column in **Values by visit** beside the Excel visits, and search finds what was typed.
+  The patient's name, phones, History note and Excel visits stay exactly as the import wrote them.
+- **Visits already added are counted once at start.** The first time v1.2.3 starts, it brings the count up to date
+  for any visits added to Excel patients while v1.2.2 or earlier was in use.
+
+This changes only the clinic PC. Phones and notebooks need nothing new; they show the new visits after the next Sync.
+
 # Aangan v1.2.2
 
 An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.2`) before it starts.
