@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f4ea">
+<title>Privacy policy · गोपनीयता नीति · Aangan</title>
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<style>
+  :root { color-scheme: light dark; --paper: #f7f4ea; --card: #fffdf8; --ink: #1b2419;
+          --muted: #535e52; --green: #1d5a24; --line: #c9ccbf; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #0e1710; --card: #1a261b; --ink: #ebe7da; --muted: #b0b9a8;
+            --green: #b5ddb2; --line: #526450; }
+  }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(100%, 44rem); margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  header h1 { margin: 0; font-size: 1.5rem; color: var(--green); }
+  nav.lang { display: flex; gap: 10px; margin: 12px 0 24px; }
+  nav.lang a { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+               color: var(--green); text-decoration: none; }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 22px 18px;
+            margin-bottom: 24px; }
+  h2 { color: var(--green); font-size: 1.25rem; margin-top: 22px; }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  p, li { max-width: 40rem; }
+  a { color: var(--green); }
+  a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .muted { color: var(--muted); }
+  code { font-size: .95em; }
+  footer { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icons/icon-192.png" width="52" height="52" alt="">
+    <h1>Aangan <span lang="ne">आँगन</span></h1>
+  </header>
+  <nav class="lang" aria-label="Language · भाषा">
+    <a href="#ne" lang="ne">नेपाली</a>
+    <a href="#en" lang="en">English</a>
+  </nav>
+
+  <article id="ne" lang="ne">
+    <h2>गोपनीयता नीति</h2>
+    <p class="muted">लागू मिति: २ पुस २०८३ (17 December 2026)</p>
+
+    <h3>आँगन के हो</h3>
+    <p>आँगन क्लिनिकको आफ्नै Windows कम्प्युटरमा चल्ने बिरामी दर्ता (register) हो। यो पृष्ठले आँगनले जानकारी के गर्छ भनेर
+      बताउँछ, क्लिनिकले Google Drive जोड्दा के हुन्छ भन्ने पनि। बिरामीको रेकर्ड क्लिनिकको हो र क्लिनिकको जिम्मामा
+      हुन्छ। आँगन बनाउनेहरूले ती रेकर्ड कहिल्यै पाउँदैनन्।</p>
+
+    <h3>क्लिनिकको कम्प्युटरमा</h3>
+    <ul>
+      <li>रेकर्ड क्लिनिकको कम्प्युटरमा मात्र, एउटा SQLite फाइलमा राखिन्छ। आँगन इन्टरनेट बिना चल्छ।</li>
+      <li>क्लिनिकले Sync नचलाएसम्म, वा बिरामीको Abhilekh share नखोलेसम्म, आँगनले कुनै रेकर्ड कतै पठाउँदैन।</li>
+    </ul>
+
+    <h3>Google साइन-इन र Google Drive (Sync)</h3>
+    <ul>
+      <li>क्लिनिकले Google Drive जोड्दा आँगनले Google सँग एउटा मात्र अनुमति माग्छ: <code>drive.file</code>। यसले आँगन आफैँले
+        बनाएका फाइल मात्र हेर्न, बनाउन, बदल्न र मेटाउन दिन्छ। Drive का अरू फाइल आँगनले देख्न सक्दैन।</li>
+      <li>आँगनले तपाईंको नाम, इमेल, सम्पर्क, Gmail वा क्यालेन्डर माग्दैन।</li>
+      <li>Sync ले क्लिनिकको Drive मा "Aangan mirror" नामको फोल्डरमा रजिस्टरको प्रतिलिपि, हरेक बिरामीको पृष्ठ, कागजपत्र र
+        फोनबाट आएका नोट राख्छ। हरेक फाइल कम्प्युटर वा फोनबाट निस्कनुअघि क्लिनिकको आफ्नै साँचो (clinic key) ले
+        AES-256-GCM मा बन्द (locked) गरिन्छ। Google ले फाइल राख्छ तर पढ्न सक्दैन। फाइलका नामले केही बताउँदैनन्।</li>
+      <li>क्लिनिकको साँचो क्लिनिकको कम्प्युटरमा बन्छ, त्यहाँ र क्लिनिकले जोडेका फोनमा मात्र रहन्छ, र एक पटक recovery key
+        को रूपमा छापिन्छ। आँगन बनाउनेहरूसँग यो साँचो हुँदैन।</li>
+      <li>क्लिनिकको कम्प्युटरमा Google को साइन-इन टोकन रजिस्टर फोल्डरमा राखिन्छ, ताकि Sync चल्न सकोस्। फोन वा
+        ल्यापटपमा Google साइन-इन बढीमा एक घण्टा चल्छ र खुला ब्राउजर ट्याबमा मात्र रहन्छ।</li>
+      <li>आँगनले Google Drive को डाटा क्लिनिकका आफ्नै बन्द फाइल राख्न र पढ्न मात्र प्रयोग गर्छ। विज्ञापनमा प्रयोग गर्दैन,
+        बेच्दैन, अरूलाई दिँदैन, र कुनै मानिसले पढ्दैन। Google API बाट पाएको जानकारीको प्रयोग
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data
+        Policy</a> अनुसार हुन्छ, Limited Use नियमसमेत।</li>
+      <li>पहुँच हटाउन: Drive बाट "Aangan mirror" फोल्डर मेटाउनुहोस्, र
+        <a href="https://myaccount.google.com/connections">Google खाताको तेस्रो-पक्ष एप पृष्ठ</a> मा आँगन हटाउनुहोस्।</li>
+    </ul>
+
+    <h3>फोन र ल्यापटप (clinic.abhilekh.org/remote/)</h3>
+    <ul>
+      <li>फोनले बन्द प्रतिलिपि र क्लिनिकको साँचो राख्छ। साँचो फोनको PIN र ब्राउजरले बाहिर नदिने अर्को साँचोले बन्द हुन्छ।
+        १० पटक गलत PIN हालेमा साँचो फोनबाट हटाइन्छ।</li>
+      <li>खोलिएको रेकर्ड हेर्दा मात्र मेमोरीमा खुल्छ। खुला रेकर्ड फोनमा कहिल्यै लेखिँदैन।</li>
+      <li>फोनमा गरेको परिवर्तन बन्द गरेर क्लिनिकको Drive मा पठाइन्छ, र क्लिनिकको कम्प्युटरले Sync गर्दा लिन्छ।</li>
+      <li><strong>Remove Aangan from this device</strong> थिच्दा फोनबाट सबै हट्छ।</li>
+      <li>ब्राउजरले अक्षरको साइज र, खाता नभएको क्लिनिकमा, "entered by" मा टाइप गरेको नाम सम्झन्छ।</li>
+    </ul>
+
+    <h3>वेबसाइट clinic.abhilekh.org</h3>
+    <ul>
+      <li>साइट Cloudflare ले साधारण फाइलको रूपमा दिन्छ। त्यहाँ कुनै कोड चल्दैन र कुनै रेकर्ड त्यहाँ जाँदैन।</li>
+      <li>हामी cookie, analytics वा विज्ञापन प्रयोग गर्दैनौँ। साइट पुर्‍याउन र सुरक्षित राख्न Cloudflare ले हरेक
+        अनुरोधको प्राविधिक विवरण (जस्तै IP ठेगाना) आफ्नै गोपनीयता नीति अनुसार चलाउँछ। फोनमा Google साइन-इन गर्दा
+        Google को पृष्ठ र नीति लागू हुन्छ।</li>
+      <li>डेमो (clinic.abhilekh.org/demo/) तपाईंकै ब्राउजरमा बनावटी क्लिनिकसँग चल्छ। त्यहाँ टाइप गरेको कुरा हामीलाई
+        पठाइँदैन।</li>
+    </ul>
+
+    <h3>Abhilekh share</h3>
+    <p>बिरामीले Abhilekh share को QR देखाउँदा क्लिनिकको कम्प्युटरले त्यो share app.abhilekh.org बाट खोल्छ। डाक्टरले
+      स्वीकृत गरेमा मात्र प्रतिलिपि क्लिनिकको रेकर्डमा राखिन्छ। Abhilekh को आफ्नै
+      <a href="https://abhilekh.org/privacy/">गोपनीयता नीति</a> छ।</p>
+
+    <h3>आँगन बनाउनेहरूले के पाउँछन्</h3>
+    <p>केही पनि होइन: रेकर्ड, साँचो वा Google डाटा केही आउँदैन। सहयोग क्लिनिककै कम्प्युटरमा, क्लिनिकको अनुमतिमा दिइन्छ
+      र केही प्रतिलिपि गरेर लगिँदैन।</p>
+
+    <h3>बिरामीको अधिकार</h3>
+    <p>रेकर्ड क्लिनिकसँग हुन्छ, त्यसैले आफ्नो रेकर्ड हेर्न वा सच्याउन बिरामीले क्लिनिकलाई सोध्नुहोस्। आँगनले सच्याइएको र
+      रद्द (void) गरिएको कुरा मूल रेकर्डसँगै राख्छ, ताकि इतिहास रहिरहोस्।</p>
+
+    <h3>परिवर्तन र सम्पर्क</h3>
+    <p>यो नीति बदलिएमा यही पृष्ठमा नयाँ मितिसहित राखिन्छ। पुराना संस्करण
+      <a href="https://github.com/zentrust-inc/aangan">GitHub मा आँगनको भण्डार</a> मा हेर्न सकिन्छ। प्रश्न भए त्यहाँ
+      issue खोल्नुहोस्। सुरक्षा समस्या Security ट्याबबाट गोप्य रूपमा पठाउनुहोस्। कुनै issue मा बिरामीको वास्तविक
+      विवरण नराख्नुहोस्।</p>
+  </article>
+
+  <article id="en" lang="en">
+    <h2>Privacy policy</h2>
+    <p class="muted">Effective 17 December 2026</p>
+
+    <h3>What Aangan is</h3>
+    <p>Aangan is a patient register that runs on a clinic's own Windows PC. This page says what Aangan does with
+      information, including what happens when a clinic connects Google Drive. Patients' records belong to the clinic,
+      and the clinic is responsible for them. The makers of Aangan never receive them.</p>
+
+    <h3>On the clinic PC</h3>
+    <ul>
+      <li>Records are kept only on the clinic PC, in a SQLite file. Aangan works without the internet.</li>
+      <li>Aangan sends no record anywhere unless the clinic runs Sync, or opens a patient's Abhilekh share.</li>
+    </ul>
+
+    <h3>Google sign-in and Google Drive (Sync)</h3>
+    <ul>
+      <li>When a clinic connects Google Drive, Aangan asks Google for one permission only: <code>drive.file</code>. It
+        lets Aangan see, make, change and delete only the files Aangan itself made. Aangan cannot see any other file in
+        the Drive.</li>
+      <li>Aangan does not ask for your name, email address, contacts, Gmail or calendar.</li>
+      <li>Sync puts a folder called "Aangan mirror" in the clinic's Drive. It holds a copy of the register, each
+        patient's page, papers, and notes sent from phones. Every file is locked with AES-256-GCM, using the clinic's
+        own key, before it leaves the PC or phone. Google stores the files but cannot read them, and the file names say
+        nothing.</li>
+      <li>The clinic key is made on the clinic PC. It is kept there and on the phones the clinic enrols, and printed
+        once as a recovery key. The makers of Aangan never have it.</li>
+      <li>On the clinic PC, Google's sign-in token is kept in the register folder so that Sync can run. On a phone or
+        notebook, a Google sign-in lasts one hour at most and is kept only in the open browser tab.</li>
+      <li>Aangan uses Google Drive data only to store and read the clinic's own locked files. It does not use it for
+        ads, does not sell it or pass it to anyone, and no person reads it. Aangan's use of information received from
+        Google APIs adheres to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data
+        Policy</a>, including the Limited Use requirements.</li>
+      <li>To remove access: delete the "Aangan mirror" folder from Drive, and remove Aangan on your
+        <a href="https://myaccount.google.com/connections">Google Account's third-party apps page</a>.</li>
+    </ul>
+
+    <h3>Phones and notebooks (clinic.abhilekh.org/remote/)</h3>
+    <ul>
+      <li>The device keeps the locked copy and the clinic key. The key is locked with the device's PIN and with a
+        second key the browser never lets out. After 10 wrong PINs the key is removed from the device.</li>
+      <li>A record is unlocked in memory only while it is open. Unlocked records are never written to the device.</li>
+      <li>Changes made on the device are locked and sent to the clinic's Drive. The clinic PC takes them in on Sync.</li>
+      <li><strong>Remove Aangan from this device</strong> clears everything from the device.</li>
+      <li>The browser also remembers the text size and, in a clinic without accounts, the name typed in "entered by".</li>
+    </ul>
+
+    <h3>The website clinic.abhilekh.org</h3>
+    <ul>
+      <li>Cloudflare serves the site as plain files. No code runs there, and no record goes there.</li>
+      <li>We use no cookies, analytics or ads. To deliver and protect the site, Cloudflare handles the technical details
+        of each request (such as the IP address) under its own privacy policy. When you sign in to Google on a phone,
+        Google's own pages and policy apply.</li>
+      <li>The demo (clinic.abhilekh.org/demo/) runs in your own browser with a made-up clinic. What you type there is
+        not sent to us.</li>
+    </ul>
+
+    <h3>Abhilekh shares</h3>
+    <p>When a patient shows an Abhilekh share QR, the clinic PC opens that share from app.abhilekh.org. A copy goes
+      into the clinic's record only when the doctor approves it. Abhilekh has its own
+      <a href="https://abhilekh.org/privacy/">privacy policy</a>.</p>
+
+    <h3>What the makers of Aangan receive</h3>
+    <p>Nothing: no records, keys or Google data. Support is given on the clinic's PC, with the clinic's permission, and
+      nothing is copied away.</p>
+
+    <h3>Patients' rights</h3>
+    <p>The clinic holds its patients' records, so patients ask their clinic to see or correct their record. Aangan
+      keeps corrections and voids beside the original, so the history stays.</p>
+
+    <h3>Changes and contact</h3>
+    <p>If this policy changes, the new version is posted on this page with a new date. Earlier versions are in
+      <a href="https://github.com/zentrust-inc/aangan">Aangan's repository on GitHub</a>. Ask questions there by
+      opening an issue. Report a security problem privately from the repository's Security tab. Never put real patient
+      details in an issue.</p>
+  </article>
+
+  <footer>
+    <p><a href="/welcome/">Aangan</a> · <a href="https://github.com/zentrust-inc/aangan">Source code (AGPL-3.0)</a></p>
+    <p lang="en">
+Copyright © 2026 Zen Healthcare.
+    </p>
+  </footer>
+</main>
+</body>
+</html>
