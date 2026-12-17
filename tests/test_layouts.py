@@ -336,6 +336,10 @@ def test_the_graph_scale_is_round_dates_keep_their_distance_and_the_band_is_shad
     assert g["values"] and [l["text"] for l in g["labels"]] == ["a", "b", "c"]
     up_to = shape({"points": points, "band": {"from": None, "to": 64}})["shade"]
     assert up_to["y"] + up_to["h"] == plot["y"] + plot["h"]  # "<64" is shaded from the foot of the scale
+    beyond = shape({"points": points, "band": {"from": None, "to": 50}})  # every value past a "<50" band
+    assert beyond["shade"] and beyond["shade"]["h"] > 0 and beyond["shade"]["y"] + beyond["shade"]["h"] == plot["y"] + plot["h"]
+    above = shape({"points": points, "band": {"from": 80, "to": None}})
+    assert above["shade"] and above["shade"]["h"] > 0 and above["shade"]["y"] == plot["y"]
     one = shape({"points": points[:1], "band": None})
     assert one["shade"] is None and one["points"][0]["x"] == plot["x"] + plot["w"] / 2
     many = shape({"points": [{**points[0], "iso": f"2024-{m:02d}-01", "date": str(m)} for m in range(1, 13)] * 1 +

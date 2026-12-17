@@ -1540,7 +1540,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 16  # every page, incl. FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form, photos
+            assert boss.locator(".help-list li").count() == 18  # every page, incl. FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form, photos, printout layouts
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()

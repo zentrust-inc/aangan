@@ -169,6 +169,10 @@ function layoutGraphShape(graph, { width = 640, height = 200 } = {}) {
   const values = graph.points.map((p) => p.value);
   const band = graph.band;
   const edges = [...values, band?.from, band?.to].filter((v) => typeof v === "number" && Number.isFinite(v));
+  // A band open on one side ("<6.5", ">60") gets room past its edge, so it shows even when every value is beyond it.
+  const reach = (Math.max(...edges) - Math.min(...edges)) * 0.25 || Math.abs(edges[0]) * 0.1 || 1;
+  if (band && band.from == null && band.to != null) edges.push(band.to - reach);
+  if (band && band.to == null && band.from != null) edges.push(band.from + reach);
   let bottom = Math.min(...edges), top = Math.max(...edges);
   if (bottom === top) { bottom -= Math.abs(bottom) * 0.1 || 1; top += Math.abs(top) * 0.1 || 1; }
   const step = layoutStep(top - bottom);
