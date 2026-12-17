@@ -388,7 +388,21 @@ def _latest(con, key: str) -> dict[str, str]:
     return out
 
 
+# Search rows made from typed visits and papers. A patient carried over from the Excel import keeps the rest of
+# their search rows (name, phones, History note lines, workbook text), which only the import made.
+ENTRY_FIELDS = ("medicine", "symptom", "diagnosis", "visit note", "document", "allergy", "lab test",
+                "clinic number", "National ID", "Health ID", "ID number")
+
+
+def imported(key: str) -> bool:
+    """A patient carried over from the clinic's Excel workbooks: their name and details live in the patients row
+    the import wrote, not in typed visits. Patients registered in Aangan have keys app:<n>."""
+    return bool(key) and not key.startswith("app:")
+
+
 def materialize(con: sqlite3.Connection, key: str) -> int | None:
+    if imported(key):
+        return _materialize_imported(con, key)
     cs = dic.concepts()
     latest = _latest(con, key)
     muni = latest.get("municipality")
@@ -413,9 +427,41 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
         return None
     pid = p["id"]
 
-    con.execute("DELETE FROM observations WHERE patient_id=?", (pid,))
+    con.execute("DELETE FROM observations WHERE patient_id=? AND source_id=-1", (pid,))
     con.execute("DELETE FROM search WHERE patient_id=?", (pid,))
+    return _derive(con, key, pid, latest, cs, identity=True)
 
+
+def _materialize_imported(con: sqlite3.Connection, key: str) -> int | None:
+    """A visit or paper added in Aangan for a patient carried over from Excel. Their details and earlier visits stay
+    as the import wrote them; only what was typed or added in Aangan is made again, so the new visit counts."""
+    p = con.execute("SELECT id FROM patients WHERE key=?", (key,)).fetchone()
+    if not p:
+        return None
+    pid = p["id"]
+    con.execute("DELETE FROM observations WHERE patient_id=? AND source_id=-1", (pid,))
+    con.execute(f"DELETE FROM search WHERE patient_id=? AND field IN ({','.join('?' * len(ENTRY_FIELDS))})",
+                (pid, *ENTRY_FIELDS))
+    return _derive(con, key, pid, _latest(con, key), dic.concepts(), identity=False)
+
+
+def refresh_imported(con: sqlite3.Connection) -> int:
+    """Bring the visit count, dates and search up to date for Excel patients who have visits or papers added in
+    Aangan (versions before 1.2.3 left them out). Changes nothing that was recorded. Returns how many patients'
+    visit count or last visit changed."""
+    keys = [r[0] for r in con.execute(
+        "SELECT DISTINCT patient_key FROM encounters WHERE voided=0 UNION SELECT DISTINCT patient_key FROM documents")]
+    changed = 0
+    for key in filter(imported, keys):
+        before = con.execute("SELECT n_visits, last_visit FROM patients WHERE key=?", (key,)).fetchone()
+        if before and _materialize_imported(con, key) is not None:
+            after = con.execute("SELECT n_visits, last_visit FROM patients WHERE key=?", (key,)).fetchone()
+            changed += tuple(before) != tuple(after)
+    con.commit()
+    return changed
+
+
+def _derive(con, key, pid, latest, cs, identity: bool) -> int:
     rows = []
 
     def add(fld, display, weight, extra=""):
@@ -423,16 +469,17 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
             text = f"{display} {extra}".strip()
             rows.append((pid, fld, str(display).strip(), weight, roman_text(text), skeleton_text(text)))
 
-    add("name", latest.get("name"), 10)
-    add("phone", latest.get("mobile"), 10)
-    add("phone", latest.get("phone_other"), 10)
-    for fld, cid in (("referred_by", "referred_by"), ("accompanied_by", "accompanied_by"), ("profession", "profession"),
-                     ("email", "email"), ("dob", "dob")):
-        add(fld, latest.get(cid), 5 if fld in ("referred_by", "accompanied_by") else 3)
-    for cid in ("tole", "municipality", "district", "province", "address_text"):
-        add("address", latest.get(cid), 5)
-        if cid in ("municipality", "district") and latest.get(cid):
-            add("address", dic.place_ne(cid, latest.get(cid)), 5)  # Nepali name finds it too
+    if identity:  # an Excel patient's name, phones and address are searched from what the import wrote
+        add("name", latest.get("name"), 10)
+        add("phone", latest.get("mobile"), 10)
+        add("phone", latest.get("phone_other"), 10)
+        for fld, cid in (("referred_by", "referred_by"), ("accompanied_by", "accompanied_by"), ("profession", "profession"),
+                         ("email", "email"), ("dob", "dob")):
+            add(fld, latest.get(cid), 5 if fld in ("referred_by", "accompanied_by") else 3)
+        for cid in ("tole", "municipality", "district", "province", "address_text"):
+            add("address", latest.get(cid), 5)
+            if cid in ("municipality", "district") and latest.get(cid):
+                add("address", dic.place_ne(cid, latest.get(cid)), 5)  # Nepali name finds it too
     cn = con.execute("SELECT clinic_id FROM registry WHERE key=?", (key,)).fetchone()
     if cn:
         add("clinic number", cn["clinic_id"], 10)

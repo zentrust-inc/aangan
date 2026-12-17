@@ -337,3 +337,59 @@ def test_demo_medicine_box_finds_registered_brands(tmp_path):
     s = demo.open_demo(str(tmp_path))
     found = json.loads(s.handle("GET", "/api/drugs?q=glycomet")["body"])
     assert any(h["brand"].upper() == "GLYCOMET" for h in found)
+
+
+def _excel_patient(con):
+    """A patient as the earlier register's Excel import left them: the details in the patients row, two visits of
+    lab values from the workbook (source_id is the workbook), and search rows only the import made."""
+    key = "sample excel patient|0000001"
+    pid = con.execute(
+        "INSERT INTO patients(key, name, phones, sex, first_visit, last_visit, n_visits) VALUES (?,?,?,?,?,?,?)",
+        (key, "Sample Excel Patient", "9800000099", "F", "2020-02-24", "2024-07-25", 2)).lastrowid
+    con.executemany("INSERT INTO observations VALUES (?,?,?,?,?,?,?)",
+                    [(pid, "2020-02-24", "hba1c", 7.1, None, "%", 5), (pid, "2024-07-25", "hba1c", 6.4, None, "%", 5)])
+    con.executemany("INSERT INTO search(patient_id, field, display, weight, raw, skel) VALUES (?,?,?,?,?,?)",
+                    [(pid, "name", "Sample Excel Patient", 10, "sample excel patient", "sampl exel patint"),
+                     (pid, "history", "SAMPLE walks every morning", 3, "sample walks every morning", "sampl walks every morning")])
+    con.commit()
+    return key, pid
+
+
+def test_a_visit_added_for_an_excel_patient_counts_and_keeps_the_excel_history(clinic):
+    con = clinic["db"]
+    key, pid = _excel_patient(con)
+    res = entries.save(con, {"form": "vitals_only", "date": "2026-12-17", "entered_by": "Dr Test", "patient_key": key,
+                             "values": {"height": "150", "weight": "61"}})
+    assert not res.get("errors"), res
+    assert res["patient_id"] == pid
+    p = con.execute("SELECT * FROM patients WHERE id=?", (pid,)).fetchone()
+    assert (p["n_visits"], p["first_visit"], p["last_visit"]) == (3, "2020-02-24", "2026-12-17")
+    assert p["name"] == "Sample Excel Patient" and p["phones"] == "9800000099"  # the import's details stay
+    obs = {(o["date"], o["code"]) for o in con.execute("SELECT date, code FROM observations WHERE patient_id=?", (pid,))}
+    assert {("2020-02-24", "hba1c"), ("2024-07-25", "hba1c"), ("2026-12-17", "weight"), ("2026-12-17", "height")} <= obs
+    page = server.patient(con, pid)
+    assert page["dates"] == ["2020-02-24", "2024-07-25", "2026-12-17"]
+    assert [e["date"] for e in page["encounters"]] == ["2026-12-17"]
+    assert names(con, "Sample Excel") == ["Sample Excel Patient"]
+    assert names(con, "walks morning") == ["Sample Excel Patient"]  # the History note line is still searched
+    # a second visit, then removing it, keeps the Excel visits as they were
+    later = entries.save(con, {"form": "vitals_only", "date": "2026-12-18", "entered_by": "Dr Test", "patient_key": key,
+                               "values": {"weight": "60"}})
+    entries.void_encounter(con, later["encounter_id"], "Dr Test", "typed on the wrong patient")
+    p = con.execute("SELECT n_visits, last_visit FROM patients WHERE id=?", (pid,)).fetchone()
+    assert (p["n_visits"], p["last_visit"]) == (3, "2026-12-17")
+    assert con.execute("SELECT COUNT(*) FROM observations WHERE patient_id=? AND source_id=5", (pid,)).fetchone()[0] == 2
+
+
+def test_starting_aangan_brings_old_visit_counts_up_to_date(clinic):
+    con = clinic["db"]
+    key, pid = _excel_patient(con)
+    entries.save(con, {"form": "vitals_only", "date": "2026-12-17", "entered_by": "Dr Test", "patient_key": key,
+                       "values": {"weight": "61"}})
+    con.execute("UPDATE patients SET n_visits=2, last_visit='2024-07-25' WHERE id=?", (pid,))  # as 1.2.2 left it
+    con.commit()
+    assert entries.refresh_imported(con) == 1
+    p = con.execute("SELECT n_visits, last_visit FROM patients WHERE id=?", (pid,)).fetchone()
+    assert (p["n_visits"], p["last_visit"]) == (3, "2026-12-17")
+    assert entries.refresh_imported(con) == 0  # nothing more to change the next time
+    assert names(con, "Sample Excel") == ["Sample Excel Patient"]
