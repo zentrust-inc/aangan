@@ -147,7 +147,63 @@ async function builderHome() {
         el("button", { type: "button", class: "btn small", "aria-label": "Import " + t.label_en + " as draft",
           onclick: () => loadDraft(t.package) }, "Import as draft")))),
     el("section", { "aria-labelledby": "form-upload-heading" }, el("h3", { id: "form-upload-heading" }, "Import a form"),
-      whoEl, builderLabel("Form definition file", upload), uploadReview)));
+      whoEl, builderLabel("Form definition file", upload), uploadReview),
+    layoutsPanel(who)));
+}
+
+// The clinic's printout layouts (register/layouts.py): one patient across all visits, printed from the patient page.
+// Here the owner brings one in from a file, takes it out of use or back, and exports it to share with another clinic.
+function layoutsPanel(who) {
+  const list = el("div", { class: "stack" });
+  const err = errBox();
+  const upload = el("input", { class: "i", type: "file", accept: ".json,application/json" });
+  const review = el("div", { class: "stack", "aria-live": "polite" });
+  async function refresh() {
+    const r = await adminApi("/api/admin/builder/layouts");
+    if (!r.ok) return showErr(err, r);
+    list.replaceChildren(...(r.data.layouts.length ? r.data.layouts.map((l) => el("div", { class: "item" },
+      el("div", { class: "grow" }, el("b", {}, l.label_en), l.label_ne ? el("span", { class: "ne" }, " · " + l.label_ne) : null,
+        el("div", { class: "muted" }, ["Version " + l.version, l.saved_by, l.retired ? "Out of use" : ""].filter(Boolean).join(" · "))),
+      el("button", { type: "button", class: "btn small", "aria-label": "Export " + l.label_en, onclick: async () => {
+        const x = await adminApi("/api/admin/builder/layouts/export/" + encodeURIComponent(l.name));
+        if (!x.ok) return showErr(err, x);
+        const url = URL.createObjectURL(new Blob([JSON.stringify(x.data, null, 2)], { type: "application/json" }));
+        el("a", { href: url, download: l.label_en.replace(/[^\w ()-]+/g, "") + ".aangan.layout.v1.json" }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+      } }, "Export"),
+      el("button", { type: "button", class: "btn small", "aria-label": (l.retired ? "Bring back " : "Take out of use ") + l.label_en,
+        onclick: async () => {
+          const x = await adminApi("/api/admin/builder/layouts/retire", { name: l.name, retired: !l.retired, saved_by: who() });
+          if (!x.ok) return showErr(err, x);
+          refresh();
+        } }, l.retired ? "Bring back" : "Take out of use")))
+      : [el("div", { class: "muted" }, "No printout layouts yet.")]));
+  }
+  upload.addEventListener("change", async () => {
+    review.replaceChildren();
+    const file = upload.files[0];
+    if (!file) return;
+    if (file.size > 400000) return showErr(review, { data: { errors: ["Choose a layout file under 400 KB."] } });
+    let pkg;
+    try { pkg = JSON.parse(await file.text()); } catch { /* reported below */ }
+    if (upload.files[0] !== file) return;
+    if (pkg?.format !== "aangan.layout.v1" || typeof pkg.layout?.label_en !== "string") {
+      return showErr(review, { data: { errors: ["Choose an aangan.layout.v1 file."] } });
+    }
+    review.replaceChildren(el("div", {}, el("b", {}, pkg.layout.label_en.slice(0, 80))),
+      el("div", { class: "row" }, builderBtn("Import layout", async () => {
+        const x = await adminApi("/api/admin/builder/layouts/import", { package: pkg, saved_by: who() });
+        if (!x.ok) return showErr(review, x);
+        review.replaceChildren(el("div", {}, "Imported: " + pkg.layout.label_en.slice(0, 80)));
+        upload.value = "";
+        refresh();
+      })));
+  });
+  refresh();
+  return el("section", { "aria-labelledby": "layouts-heading" },
+    el("h3", { id: "layouts-heading" }, "Printout layouts", el("span", { class: "ne" }, " प्रिन्ट ढाँचा")),
+    el("p", { class: "muted" }, "All of one patient's visits on one page, as your clinic sets it out. Each layout gets a Print button on the patient page."),
+    err, list, builderLabel("Layout file", upload), review);
 }
 
 function builderEditor(state) {
