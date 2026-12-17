@@ -18,7 +18,7 @@ from html import escape
 import secrets
 import shutil
 
-from . import abhilekh_share, accounts, bs, builder, hmis, plugins
+from . import abhilekh_share, accounts, bs, builder, hmis, layouts, plugins
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -237,6 +237,7 @@ READ_API = {
     "places": lambda con: dic.places_tree(),
     "toles": _toles,
     "patient-blank": blank_patient,
+    "layouts": layouts.in_use,
     "bs-calendar": lambda con: {"first_year": bs.FIRST_BS_YEAR, "ref_ad": bs.REF_AD.isoformat(),
                                 "months": bs._table(), "names": bs.MONTHS_NE},
 }

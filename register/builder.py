@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import secrets
 
-from . import accounts, dictionary as dic, formdefs, formula
+from . import accounts, dictionary as dic, formdefs, formula, layouts
 
 FORMAT = "aangan.form.v1"
 CODE = re.compile(r"[a-z][a-z0-9_]{0,59}")
@@ -148,6 +148,8 @@ def api_get(con, parts, query):
         if parts[1] not in {s["key"] for s in formdefs.library()}:
             raise ValueError("Section not found.")
         return {"section": _library_section(parts[1])}
+    if parts[:1] == ["layouts"]:
+        return _layouts_get(con, parts[1:])
     if len(parts) == 2 and parts[0] == "export":
         return export_form(con, parts[1], query.get("draft") == ["1"])
     if len(parts) == 1:
@@ -166,7 +168,22 @@ def api_post(con, parts, body, actor):
         return restore(con, body.get("name"), body.get("version"), actor)
     if parts == ["import"]:
         return import_form(con, body.get("package"), actor)
+    if parts == ["layouts", "save"]:
+        return layouts.save(con, body.get("layout"), actor)
+    if parts == ["layouts", "import"]:
+        return layouts.import_layout(con, body.get("package"), actor)
+    if parts == ["layouts", "retire"]:
+        return layouts.retire(con, str(body.get("name") or ""), body.get("retired") is not False, actor)
     raise ValueError("Form builder action not found.")
+
+
+def _layouts_get(con, parts):
+    """Printout layouts (register/layouts.py), kept beside the forms on the owner's Forms screen."""
+    if not parts:
+        return {"layouts": layouts.listing(con), "codes": sorted(layouts.number_codes())}
+    if len(parts) == 2 and parts[0] == "export":
+        return layouts.export(con, parts[1])
+    raise ValueError("Layout action not found.")
 
 
 def _number(value):

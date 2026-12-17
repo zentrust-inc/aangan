@@ -231,6 +231,8 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .vpage th, .vpage td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
   .vpage th { background: #f1f1f1; }
   .vpage .vp-row { border: 1px solid #999; padding: 4px 6px; margin: 4px 0; font-size: 13px; }
+  .vpage .vp-layout .vp-num { text-align: right; white-space: nowrap; } .vpage .vp-layout tbody th { background: none; font-weight: 600; }
+  .vpage .vp-text p { margin: 6px 0; white-space: pre-wrap; }
   .vpage .vp-scroll { overflow-x: auto; }
   @media (max-width: 560px) { .vpage { padding: 12px; } .vpage .vp-who { grid-template-columns: auto 1fr; }
     .vpage .vp-answers { grid-template-columns: minmax(110px, 40%) 1fr; } }
@@ -484,6 +486,7 @@ Copyright © 2026 Zen Healthcare.
 <script src="/clean.js"></script>
 <script src="/visit-form.js"></script>
 <script src="/visit-page.js"></script>
+<script src="/layout-print.js"></script>
 <script src="/form-builder.js"></script>
 <script src="/clinic-accounts.js"></script>
 <script src="/screen-help.js"></script>
@@ -801,6 +804,7 @@ async function route() {
   refreshSyncLink();
   if (h.startsWith("p/")) return showPatient(h.slice(2));
   if (h.startsWith("print/")) { const [, pid, eid] = h.split("/"); return showVisitPage(pid, eid); }
+  if (h.startsWith("layout/")) { const [, pid, name] = h.split("/"); return showLayoutPage(pid, name); }
   if (h === "account" && !window.REMOTE) return clinicAccounts();
   if (h === "admin" || h.startsWith("admin/")) return clinicOwner() ? showAdmin(h.split("/").slice(1)) : location.replace("#");
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
@@ -1063,6 +1067,7 @@ async function showPatient(id) {
   if (r.status === 401) return;
   if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
   await loadConcepts(); await getFormList();
+  const layouts = (await api("/api/layouts").catch(() => ({}))).data;
   const d = r.data, p = d.patient;
   const back = el("button", { type: "button", class: "text-action back", onclick: () => history.back() }, "← back");
   const fields = [
@@ -1074,6 +1079,9 @@ async function showPatient(id) {
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const actions = el("div", { class: "row", style: "margin-top:10px" },
     ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null,
+    // the clinic owner's printout layouts: this patient across all visits, as a page to print (layout-print.js)
+    ...(Array.isArray(layouts) ? layouts : []).map((l) => el("a", { class: "btn", href: `#layout/${id}/${encodeURIComponent(l.name)}`,
+      title: "All visits on one page, as the clinic set it out, to print or save as PDF" }, "Print · " + l.label_en)),
     // NP Core FHIR, Nepal's national format (directive 2081, §47): this patient's whole record as one file
     !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn",
       href: `/api/fhir/patient/${id}`, download: `${d.clinic_id || "patient"} NP Core FHIR.json` }, "Download as FHIR") : null);
@@ -1364,6 +1372,51 @@ async function showVisitPage(pid, eid) {
     el("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print or save as PDF"));
   const before = document.title;  // the saved PDF is named after the page title
   document.title = `${p.name} · ${m.form.en} · ${m.date}`;
+  window.addEventListener("hashchange", () => { document.title = before; }, { once: true });
+  $("#main").replaceChildren(bar, page);
+  window.scrollTo(0, 0);
+}
+
+// ---------------- the clinic's printout layout: one patient across all visits ----------------
+async function showLayoutPage(pid, name) {
+  document.body.classList.add("patient", "printing");
+  const [r, all] = await Promise.all([api("/api/patient/" + pid), api("/api/layouts")]);
+  if (r.status === 401) return;
+  const layout = r.ok && (all.data || []).find((l) => l.name === decodeURIComponent(name || ""));
+  if (!layout) return $("#main").replaceChildren(el("div", { class: "empty" }, r.ok ? "Printout layout not found." : "Patient not found."));
+  const st = await getStatus().catch(() => ({}));
+  const d = r.data, p = d.patient;
+  const dateWords = (iso) => { const bs = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtBS(iso) : ""; return fmtDate(iso) + (bs ? ` (${bs} BS)` : ""); };
+  const m = layoutPrintModel(layout, d, { date: dateWords });
+  const two = (x, tag = "span") => [x.en, x.ne ? el(tag, { class: "vp-ne" }, " · " + x.ne) : null];
+  const who = [["Name", p.name], ["Clinic number", d.clinic_id], ["Sex", p.sex], ["Date of birth", p.dob ? dateWords(p.dob) : ""]]
+    .filter(([, v]) => v);
+  const blocks = m.blocks.map((b) => {
+    if (b.kind === "text") return el("div", { class: "vp-text" }, b.en ? el("p", {}, b.en) : null, b.ne ? el("p", {}, b.ne) : null);
+    const head = [el("th", {}, ""), ...b.dates.map((x) => el("th", { class: "vp-num" }, x.text))];
+    if (b.show_ideal) head.push(el("th", {}, "Ideal"));
+    if (b.show_note) head.push(el("th", {}, "Note"));
+    return el("div", {}, b.en || b.ne ? el("h3", {}, ...two(b)) : null, el("div", { class: "vp-scroll" }, el("table", { class: "vp-layout" },
+      el("thead", {}, el("tr", {}, ...head)),
+      el("tbody", {}, ...b.rows.map((row) => el("tr", {},
+        el("th", { scope: "row" }, ...two(row)),
+        ...row.cells.map((c) => el("td", { class: "vp-num" }, c.bold ? el("b", {}, c.text) : c.text)),
+        b.show_ideal ? el("td", {}, row.ideal) : null,
+        b.show_note ? el("td", {}, row.note_en, row.note_ne ? el("div", { class: "vp-ne" }, row.note_ne) : null) : null))))));
+  });
+  const page = el("article", { class: "vpage" },
+    el("div", { class: "vp-head" },
+      st.clinic_name ? el("div", { class: "vp-clinic" }, st.clinic_name) : null,
+      el("div", { class: "vp-form" }, ...two({ en: m.label_en, ne: m.label_ne })),
+      el("dl", { class: "vp-who" }, ...who.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
+    ...(blocks.length ? blocks : [el("p", {}, "Nothing is recorded yet for this printout.")]),
+    el("div", { class: "vp-foot" }, "The ideal values, the limits shown in bold and the notes on this page were written by the clinic, not by Aangan. ",
+      "Worked-out rows use the values recorded on the same date. ", `Printed ${dateWords(today())} from the clinic's record in Aangan.`));
+  const bar = el("div", { class: "vpage-bar" },
+    el("button", { class: "btn", type: "button", onclick: () => history.back() }, "← Back"),
+    el("button", { class: "btn", type: "button", onclick: () => window.print() }, "Print or save as PDF"));
+  const before = document.title;
+  document.title = `${p.name} · ${m.label_en} · ${today()}`;
   window.addEventListener("hashchange", () => { document.title = before; }, { once: true });
   $("#main").replaceChildren(bar, page);
   window.scrollTo(0, 0);
