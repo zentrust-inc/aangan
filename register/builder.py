@@ -181,9 +181,24 @@ def _layouts_get(con, parts):
     """Printout layouts (register/layouts.py), kept beside the forms on the owner's Forms screen."""
     if not parts:
         return {"layouts": layouts.listing(con), "codes": sorted(layouts.number_codes())}
+    if parts == ["questions"]:
+        return {"questions": _layout_questions()}
+    if len(parts) == 2 and parts[0] == "get":
+        return {"layout": layouts.get(con, parts[1]), "questions": _layout_questions()}
     if len(parts) == 2 and parts[0] == "export":
         return layouts.export(con, parts[1])
     raise ValueError("Layout action not found.")
+
+
+def _layout_questions():
+    """The numbers a layout can show, by code, with their names and units, so the owner picks by name."""
+    concepts = dic.concepts()
+    out = [{"code": "age", "name_en": "Age at the visit", "name_ne": "भेटको बेलाको उमेर", "units": "years"}]
+    for code in sorted(layouts.number_codes() - {"age"}):
+        c = concepts[code]
+        out.append({"code": code, "name_en": c.get("name_en") or code, "name_ne": c.get("name_ne") or "",
+                    "units": c.get("units") or ""})
+    return out
 
 
 def _number(value):
