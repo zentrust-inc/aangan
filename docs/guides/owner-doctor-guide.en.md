@@ -193,11 +193,17 @@ A visit always keeps the form version it was saved with. Changing a form never c
 
 1. On the clinic PC: **Sync** → **Show the device code**. Choose the person's clinic account and click
    **Make device code**. Click **Sync now**.
-2. On the phone or notebook: open clinic.abhilekh.org/remote/ and scan or type the code. Set the device's PIN.
-   If Aangan is already set up on that device, open it, tap **Lock** → **Add an editing code** and scan the code.
+2. On the phone or notebook: open clinic.abhilekh.org/remote/ and scan the code. Set the device's PIN. The device
+   then gets the records from the clinic's Google Drive by itself: the code carries the clinic's own Google Drive
+   pass, so nobody signs in to Google on the device. For a read-only device, make the code with **Read-only (no
+   clinic account)**.
+   If Aangan is already set up on that device, open it, tap **Lock** → **Scan a new code** and scan the code.
+   A device set up before this change scans a new code once in the same way.
    If the device says **Editing code kept**, click **Sync now** on the clinic PC, then tap **Get the latest sync**.
    On an iPhone, the home-screen app and Safari keep separate copies: scan in the home-screen app.
-3. The device reads the locked copy from the last Sync. Visits recorded there show "Waiting for the clinic PC" and
+3. The code is the clinic key and the Google Drive pass together: show it only to the clinic's own devices. If a
+   device is lost, see [when something goes wrong](when-something-goes-wrong.en.md).
+4. The device reads the locked copy from the last Sync. Visits recorded there show "Waiting for the clinic PC" and
    reach the register when the owner clicks **Sync now** on the clinic PC.
 
 Away from the clinic nobody can change forms, accounts or Sync, or delete anything.

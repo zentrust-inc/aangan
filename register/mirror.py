@@ -75,15 +75,37 @@ def enrol_text(key: bytes) -> str:
     return "aangan:1:" + base64.urlsafe_b64encode(key).decode().rstrip("=")
 
 
-def enrol_qr_svg(key: bytes, grant: str | None = None) -> str:
+def enrol_qr_svg(key: bytes, grant: str | None = None, drive_pass: str | None = None) -> str:
     from .snap import qr_svg
 
-    return qr_svg(device_code(key, grant))
+    return qr_svg(device_code(key, grant, drive_pass), small=True)
 
 
-def device_code(key: bytes, grant: str | None = None) -> str:
+def device_code(key: bytes, grant: str | None = None, drive_pass: str | None = None) -> str:
+    """What a phone scans once. "aangan:1:<key>" (the clinic key), "aangan:2:<key>:<grant>" (and a clinic account),
+    "aangan:3:<key>:<grant or nothing>:<pass>" (and the pass to the clinic's own Google Drive copy)."""
     code = enrol_text(key)
+    if drive_pass:
+        return "aangan:3:" + code[9:] + ":" + (grant or "") + ":" + drive_pass
     return "aangan:2:" + code[9:] + ":" + grant if grant else code
+
+
+GOOGLE_CLIENT_TAIL = ".apps.googleusercontent.com"
+
+
+def drive_pass(data_dir: str) -> str | None:
+    """The pass to the clinic's own Google Drive copy, for the phones the doctor adds: the clinic's own Desktop sign-in
+    (client ID and secret from google-client.json) and the lasting Drive access the clinic PC got when it connected.
+    It reaches only the files Aangan made (drive.file). With it a phone fetches the locked copy and sends its locked
+    notes without a Google sign-in of its own. None when this PC has no Google Drive connection."""
+    d = Drive(data_dir)
+    if not (d.has_client and d.connected and d.client.get("client_secret")):
+        return None
+    client_id = d.client["client_id"]
+    if client_id.endswith(GOOGLE_CLIENT_TAIL):
+        client_id = client_id[: -len(GOOGLE_CLIENT_TAIL)]
+    text = "\n".join((client_id, d.client["client_secret"], d.token["refresh_token"]))
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
 
 
 def key_from_recovery(text: str) -> bytes:

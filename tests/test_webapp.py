@@ -176,7 +176,7 @@ def enrol(pg, url, key, code=None):
     pins.nth(0).fill("2468")
     pins.nth(1).fill("2468")
     pg.click("text=Keep the key on this device")
-    pg.click("text=Sign in to Google and get the records")
+    pg.click("text=Get the records from Google Drive")
     pg.wait_for_selector("#q")
 
 
@@ -203,47 +203,50 @@ def test_public_root_offers_login_and_demo(synced, tmp_path):
         browser.close()
 
 
-def test_google_popup_is_requested_before_saving_the_source(synced):
+def test_one_scan_gets_the_records_from_the_clinics_own_drive(synced):
+    """The device code carries the clinic's own Google Drive pass: after the PIN the phone fetches the locked copy at
+    once, from the clinic's own sign-in, with no Google window and nothing from anyone else's Google project."""
+    import base64
+    import urllib.parse
+
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
         page = browser.new_page(viewport={"width": 390, "height": 850})
         page.add_init_script("window.AANGAN_FORCE_REMOTE = true;")
-        page.route("https://accounts.google.com/gsi/client", lambda route: route.fulfill(
-            content_type="application/javascript", body="""
-            window.google = {accounts: {oauth2: {initTokenClient: config => ({
-              requestAccessToken() {
-                window.googleSequence.push("popup");
-                config.callback({access_token: "sample-token", expires_in: 3600});
-              }
-            })}}};
-            """))
+        asked = []
+        page.on("request", lambda request: asked.append(request.url))
+        renewals = []
+
+        def token(route):
+            renewals.append(dict(urllib.parse.parse_qsl(route.request.post_data)))
+            route.fulfill(json={"access_token": "sample-access", "expires_in": 3600, "token_type": "Bearer"})
+        page.route("https://oauth2.googleapis.com/token", token)
         file_id = synced["by_name"]["index.aan"]
-        page.route("https://www.googleapis.com/drive/v3/files?*", lambda route: route.fulfill(json={
-            "files": [{"id": file_id}],
-        }))
-        page.route(f"https://www.googleapis.com/drive/v3/files/{file_id}?*", lambda route: route.fulfill(
-            body=synced["drive"].get(file_id), content_type="application/octet-stream"))
+        bearer = []
+
+        def files(route):
+            bearer.append(route.request.headers.get("authorization"))
+            if "?q=" in route.request.url:
+                return route.fulfill(json={"files": [{"id": file_id}]})
+            return route.fulfill(body=synced["drive"].get(file_id), content_type="application/octet-stream")
+        page.route("https://www.googleapis.com/drive/v3/files*", files)
+        drive_pass = base64.urlsafe_b64encode(b"123-sample\nsample-secret\n1//sample-refresh").decode().rstrip("=")
         page.goto(synced["url"] + "remote/")
         page.get_by_text("Type the recovery key", exact=True).click()
-        page.locator("textarea").fill(mirror.recovery_text(synced["key"]))
+        page.locator("textarea").fill(mirror.device_code(synced["key"], None, drive_pass))
         page.get_by_role("button", name="Next", exact=True).click()
         page.locator("input.pin").nth(0).fill("2468")
         page.locator("input.pin").nth(1).fill("2468")
         page.get_by_role("button", name="Keep the key on this device").click()
-        button = page.get_by_role("button", name="Sign in to Google and get the records")
-        playwright.expect(button).to_be_enabled()
-        page.evaluate("""() => {
-          window.googleSequence = [];
-          const original = AD.selectSource;
-          AD.selectSource = async (source) => {
-            window.googleSequence.push("storage");
-            await original(source);
-            sessionStorage.setItem("sample-google-sequence", JSON.stringify(window.googleSequence));
-          };
-        }""")
-        button.click()
         page.locator("#q").wait_for()
-        assert page.evaluate("JSON.parse(sessionStorage.getItem('sample-google-sequence'))") == ["popup", "storage"]
+        assert renewals and renewals[0] == {"client_id": "123-sample.apps.googleusercontent.com", "client_secret": "sample-secret",
+                                            "refresh_token": "1//sample-refresh", "grant_type": "refresh_token"}
+        assert bearer and set(bearer) == {"Bearer sample-access"}
+        assert not [u for u in asked if "accounts.google.com" in u]
+        # the pass stays on the device locked with the clinic key, never in the clear
+        stored = page.evaluate("""async () => { const v = await AL.store.get('drive-pass');
+            return v ? Array.from(new Uint8Array(v)).map((b) => String.fromCharCode(b)).join('') : null; }""")
+        assert stored and stored.startswith("AAN1") and "sample-refresh" not in stored and drive_pass not in stored
         browser.close()
 
 
@@ -1828,9 +1831,9 @@ def test_an_editing_code_made_after_the_last_sync_gets_the_newer_copy(synced, tm
         assert page.get_by_role("link", name="Reports", exact=True).count() == 0
         menu(page, "Lock")
         page.locator("input.pin").fill("2468")
-        page.get_by_role("button", name="Add an editing code").click()
-        page.get_by_label("Editing code", exact=True).fill(synced["code"])
-        page.get_by_role("button", name="Use editing code").click()
+        page.get_by_role("button", name="Scan a new code").click()
+        page.get_by_label("Device code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use this code").click()
         page.get_by_role("heading", name="Editing code kept").wait_for()
         page.screenshot(path=tmp_path / "editing-code-kept-390.png")
         # the copy in Google Drive is still the old one: the phone says what to do on the clinic PC
@@ -1846,12 +1849,12 @@ def test_an_editing_code_made_after_the_last_sync_gets_the_newer_copy(synced, tm
         page.get_by_role("link", name="Reports", exact=True).wait_for()
         assert "Your editing code is waiting" not in page.inner_text("body")
         assert page.evaluate("""async () => (await (await fetch('/api/session')).json()).user.role""") == "owner"
-        # the same from the Lock screen: Add an editing code with an up-to-date copy opens the screens at once
+        # the same from the Lock screen: Scan a new code with an up-to-date copy opens the screens at once
         menu(page, "Lock")
         page.locator("input.pin").fill("2468")
-        page.get_by_role("button", name="Add an editing code").click()
-        page.get_by_label("Editing code", exact=True).fill(synced["code"])
-        page.get_by_role("button", name="Use editing code").click()
+        page.get_by_role("button", name="Scan a new code").click()
+        page.get_by_label("Device code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use this code").click()
         page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         assert page.get_by_role("heading", name="Editing code kept").count() == 0
         browser.close()
@@ -1868,9 +1871,9 @@ def test_remote_clinician_queues_signature_and_paper(synced, tmp_path):
         assert page.get_by_role("link", name="Reports", exact=True).count() == 0
         menu(page, "Lock")
         page.locator("input.pin").fill("2468")
-        page.get_by_role("button", name="Add an editing code").click()
-        page.get_by_label("Editing code", exact=True).fill(synced["code"])
-        page.get_by_role("button", name="Use editing code").click()
+        page.get_by_role("button", name="Scan a new code").click()
+        page.get_by_label("Device code", exact=True).fill(synced["code"])
+        page.get_by_role("button", name="Use this code").click()
         page.get_by_text("Copy from the clinic PC,", exact=False).wait_for()
         page.locator("#q").fill("Sita Maharjan")
         page.locator(".r-name").filter(has_text="Sita Maharjan").click()

@@ -22,10 +22,12 @@ were doing, and follow the line below that fits.
 | "Type the code from your authenticator app to continue." | Type the 6 digits from the owner's authenticator app. No phone: use one of the printed recovery codes. |
 | A correction "waits for the owner" | That is how it works: the owner approves it on the visit (**Approve correction** or **Decline**). |
 | The **Sync** page shows an error | Click **Sync now** once more when the internet works. The previous good copy is kept. If it still fails, send the message's words to support. |
-| Sync asks to connect Google Drive again | Click **Connect Google Drive** and sign in with the clinic's account. |
+| Sync asks to connect Google Drive again | Click **Connect Google Drive** and sign in with the clinic's account. Then each phone or notebook scans a new code: on the clinic PC **Sync** → **Show the device code**; on the device **Lock** → **Scan a new code**. |
+| A phone or notebook says "This device has no pass to the clinic's Google Drive yet" or "…no longer works" | On the clinic PC: **Sync** → **Show the device code**. On the device: **Lock** → **Scan a new code**, and scan it. |
 | "This installation has no clinic key. Restore the existing clinic first…" | Do not Sync. Restore first: **Sync** → **Backup copies** → **Restore a backup** (setup guide, part 10). |
 | The **Sync** page says the extra backup folder was not used | `backup_dir` points to a cloud folder or the Sync folder. Point it to the encrypted USB drive. |
 | The USB drive was not plugged in | Plug it in with the same drive letter. The next daily backup goes there. |
+| A phone or notebook with Aangan is lost or stolen | Its records stay locked with its PIN; after 10 wrong PINs the key is removed from it. It also holds the pass to the clinic's Google Drive copy. To end that pass: sign in to the clinic's Google account at `myaccount.google.com/connections`, open the clinic's own Aangan app there and remove its access (Google renames its menus often; look for the same words). Then on the clinic PC: **Sync** → **Connect Google Drive** again, and every other device scans a new code (**Lock** → **Scan a new code**). If the lost device had an editing code, the owner ticks **Disable account** for that clinic account and makes a new one for the person. |
 | The PC is broken, lost or stolen | Tell the owner at once. On a new PC: install Aangan, then restore **before** any Sync (setup guide, part 10). If the PC was stolen, change the clinic Google account's password and tell support. |
 
 ## Where Aangan's messages are
