@@ -12,6 +12,10 @@ from test_production_builder import clinic, question  # noqa: F401  (pytest fixt
 
 ROOT = Path(__file__).resolve().parents[1]
 BMI = "round({w} / ({h} / 100) ^ 2, 1)"
+# Fatty liver index (Bedogni 2006), written as an owner would write it with exp().
+FLI = ("exp(0.953 * ln({tg}) + 0.139 * {bmi} + 0.718 * ln({ggt}) + 0.053 * {waist} - 15.745) / "
+       "(1 + exp(0.953 * ln({tg}) + 0.139 * {bmi} + 0.718 * ln({ggt}) + 0.053 * {waist} - 15.745)) * 100")
+FLI_VALUES = {"tg": 180, "bmi": 27.4, "ggt": 42, "waist": 96}
 
 
 def calc(text, **values):
@@ -33,7 +37,17 @@ def test_bmi_and_the_usual_rules_of_arithmetic():
     assert calc("{a}\n + 1", a=1) == 2
 
 
+def test_exp_works_out_the_fatty_liver_index_as_the_excel_view_does():
+    from register import criteria
+    assert calc("exp({a})", a=0) == 1 and calc("ln(exp({a}))", a=2.5) == pytest.approx(2.5)
+    # the same patient in the earlier Excel view (height and weight that give BMI 27.4)
+    old = criteria.one_visit({"tg": 180, "ggt": 42, "waist": 96, "height": 170, "weight": 27.4 * 1.7 ** 2}, "M")
+    assert calc(FLI, **FLI_VALUES) == pytest.approx(old["fli"], abs=0.01)
+    assert round(calc(FLI, **FLI_VALUES), 1) == 68.7  # worked by hand: y = 0.785, e^y / (1 + e^y) = 0.687
+
+
 def test_blank_or_impossible_input_gives_a_blank_answer():
+    assert calc("exp({a})", a=1000) is None  # too large to hold
     assert calc(BMI, w=70, h=None) is None
     assert calc("{a} / {b}", a=1, b=0) is None
     assert calc("ln({a})", a=0) is None
@@ -49,7 +63,7 @@ def test_blank_or_impossible_input_gives_a_blank_answer():
     ("({a} + 1", "opened but not closed"),
     ("{a} + 1)", "closed but never opened"),
     ("{a} % 2", "“%” cannot be used"),
-    ("exp({a})", "“exp” is not a formula word"),
+    ("log({a})", "“log” is not a formula word. Use round, min, max, ln, exp, sqrt or abs"),
     ("round({a}, {b})", "plain 0, 1, 2, 3 or 4"),
     ("round({a}, 1, 2)", "round takes a number"),
     ("ln({a}, 2)", "ln takes one number"),
@@ -70,7 +84,8 @@ CASES = [
     ("141 * min({c} / 0.9, 1) ^ -0.411 * max({c} / 0.9, 1) ^ -1.209 * 0.993 ^ {y}", {"c": 1.4, "y": 52}),
     ("{a} − {b} × 2 ÷ 4", {"a": 10, "b": 6}), ("{a}\n+ 1", {"a": 1}),
     ("", {}), ("70 / 1.75", {}), ("({a} + 1", {"a": 1}), ("{a} + 1)", {"a": 1}), ("{a} % 2", {"a": 1}),
-    ("exp({a})", {"a": 1}), ("round({a}, {b})", {"a": 1, "b": 1}), ("ln({a}, 2)", {"a": 1}), ("{a} +", {"a": 1}),
+    ("log({a})", {"a": 1}), ("exp({a})", {"a": 1}), ("exp({a})", {"a": 1000}), (FLI, FLI_VALUES),
+    ("round({a}, {b})", {"a": 1, "b": 1}), ("ln({a}, 2)", {"a": 1}), ("{a} +", {"a": 1}),
 ]
 
 

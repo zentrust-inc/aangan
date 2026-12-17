@@ -620,7 +620,7 @@ function builderEditor(state) {
     verify();
     return el("div", { class: "stack", style: "grid-column: 1 / -1" },
       builderLabel("Formula", area), check, builderLabel("Insert an earlier number", insert),
-      el("p", { class: "muted" }, "Use + − × ÷ (or * /), ^ for power, brackets, and round(x, 1), min(a, b), max(a, b), ln(x), sqrt(x), abs(x). " +
+      el("p", { class: "muted" }, "Use + − × ÷ (or * /), ^ for power, brackets, and round(x, 1), min(a, b), max(a, b), ln(x), exp(x), sqrt(x), abs(x). " +
         "Example, BMI from kg and cm: round({Weight} / ({Height} / 100) ^ 2, 1)"));
   }
 
