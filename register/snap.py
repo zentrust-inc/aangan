@@ -83,16 +83,13 @@ def close(code: str) -> dict:
     return {"ok": True}
 
 
-def qr_svg(text: str, small: bool = False) -> str:
-    """small: fewer squares for a long code shown on a screen (less error correction, still read from the screen)."""
+def qr_svg(text: str) -> str:
     import io
 
     import qrcode
-    import qrcode.constants
     import qrcode.image.svg
 
-    level = qrcode.constants.ERROR_CORRECT_L if small else qrcode.constants.ERROR_CORRECT_M
-    img = qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2, error_correction=level)
+    img = qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2)
     buf = io.BytesIO()
     img.save(buf)
     svg = buf.getvalue().decode()

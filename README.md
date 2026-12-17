@@ -180,12 +180,8 @@ encrypted copy on the next successful Sync. Keep the original photo and paper fo
 to the clinic PC. Clinics can set their own `criteria_heading` in `config.ini`.
 
 **Working away**: on the clinic PC, open **Sync → Show the device code**, choose a clinic account, and click **Sync now**
-to publish that account's access. Open `clinic.abhilekh.org/remote/` on the other device and scan the device code.
-The code carries the clinic key and the clinic's own Google Drive pass (its Desktop sign-in and the PC's lasting
-`drive.file` access), so the device fetches the locked copy and sends its locked notes without any Google sign-in, and
-no Google project but the clinic's own is involved. The pass stays on the device locked with the clinic key and the
-device's PIN. The copy opens with this device's PIN. Notes reach the register when the owner clicks Sync. A recovery
-key alone opens a read-only copy from a synced folder or a direct link.
+to publish that account's access. Open `clinic.abhilekh.org/remote/` on the other device and scan or type the device code.
+The copy opens with this device's PIN. Notes reach the register when the owner clicks Sync. A recovery key alone opens a read-only copy.
 
 **OneDrive or Dropbox**: in Sync, enter the full path to a folder the cloud provider's desktop app keeps in sync,
 then choose **Use folder**. Sync writes an encrypted `Aangan mirror` subfolder there. On the other computer, use Chrome or Edge

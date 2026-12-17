@@ -148,7 +148,7 @@ Google renames its menus often; look for the same words.
    for a Google Workspace account). Give an app name, for example "Aangan", and the clinic's e-mail.
 4. Under scopes (or **Data access**), add `https://www.googleapis.com/auth/drive.file`. Add nothing else.
 5. Add the clinic's Google account as a test user. Then **Publish app** (set it to **In production**). An app left
-   in **Testing** can stop working after 7 days and ask to connect again, and then every phone needs a new code.
+   in **Testing** can stop working after 7 days and ask to connect again.
 6. Open **Credentials** (or **Clients**) → **Create credentials** → **OAuth client ID**.
 7. Application type: **Desktop app**. Give it a name. Click **Create**.
 8. Click **Download JSON**.

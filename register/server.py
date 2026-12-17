@@ -293,10 +293,6 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return None, "Aangan could not check the cloud copy just now. Try again when the connection works."
             return (None, refusal) if refusal else (mirror.load_key(data_dir), None)
 
-        def _drive_pass(self):
-            """The clinic's own Google Drive pass goes into the device code only while Sync goes to Google Drive."""
-            return None if mirror_folder.selected(con) else mirror.drive_pass(data_dir)
-
         def _key_refused(self, why):
             page = f"<!doctype html><meta charset=utf-8><body style='font:18px sans-serif;padding:40px'><p>{escape(why)}</p>"
             return self._send(409, page.encode(), "text/html; charset=utf-8")
@@ -589,7 +585,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         return self._key_refused(why)
                     options = "".join(f'<option value="{u["id"]}">{escape(u["display_name"])} ({u["role"]})</option>'
                                       for u in accounts.users(con) if not u["disabled"])
-                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key, None, self._drive_pass())).replace("{ACCOUNTS}", options)
+                    page = ENROL_PAGE.replace("{QR}", mirror.enrol_qr_svg(key)).replace("{ACCOUNTS}", options)
                     return self._send(200, page.encode(), "text/html; charset=utf-8")
                 if parts == ["recovery-key"] and data_dir:  # printed once and kept at home
                     key, why = self._clinic_key()
@@ -750,8 +746,7 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                         if not key:
                             return self._json({"errors": [why]}, 409)
                         grant = remote_access.issue(con, actor, int(body.get("user_id", "")))
-                        drive_pass = self._drive_pass()
-                        res = {"code": mirror.device_code(key, grant, drive_pass), "qr": mirror.enrol_qr_svg(key, grant, drive_pass)}
+                        res = {"code": mirror.device_code(key, grant), "qr": mirror.enrol_qr_svg(key, grant)}
                     except (TypeError, ValueError):
                         return self._json({"errors": ["Choose an active clinic account."]}, 400)
                 elif parts == ["api", "mirror", "source"] and data_dir:
@@ -924,18 +919,18 @@ or give it to any AI. Whoever has this key and the Google account can read the r
 
 ENROL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Aangan · add a phone</title>
 <style>body{font:16px/1.5 "Segoe UI",Arial,sans-serif;max-width:720px;margin:30px auto;color:#1a1d21}
-.qr{width:420px;height:420px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
+.qr{width:340px;height:340px;margin:18px 0;border:1px solid #c3c9cf;padding:6px}.qr svg{width:100%;height:100%}
 #hide{font-size:15px;padding:6px 14px}</style></head><body>
 <h1>Add a phone or notebook</h1>
-<label>Clinic account <select id="account"><option value="">Read-only (no clinic account)</option>{ACCOUNTS}</select></label>
+<label>Clinic account <select id="account"><option value="">Read-only recovery key</option>{ACCOUNTS}</select></label>
 <button type="button" id="make">Make device code</button>
 <p id="message" role="status"></p><output id="code" style="overflow-wrap:anywhere"></output>
-<ol><li>On the phone, open clinic.abhilekh.org/remote/. For a new device, tap <b>Scan the code on the clinic PC</b>. If the app is already set up, use <b>Lock → Scan a new code</b> in the app you use to view records. The phone gets the records from the clinic's Google Drive with this code alone: nobody signs in to Google on the phone. On an iPhone, the home-screen app and Safari keep separate copies: scan in the home-screen app.</li>
+<ol><li>On the phone, open clinic.abhilekh.org/remote/. For a new device, tap <b>Scan the code on the clinic PC</b>. If the app is already set up, use <b>Lock → Add an editing code</b> in the app you use to view records. On an iPhone, the home-screen app and Safari keep separate copies: scan in the home-screen app.</li>
 <li>Point the phone at this code.</li>
 <li>Close this page when done.</li></ol>
 <div class="qr" id="qr">{QR}</div>
-<p><b>This code is the clinic key, and the pass to the clinic's copy in Google Drive.</b> Show it only to your own phone,
-never photograph it with another camera, and close this page as soon as the phone has it. It closes by itself after 2 minutes.</p>
+<p><b>This code is the clinic key.</b> Show it only to your own phone, never photograph it with another camera,
+and close this page as soon as the phone has it. It closes by itself after 2 minutes.</p>
 <button id="hide" onclick="document.getElementById('qr').remove();this.remove()">Hide the code now</button>
 <script>
 const qr=document.getElementById('qr'), code=document.getElementById('code'), message=document.getElementById('message');

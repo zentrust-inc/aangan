@@ -2064,8 +2064,7 @@ async function showSync() {
   if (d.connected && !d.restore_first) secs.push(el("section", {}, el("h2", {}, "Devices away from the clinic"),
     el("div", {}, "After Sync, open ", el("b", {}, "clinic.abhilekh.org/remote/"), " on the device and scan or type the code below."),
     el("a", { class: "btn", href: "/enrol", target: "_blank" }, "Show the device code"),
-    d.folder ? el("div", {}, "Choose the Aangan mirror folder in Chrome or Edge, or paste a direct read-only link to index.aan.")
-      : el("div", { class: "muted" }, "The code also carries this clinic's Google Drive pass, so nobody signs in to Google on the device.")));
+    d.folder ? el("div", {}, "Choose the Aangan mirror folder in Chrome or Edge, or paste a direct read-only link to index.aan.") : null));
   if (d.connected) {
     const pct = d.total ? Math.round(100 * d.done / d.total) : d.state === "done" ? 100 : 0;
     const bar = el("div", { class: "bar-out" }, el("div", { class: "bar-in", style: `width:${pct}%` }));
