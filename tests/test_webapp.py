@@ -1516,7 +1516,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             titles = items.all_inner_texts()
             assert any("Register a new patient" in t for t in titles)
             assert not any("Add an account" in t for t in titles)
-            staff.get_by_label("Search the help", exact=True).fill("scan")
+            staff.get_by_label("Search the help", exact=True).fill("scan straight")  # two words: other pages also say scan
             staff.get_by_role("link", name="Add a paper", exact=False).wait_for()
             assert items.count() == 1
             staff.goto(url + "#help/add-account")
