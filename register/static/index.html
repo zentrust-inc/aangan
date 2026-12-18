@@ -1038,11 +1038,39 @@ function addDocumentPanel(d, id, replaces, onDone) {
   return panel;
 }
 
+/* R4.2: offer one paper to the patient's own Abhilekh. Aangan locks it with a new key that is only in this QR, and
+   leaves the locked copy at Abhilekh for 24 hours. The patient scans the QR and chooses "Add to my papers" or "Not mine".
+   Nothing in the clinic record changes. */
+function sendToAbhilekhPanel(x, close) {
+  const box = el("div", { class: "snap stack" });
+  const status = el("p", { class: "muted", role: "status" });
+  const go = el("button", { class: "btn small", type: "button", onclick: async () => {
+    go.disabled = true; status.textContent = "Locking the paper and sending it to Abhilekh…";
+    const r = await api(`/api/document/${x.id}/abhilekh`, {});
+    if (!r.ok) { go.disabled = false; status.textContent = (r.data.errors || ["Could not send the paper."]).join(" "); return; }
+    const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
+    box.replaceChildren(el("h3", {}, "Ready for the patient · बिरामीको लागि तयार"), qr,
+      el("ol", {},
+        el("li", {}, "The patient scans this QR with their phone camera. · बिरामीले आफ्नो फोनको क्यामेराले यो QR स्क्यान गर्नुहोस्।"),
+        el("li", {}, "They sign in to Abhilekh and see the paper under Waiting for you. · अभिलेखमा \"तपाईंको लागि पर्खिरहेको\" मा कागज देखिन्छ।"),
+        el("li", {}, "It joins their record only if they choose Add to my papers. · उहाँले \"मेरो कागजमा थप्नुहोस्\" छाने मात्र थपिन्छ।")),
+      el("p", { class: "muted" }, `${r.data.pages} page${r.data.pages === 1 ? "" : "s"} · works for 24 hours, for one phone · २४ घण्टासम्म, एउटा फोनमा मात्र`),
+      el("button", { class: "btn small", type: "button", onclick: close }, "Done · सकियो"));
+  } }, "Make the QR · QR बनाउनुहोस्");
+  box.append(el("h3", {}, "Send to the patient's Abhilekh · बिरामीको अभिलेखमा पठाउनुहोस्"),
+    el("p", {}, `${x.type}, ${x.pages.length} page${x.pages.length === 1 ? "" : "s"}, exactly as kept here. Locked with a new key that is only in the QR. Needs internet.`),
+    el("p", { class: "muted" }, "यहाँ राखिएको जस्तै पठाइन्छ। QR मा मात्र भएको नयाँ साँचोले बन्द गरिन्छ। इन्टरनेट चाहिन्छ।"),
+    el("div", { class: "row" }, go, el("button", { class: "btn small", type: "button", onclick: close }, "Cancel · रद्द गर्नुहोस्")), status);
+  return box;
+}
+
 function documentsView(d, id) {
   const reload = () => showPatient(id);
   const current = d.documents.filter((x) => !x.replaced_by), replaced = d.documents.filter((x) => x.replaced_by);
   const holder = el("div");
   const canEditPaper = clinician() && canRegister();
+  // R4.2: a paper goes back to the patient only from the clinic PC (it needs internet), and only when someone here asks.
+  const canSendPaper = !window.REMOTE && !window.DEMO && canRegister();
   const addBtn = el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addDocumentPanel(d, id, null, reload)) }, "+ Add document");
   const page = (x, pg, n) => el("a", { href: "/page/" + pg.id, target: "_blank", class: "doc-thumb", "data-gallery": "paper-" + x.id,
       "data-kind": pg.mime.startsWith("image/") ? "image" : "frame", title: x.pages.length > 1 ? `${x.type} · page ${n + 1}` : x.type },
@@ -1058,7 +1086,10 @@ function documentsView(d, id) {
         if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
       } }, "Remove")),
     x.note ? el("div", {}, x.note) : null,
-    el("div", { class: "doc-pages" }, ...x.pages.map((pg, n) => page(x, pg, n))));
+    el("div", { class: "doc-pages" }, ...x.pages.map((pg, n) => page(x, pg, n))),
+    isOld || !canSendPaper ? null : el("div", {}, el("button", { class: "btn small", type: "button",
+      onclick: () => holder.replaceChildren(sendToAbhilekhPanel(x, () => holder.replaceChildren())) },
+      "Send to the patient's Abhilekh · बिरामीको अभिलेखमा पठाउनुहोस्")));
   return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), canEditPaper ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
