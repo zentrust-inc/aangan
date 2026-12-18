@@ -249,7 +249,7 @@ def read_api_all(con: sqlite3.Connection) -> dict:
     out["remote_grants"] = remote_access.grants(con)
     out["/api/reports/questions"] = reports.questions(con)
     out["report_data"] = reports.snapshot(con)
-    names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report", "story"}
+    names = {f["name"] for f in out["/api/forms"]} | {"first_visit", "follow_up", "vitals_only", "lab_report", "story", "details"}
     for n in sorted(names):
         f = dic.form(n)
         if f:
@@ -817,13 +817,14 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                                         "take_in_fn": take_in_fn(con, lock, data_dir, docs_dir)}).start()
                             res = {"ok": True}
                 elif parts == ["api", "snap"]:
-                    if actor and actor["role"] not in {"owner", "doctor"}:
+                    # staff may take a patient's photo with a phone, not their papers (accounts.can_save)
+                    if actor and actor["role"] not in ({"owner", "doctor", "staff"} if body.get("photo") else {"owner", "doctor"}):
                         return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     key = body.get("patient_key") or ""
                     res = snap.open_code(key, self.server.server_address[1] + 1) if con.execute(
                         "SELECT 1 FROM patients WHERE key=?", (key,)).fetchone() else {"errors": ["patient not found"]}
                 elif len(parts) == 4 and parts[:2] == ["api", "snap"] and parts[3] == "close":
-                    if actor and actor["role"] not in {"owner", "doctor"}:
+                    if actor and actor["role"] not in {"owner", "doctor", "staff"}:
                         return self._json({"errors": ["Your role cannot add documents."]}, 403)
                     res = snap.close(parts[2])
                 elif parts == ["api", "plugins"]:  # owner only (_authorize); the key is shown once

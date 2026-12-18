@@ -1540,7 +1540,7 @@ def test_help_page_follows_the_role_and_links_from_each_screen(tmp_path, width):
             boss = sign_in(browser, "owner", "483027")
             boss.goto(url + "#help")
             boss.locator(".help-list li").first.wait_for()
-            assert boss.locator(".help-list li").count() == 20  # every page, incl. send to Abhilekh, check-in, FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form, photos, printout layouts
+            assert boss.locator(".help-list li").count() == 22  # every page, incl. patient photos, correcting imported details, send to Abhilekh, check-in, FHIR, corrections, two-step, discharge, plugins, HMIS, referral, emergency form, photos, printout layouts
             boss.goto(url + "#account")
             boss.get_by_role("link", name="Help · मद्दत", exact=True).click()
             boss.locator(".help-list li").first.wait_for()
@@ -2431,3 +2431,70 @@ def test_a_schedule_6_discharge_summary_prints_with_the_patients_details_and_sig
         con.close()
         from register import formdefs
         formdefs.load(db.connect(":memory:"))
+
+
+@pytest.mark.directive("35")
+def test_owner_corrects_an_imported_patient_and_adds_dated_photos(tmp_path):
+    """A patient whose record came from an import: the owner corrects the name with a reason on the patient page, the
+    old name stays in the record, and two photos added at once each show with their date, the newest at the top."""
+    from register import accounts, db
+
+    dbp = str(tmp_path / "register.db")
+    seed_clinic(dbp)
+    con = db.connect(dbp)
+    accounts.bootstrap(con, {"username": "owner", "display_name": "Test Owner", "pin": "483027"})
+    pid = con.execute(
+        "INSERT INTO patients(key, name, mobile, phones, sex, dob, address, first_visit, last_visit, n_visits) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        ("sample imported patient|0000003", "SAMPLE Gita Shrestah", "9800000012", "9800000012", "F", "1975-01-01",
+         "SAMPLE Chabahil", "2021-03-01", "2024-07-25", 2)).lastrowid
+    con.commit()
+    first = _sample_picture(str(tmp_path / "before.jpg"), (1600, 1200), (40, 90, 140))
+    second = _sample_picture(str(tmp_path / "after.jpg"), (1600, 1200), (140, 90, 40))
+    docs = str(tmp_path / "documents")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), docs, dbp,
+                                                                       require_accounts=True))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_port}"
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.set_default_timeout(10_000)
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(url)
+            page.get_by_label("Username", exact=True).fill("owner")
+            page.get_by_label("PIN", exact=True).fill("483027")
+            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.locator("#q").wait_for()
+            page.goto(f"{url}/#p/{pid}")
+            page.get_by_role("link", name="Correct details", exact=True).click()
+            name = page.locator("label", has_text="Full name").locator("input").first
+            name.wait_for()
+            assert name.input_value() == "SAMPLE Gita Shrestah"
+            name.fill("SAMPLE Gita Shrestha")
+            page.get_by_role("button", name="A mistake when it was entered", exact=False).click()
+            page.locator("label", has_text="Reason").locator("input").fill("SAMPLE surname typed wrongly")
+            page.screenshot(path=tmp_path / "correct-details.png", full_page=True)
+            page.get_by_role("button", name="Save", exact=True).click()
+            page.get_by_role("heading", name="Corrected details", exact=False).wait_for()
+            assert con.execute("SELECT name FROM patients WHERE id=?", (pid,)).fetchone()[0] == "SAMPLE Gita Shrestha"
+            old = con.execute("SELECT value FROM entries WHERE concept='name' AND voided=1").fetchall()
+            assert [r[0] for r in old] == ["SAMPLE Gita Shrestah"]
+
+            page.get_by_role("button", name="+ Add photo", exact=True).click()
+            page.locator(".doc-panel input[type=file][multiple]").set_input_files([first, second])
+            page.get_by_role("button", name="Save 2 photos", exact=True).click()
+            page.wait_for_function("() => document.querySelectorAll('.photo-tile').length === 2 || "
+                                   "document.querySelector('.doc-panel .errors')")
+            assert page.locator(".doc-panel .errors").count() == 0, page.locator(".doc-panel .errors").inner_text()
+            assert page.locator(".photo-tile").count() == 2
+            assert con.execute("SELECT count(*) FROM documents WHERE doc_type='Patient photo' AND voided=0").fetchone()[0] == 2
+            page.screenshot(path=tmp_path / "patient-photos.png", full_page=True)
+            assert errors == []
+            browser.close()
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        con.close()

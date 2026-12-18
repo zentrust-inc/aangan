@@ -413,6 +413,11 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .viewer-count:empty { display: none; }
   .photo-row { display: flex; flex-wrap: wrap; gap: 10px; }
   .photo-row img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; background: var(--line); }
+  .photo-grid { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+  .photo-tile { margin: 0; width: 128px; font-size: 13px; }
+  .photo-tile img { width: 128px; height: 128px; object-fit: cover; border-radius: 10px; display: block; background: var(--line); }
+  .photo-tile figcaption { margin-top: 4px; }
+  .webcam { width: 320px; max-width: 100%; border-radius: 10px; background: #000; }
   body.viewing .rmenu { display: none; }
 </style>
 <link rel="stylesheet" href="/accessibility.css">
@@ -824,6 +829,7 @@ async function route() {
   if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
   if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");
   if (h.startsWith("visit/")) { const [, pid, f] = h.split("/"); return canRegister() ? showForm(f || "follow_up", { pid }) : location.replace("#"); }
+  if (h.startsWith("details/")) return canRegister() ? showForm("details", { pid: h.split("/")[1] }) : location.replace("#");
   if (h.startsWith("edit/")) { const [, pid, eid] = h.split("/"); return canRegister() ? showForm(null, { pid, eid }) : location.replace("#"); }
   if (h.startsWith("s/")) {
     const [, c, ...rest] = h.split("/");
@@ -916,12 +922,194 @@ function fileToB64(f) {
   return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(f); });
 }
 function b64ToBlob(b64, type) { return new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type }); }
+// Photo from phone (clinic PC): any phone on the clinic Wi-Fi scans the code and sends photos to this screen.
+function phoneSnap(d, addFile, panel, { photo = false } = {}) {
+  const box = el("div");
+  let code = null;
+  const stop = () => { if (code) api(`/api/snap/${code}/close`, {}); code = null; box.replaceChildren(); };
+  async function start() {
+    stop();
+    const r = await api("/api/snap", { patient_key: d.patient.key, photo });
+    if (!r.ok) return box.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not start"]).map((x) => el("div", {}, x))));
+    const mine = code = r.data.code;
+    const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
+    const got = el("div", { class: "muted" }, "Waiting for photos…");
+    box.replaceChildren(el("div", { class: "snap" }, qr, el("div", {},
+      el("b", {}, "Scan this with the phone's camera"),
+      el("ol", { class: "muted" }, el("li", {}, "The phone must be on the clinic Wi-Fi."),
+        el("li", {}, photo ? "Take one photo or several, for example before and after." : "Take a photo of each page, then go to the next."),
+        el("li", {}, `The photos appear below by themselves. The code closes after ${r.data.minutes} minutes.`)),
+      got, el("button", { class: "btn small", type: "button", title: "Close the code", onclick: stop }, "Stop"))));
+    let n = 0;
+    const poll = async () => {
+      if (mine !== code) return;
+      if (!panel.isConnected) return stop();
+      const s = await api(`/api/snap/${mine}?from=${n}`);
+      if (mine !== code) return;
+      if (s.ok) {
+        for (const b64 of s.data.pages) { n++; addFile(new File([b64ToBlob(b64, "image/jpeg")], `phone-${n}.jpg`, { type: "image/jpeg" })); }
+        if (n) got.textContent = `${n} photo${n > 1 ? "s" : ""} received from the phone.`;
+        if (!s.data.open) { got.textContent += " The code has closed: press Photo from phone again for more."; code = null; return; }
+      }
+      setTimeout(poll, 1500);
+    };
+    poll();
+  }
+  return { box, start, stop };
+}
+
+// A webcam on the clinic PC: the picture shows live, and Take photo keeps one. The camera turns off when the panel closes.
+function webcamBox(addFile) {
+  const box = el("div");
+  let stream = null;
+  const stop = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; box.replaceChildren(); };
+  async function start() {
+    stop();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    } catch {
+      return box.replaceChildren(el("div", { class: "errors" }, "The webcam could not be opened. Check that one is plugged in and that the browser may use it."));
+    }
+    const video = el("video", { class: "webcam", autoplay: true, playsinline: true });
+    video.muted = true; video.srcObject = stream;
+    const take = el("button", { class: "btn primary", type: "button", onclick: () => {
+      if (!video.videoWidth) return;
+      const c = document.createElement("canvas");
+      c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext("2d").drawImage(video, 0, 0);
+      c.toBlob((b) => b && addFile(new File([b], `webcam-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.9);
+    } }, "Take photo");
+    box.replaceChildren(el("div", { class: "snap" }, video, el("div", {},
+      el("b", {}, "Webcam"), el("div", { class: "muted" }, "Ask the patient to look at the camera, then press Take photo. Take as many as you need."),
+      el("div", { class: "row", style: "margin-top:6px" }, take, el("button", { class: "btn small", type: "button", onclick: stop }, "Turn off")))));
+    const watch = setInterval(() => { if (!box.isConnected || !stream) { clearInterval(watch); stop(); } }, 2000);
+  }
+  return { box, start, stop };
+}
+
+// Patient photos: each picture is kept as its own dated record, so a patient can have many (before and after). The
+// newest is shown at the top of the page. Removing one hides it with a reason; nothing is deleted.
+const PATIENT_PHOTO = "Patient photo";
+function addPhotoPanel(d, id, onDone) {
+  const panel = el("div", { class: "doc-panel" });
+  const date = dateInput(today());
+  const note = el("input", { class: "i", placeholder: "e.g. before treatment" });
+  const who = el("input", { class: "i", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "", readonly: Boolean(clinicUser()), placeholder: "your name" });
+  const err = el("div");
+  const shots = [];
+  const list = el("div", { class: "doc-pages" });
+  const tool = (label, title, fn) => el("button", { class: "btn small", type: "button", title, onclick: fn }, label);
+  const draw = () => {
+    list.replaceChildren(...shots.map((pg, i) => el("div", { class: "doc-thumb" + (pg.busy ? " busy" : "") },
+      pg.busy ? el("div", { class: "pdf" }, "…") : el("img", { src: pg.url, alt: `Photo ${i + 1}` }),
+      el("div", { class: "muted" }, `photo ${i + 1}`),
+      el("div", { class: "pg-tools" },
+        pg.busy ? null : tool("↻", "Turn a quarter", () => turn(pg, pg.turns + 1)),
+        tool("×", "Leave this photo out", () => { shots.splice(i, 1); draw(); })))));
+    save.disabled = !shots.length || shots.some((pg) => pg.busy);
+    save.textContent = shots.length > 1 ? `Save ${shots.length} photos` : "Save photo";
+  };
+  async function turn(pg, turns) {
+    pg.busy = true; draw();
+    try {
+      let b = await AC.shrink(pg.orig);  // made smaller to keep, never whitened like a paper
+      if (turns % 4) b = await AC.rotate(b, turns);
+      pg.blob = b; pg.turns = turns % 4;
+    } catch { pg.blob = pg.orig; }
+    if (pg.url) URL.revokeObjectURL(pg.url);
+    pg.url = URL.createObjectURL(pg.blob); pg.busy = false; draw();
+  }
+  async function addFiles(files) {
+    for (const f of files) {
+      if (!/^image\//.test(f.type)) { err.replaceChildren(el("div", { class: "errors" }, `${f.name || "This file"}: a patient photo must be a picture.`)); continue; }
+      const pg = { orig: f, turns: 0 };
+      shots.push(pg);
+      await turn(pg, 0);
+    }
+  }
+  const pick = el("input", { type: "file", accept: "image/*", multiple: true, style: "display:none",
+    onchange: () => { const f = [...pick.files]; pick.value = ""; addFiles(f); } });
+  const cam = el("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none",
+    onchange: () => { const f = [...cam.files]; cam.value = ""; addFiles(f); } });
+  const snap = phoneSnap(d, (f) => addFiles([f]), panel, { photo: true });
+  const webcam = webcamBox((f) => addFiles([f]));
+  const close = () => { snap.stop(); webcam.stop(); };
+  const save = el("button", { class: "btn primary", type: "button", disabled: true, onclick: async () => {
+    if (!shots.length || shots.some((pg) => pg.busy)) return;
+    save.disabled = true; save.textContent = "Saving…";
+    while (shots.length) {  // one record for each photo, so each keeps its own date and can be removed alone
+      const r = await api("/api/document", { patient_key: d.patient.key, doc_type: PATIENT_PHOTO, date_written: date.get(),
+        note: note.value, entered_by: who.value.trim(), replaces: null, pages: [{ name: "photo.jpg", data: await fileToB64(shots[0].blob) }] });
+      if (!r.ok) {
+        err.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not save"]).map((x) => el("div", {}, x))));
+        return draw();
+      }
+      shots.shift(); draw();
+    }
+    localStorage.setItem("enteredBy", who.value.trim());
+    close(); onDone();
+  } }, "Save photo");
+  panel.addEventListener("dragover", (e) => { e.preventDefault(); panel.classList.add("drop"); });
+  panel.addEventListener("dragleave", () => panel.classList.remove("drop"));
+  panel.addEventListener("drop", (e) => { e.preventDefault(); panel.classList.remove("drop"); addFiles([...e.dataTransfer.files]); });
+  const webcamOk = !window.REMOTE && Boolean(navigator.mediaDevices?.getUserMedia);
+  panel.replaceChildren(
+    el("h3", {}, "Add photos of the patient", " ", el("span", { class: "muted" }, "बिरामीको फोटो थप्नुहोस्")),
+    el("div", { class: "muted", style: "margin-bottom:6px" }, "Add one photo or many. Each is kept with the date it was taken. Nothing is ever deleted."),
+    err,
+    el("div", { class: "grid" },
+      el("label", { class: "f" }, el("span", {}, "Date taken"), el("span", { class: "ne" }, "फोटो खिचेको मिति"), date),
+      el("label", { class: "f" }, el("span", {}, "Note"), el("span", { class: "ne" }, "टिप्पणी"), note),
+      el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who)),
+    el("div", { class: "row", style: "margin:8px 0" },
+      webcamOk ? el("button", { class: "btn pc-only", type: "button", onclick: webcam.start }, "Webcam") : null,
+      el("button", { class: "btn pc-only", type: "button", onclick: snap.start }, "Photo from phone"),
+      el("button", { class: "btn remote-only", type: "button", onclick: () => cam.click() }, "Camera"),
+      el("button", { class: "btn", type: "button", onclick: () => pick.click() }, "Choose files"),
+      el("span", { class: "muted pc-only" }, "or drop pictures here"), pick, cam),
+    webcam.box, snap.box, list,
+    el("div", { class: "row", style: "margin-top:8px" }, save, el("button", { class: "btn", type: "button", onclick: () => { close(); panel.remove(); } }, "Cancel")));
+  draw();
+  return panel;
+}
+function photosView(d, id, imported) {
+  const reload = () => showPatient(id);
+  const taken = d.documents.filter((x) => x.type === PATIENT_PHOTO && !x.replaced_by && x.pages.length);
+  const holder = el("div");
+  const canAdd = canRegister();
+  // the newest photo taken here is shown at the top of the page; so is the first imported one when none was taken
+  const older = taken.length ? imported : imported.slice(1);
+  const tile = (x) => el("figure", { class: "photo-tile" },
+    el("a", { href: "/page/" + x.pages[0].id, title: `Patient photo · ${x.date || ""}`, "data-gallery": "photos" },
+      el("img", { src: "/page/" + x.pages[0].id, alt: "Patient photo " + (x.date || ""), loading: "lazy" })),
+    el("figcaption", {}, x.date ? el("span", {}, ...both(x.date)) : el("span", { class: "muted" }, "no date"),
+      x.note ? el("div", { class: "muted" }, x.note) : null,
+      clinician() && canRegister() && !window.REMOTE ? el("button", { class: "linkish", type: "button", onclick: async () => {
+        const reason = prompt("Why remove this photo? (it is kept, only hidden)"); if (!reason) return;
+        const who = clinicUser()?.display_name || localStorage.getItem("enteredBy") || prompt("Your name");
+        const r = await api(`/api/document/${x.id}/void`, { entered_by: who, reason });
+        if (r.ok) reload(); else alert((r.data.errors || ["Could not remove"]).join("\n"));
+      } }, "Remove") : null));
+  if (!taken.length && !older.length && !d.missing_photo_count && !canAdd) return null;
+  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Photos ", el("span", { class: "muted" }, "फोटो")),
+      canAdd ? el("button", { class: "btn small", type: "button", onclick: () => holder.replaceChildren(addPhotoPanel(d, id, reload)) }, "+ Add photo") : null),
+    holder,
+    d.missing_photo_count ? el("p", { class: "muted" },
+      "Some photos are still missing from this clinic copy. Get the latest sync after the clinic PC finishes uploading.") : null,
+    taken.length ? el("div", { class: "photo-grid" }, ...taken.map(tile)) : null,
+    // imported photos: on the clinic PC each shows small; the phone copy keeps names, so it fetches a photo only when opened
+    older.length ? el("div", { class: window.REMOTE ? "row" : "photo-row" }, ...older.map((photo, i) => el("a",
+      { href: "/photo/" + photo, title: "Imported photo " + (i + 1), "data-gallery": "photos" },
+      window.REMOTE ? "Photo " + (i + 1) : el("img", { src: "/photo/" + photo + "?s=1", alt: "Photo " + (i + 1), loading: "lazy" })))) : null,
+    !taken.length && !older.length && !d.missing_photo_count ? el("div", { class: "muted" }, "No photos yet.") : null);
+}
+
 function addDocumentPanel(d, id, replaces, onDone) {
   const panel = el("div", { class: "doc-panel" });
   (async () => {
     if (!DOC_TYPES) DOC_TYPES = (await api("/api/document-types")).data || [];
     const old = replaces ? d.documents.find((x) => x.id === replaces) : null;
-    const type = el("select", { class: "i" }, el("option", { value: "" }, ""), ...DOC_TYPES.map((t) => el("option", { value: t, selected: old && old.type === t }, t)));
+    const type = el("select", { class: "i" }, el("option", { value: "" }, ""), ...DOC_TYPES.filter((t) => t !== PATIENT_PHOTO).map((t) => el("option", { value: t, selected: old && old.type === t }, t)));
     const date = dateInput(old ? old.date : "");
     const note = el("input", { class: "i", value: old ? old.note || "" : "", placeholder: "e.g. Bir Hospital, HbA1c and lipid profile" });
     const who = el("input", { class: "i", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "", readonly: Boolean(clinicUser()), placeholder: "your name" });
@@ -969,37 +1157,7 @@ function addDocumentPanel(d, id, replaces, onDone) {
       onchange: () => { const f = [...pick.files]; pick.value = ""; addFiles(f); } });
     const cam = el("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none",
       onchange: () => { const f = [...cam.files]; cam.value = ""; addFiles(f); } });
-    // Photo from phone (clinic PC): any phone on the clinic Wi-Fi scans the code and sends photos here
-    const snapBox = el("div");
-    let snapCode = null;
-    const stopSnap = () => { if (snapCode) api(`/api/snap/${snapCode}/close`, {}); snapCode = null; snapBox.replaceChildren(); };
-    async function startSnap() {
-      stopSnap();
-      const r = await api("/api/snap", { patient_key: d.patient.key });
-      if (!r.ok) return snapBox.replaceChildren(el("div", { class: "errors" }, ...(r.data.errors || ["Could not start"]).map((x) => el("div", {}, x))));
-      const code = snapCode = r.data.code;
-      const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
-      const got = el("div", { class: "muted" }, "Waiting for photos…");
-      snapBox.replaceChildren(el("div", { class: "snap" }, qr, el("div", {},
-        el("b", {}, "Scan this with the phone's camera"),
-        el("ol", { class: "muted" }, el("li", {}, "The phone must be on the clinic Wi-Fi."), el("li", {}, "Take a photo of each page, then go to the next."),
-          el("li", {}, `The photos appear below by themselves. The code closes after ${r.data.minutes} minutes.`)),
-        got, tool("Stop", "Close the code", stopSnap))));
-      let n = 0;
-      const poll = async () => {
-        if (code !== snapCode) return;
-        if (!panel.isConnected) return stopSnap();
-        const s = await api(`/api/snap/${code}?from=${n}`);
-        if (code !== snapCode) return;
-        if (s.ok) {
-          for (const b64 of s.data.pages) { n++; addFiles([new File([b64ToBlob(b64, "image/jpeg")], `phone-${n}.jpg`, { type: "image/jpeg" })]); }
-          if (n) got.textContent = `${n} photo${n > 1 ? "s" : ""} received from the phone.`;
-          if (!s.data.open) { got.textContent += " The code has closed: press Photo from phone again for more."; snapCode = null; return; }
-        }
-        setTimeout(poll, 1500);
-      };
-      poll();
-    }
+    const { box: snapBox, start: startSnap, stop: stopSnap } = phoneSnap(d, (f) => addFiles([f]), panel);
     const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
       if (pages.some((pg) => pg.busy)) return;
       save.disabled = true; save.textContent = "Saving…";
@@ -1138,7 +1296,8 @@ function sendToAbhilekhPanel(x, close) {
 
 function documentsView(d, id) {
   const reload = () => showPatient(id);
-  const current = d.documents.filter((x) => !x.replaced_by), replaced = d.documents.filter((x) => x.replaced_by);
+  const papers = d.documents.filter((x) => x.type !== PATIENT_PHOTO);  // patient photos have their own section
+  const current = papers.filter((x) => !x.replaced_by), replaced = papers.filter((x) => x.replaced_by);
   const holder = el("div");
   const canEditPaper = clinician() && canRegister();
   // R4.2: a paper goes back to the patient only from the clinic PC (it needs internet), and only when someone here asks.
@@ -1186,15 +1345,21 @@ async function showPatient(id) {
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const actions = el("div", { class: "row", style: "margin-top:10px" },
     ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null,
+    // a patient whose record came from an import: their details are corrected here, with a reason (directive 2081, §35)
+    importedPatient(p) && canRegister() && mayFill("details") ? el("a", { class: "btn", href: `#details/${id}`,
+      title: "Correct the name, phone, address and other details. The old values stay in the record." }, "Correct details") : null,
     // the clinic owner's printout layouts: this patient across all visits, as a page to print (layout-print.js)
     ...(Array.isArray(layouts) ? layouts : []).map((l) => el("a", { class: "btn", href: `#layout/${id}/${encodeURIComponent(l.name)}`,
       title: "All visits on one page, as the clinic set it out, to print or save as PDF" }, "Print · " + l.label_en)),
     // NP Core FHIR, Nepal's national format (directive 2081, §47): this patient's whole record as one file
     !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn",
       href: `/api/fhir/patient/${id}`, download: `${d.clinic_id || "patient"} NP Core FHIR.json` }, "Download as FHIR") : null);
-  const photos = (d.photos || []).filter(Number.isSafeInteger);
-  const cover = photos[0] ? el("a", { href: "/photo/" + photos[0], title: "Patient photo", "data-gallery": "photos" },
-    el("img", { class: "p-photo", src: "/photo/" + photos[0], alt: "Patient photo" })) : null;
+  const photos = (d.photos || []).filter(Number.isSafeInteger);  // photos that came with an import
+  // photos taken in Aangan, newest first; the newest is shown at the top, else the first imported one
+  const taken = (d.documents || []).filter((x) => x.type === PATIENT_PHOTO && !x.replaced_by && x.pages.length);
+  const coverUrl = taken.length ? "/page/" + taken[0].pages[0].id : photos[0] ? "/photo/" + photos[0] : null;
+  const cover = coverUrl ? el("a", { href: coverUrl, title: "Patient photo", "data-gallery": "photos" },
+    el("img", { class: "p-photo", src: coverUrl, alt: "Patient photo" })) : null;
   const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
 
   const secs = [];
@@ -1210,8 +1375,12 @@ async function showPatient(id) {
   if (sv) secs.push(sv);
   const mv = medicinesView(d.medicines, d);
   if (mv) secs.push(mv);
-  if (d.encounters.length) secs.push(el("section", {}, el("h2", {}, "Visits"),
-    ...d.encounters.map((e) => encounterView({ ...e, corrections: (d.corrections || {})[e.id] || [] }, id))));
+  const detailsRecords = d.encounters.filter((e) => e.form === "details"), visits = d.encounters.filter((e) => e.form !== "details");
+  if (detailsRecords.length) secs.push(el("section", {}, el("h2", {}, "Corrected details ", el("span", { class: "muted" }, "सच्याइएको विवरण")),
+    el("p", { class: "muted" }, "Details as imported, with every correction since. The old values are kept below, under Corrections."),
+    ...detailsRecords.map((e) => encounterView({ ...e, corrections: (d.corrections || {})[e.id] || [] }, id))));
+  if (visits.length) secs.push(el("section", {}, el("h2", {}, "Visits"),
+    ...visits.map((e) => encounterView({ ...e, corrections: (d.corrections || {})[e.id] || [] }, id))));
   if (d.labs.length) {
     const thead = el("tr", {}, el("th", {}, "Test"), ...d.dates.map((x) => el("th", {}, fmtDate(x), el("br"), el("span", { class: "bs" }, fmtBS(x)))), el("th", {}, ""));
     const rows = d.labs.map((row) => {
@@ -1235,13 +1404,8 @@ async function showPatient(id) {
         el("div", { class: "scroll" }, el("table", {}, el("thead", {}, columns), el("tbody", {}, ...rows)))));
     }
   }
-  if (photos.length > 1 || d.missing_photo_count) secs.push(el("section", {}, el("h2", {}, "Photos"),
-    d.missing_photo_count ? el("p", { class: "muted" },
-      "Some photos are still missing from this clinic copy. Get the latest sync after the clinic PC finishes uploading.") : null,
-    // on the clinic PC each photo shows small; the phone copy keeps names, so it fetches a photo only when opened
-    photos.length > 1 ? el("div", { class: window.REMOTE ? "row" : "photo-row" }, ...photos.slice(1).map((photo, i) => el("a",
-      { href: "/photo/" + photo, title: "Patient photo " + (i + 2), "data-gallery": "photos" },
-      window.REMOTE ? "Photo " + (i + 2) : el("img", { src: "/photo/" + photo + "?s=1", alt: "Photo " + (i + 2), loading: "lazy" })))) : null));
+  const pv = photosView(d, id, photos);
+  if (pv) secs.push(pv);
   secs.push(documentsView(d, id));
   if (d.docs?.length) secs.push(el("section", {}, el("h2", {}, "Earlier papers"),
     el("ul", {}, ...d.docs.map((doc) => el("li", {}, el("a", { href: "/doc/" + doc.id, "data-gallery": "earlier-papers" }, doc.name))))));
@@ -1257,12 +1421,14 @@ async function showPatient(id) {
 // ---------------- changes from a phone ----------------
 function pendingWords(x) {
   const date = x.date ? ` · ${fmtDate(x.date)}` : "";
+  if (x.path === "/api/document" && x.doc_type === PATIENT_PHOTO) return "Patient photo" + date;
   if (x.path === "/api/document") return `Paper: ${x.doc_type}, ${x.pages} page${x.pages === 1 ? "" : "s"}${date}`;
   if (/\/document\/\d+\/void$/.test(x.path)) return "Removal of a paper" + (x.reason ? ` (${x.reason})` : "");
   if (/\/encounter\/\d+\/void$/.test(x.path)) return "Removal of a visit" + (x.reason ? ` (${x.reason})` : "");
   if (/\/encounter\/\d+\/sign$/.test(x.path)) return "Signature for a visit note";
   if (/\/encounter\/\d+$/.test(x.path)) return "Correction of the visit" + (x.visit_date ? ` of ${fmtDate(x.visit_date)}` : "");
   if (x.form === "story") return "Story: a condition" + date;
+  if (x.form === "details") return "Correction of the patient's details";
   if (x.new_patient) return "New patient (first visit)" + date;
   return `New ${formLabel(x.form || "visit")}${date}`;
 }
@@ -1386,13 +1552,14 @@ function encounterView(e, pid) {
     const r = await api(`/api/encounter/${e.id}/sign`, {});
     if (r.ok) showPatient(pid); else alert((r.data.errors || ["Could not sign"]).join("\n"));
   }) : null;
+  const details = e.form === "details";  // an imported patient's corrected details: not a visit, never printed or removed
   return el("div", { class: "enc" },
     el("div", { class: "row" }, el("b", {}, ...both(e.date)), el("span", { class: "muted" },
-      `${e.form_schema?.label_en || formLabel(e.form)} · entered by ${e.entered_by}`),
-      mayFill(e.form)
-        ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, "Edit") : null,
-      el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
-      clinician() && !window.REMOTE ? voidBtn : null, sign),
+      `${details ? "Patient details" : e.form_schema?.label_en || formLabel(e.form)} · ${details ? "last changed" : "entered"} by ${e.entered_by}`),
+      mayFill(e.form) && canRegister()
+        ? el("a", { class: "btn small", href: `#edit/${pid}/${e.id}` }, details ? "Correct details" : "Edit") : null,
+      details ? null : el("a", { class: "btn small", href: `#print/${pid}/${e.id}`, title: "The visit as a page to print or save as PDF" }, "Print"),
+      clinician() && !window.REMOTE && !details ? voidBtn : null, details ? null : sign),
     e.signed_at ? el("div", { class: "muted" }, "Signed by " + e.signed_by + " · " + e.signed_at.replace("T", " ")) : null,
     correctionBox, ...pastCorrections.map(correctionLine),
     nums.length ? el("div", { class: "muted" }, nums.join(" · ")) : null,
@@ -1984,6 +2151,21 @@ function medicinesView(m) {
   return el("section", {}, el("h2", {}, "Medication history ", el("span", { class: "muted" }, "औषधीको इतिहास")), allergyLine(m), medList(m, null, true));
 }
 
+// The details form of a patient whose record came from an import opens with their details as the import wrote them.
+function importedDetailValues(p) {
+  const v = {}, mobile = (p.mobile || "").trim();
+  const phones = String(p.phones || "").split(/[,;/]/).map((x) => x.trim()).filter(Boolean);
+  const other = phones.filter((x) => x !== mobile);
+  v.mobile = mobile || other.shift() || "";
+  v.phone_other = other.join(", ");
+  v.sex = { M: "Male", F: "Female", O: "Other" }[String(p.sex || "").trim().toUpperCase()] || p.sex;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(p.dob || "")) v.dob = p.dob;
+  for (const [k, col] of [["name", "name"], ["email", "email"], ["address_text", "address"], ["profession", "profession"],
+    ["family_history", "family_history"], ["accompanied_by", "accompanied_by"], ["referred_by", "referred_by"]]) v[k] = p[col];
+  for (const k of Object.keys(v)) if (v[k] == null || v[k] === "") delete v[k];
+  return v;
+}
+const importedPatient = (p) => Boolean(p?.key) && !String(p.key).startsWith("app:");
 async function showForm(formName, { pid, eid, preview, previewHost }) {
   document.body.classList.add("patient");
   let patient = null, enc = null;
@@ -1992,6 +2174,8 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     if (!r.ok) return $("#main").replaceChildren(el("div", { class: "empty" }, "Patient not found."));
     patient = r.data;
     if (eid) { enc = patient.encounters.find((e) => String(e.id) === String(eid)); if (!enc) return $("#main").replaceChildren(el("div", { class: "empty" }, "Visit not found.")); formName = enc.form; }
+    // an imported patient's details record, once made, is corrected in place
+    else if (formName === "details") enc = patient.encounters.find((e) => e.form === "details") || null;
   }
   let form = preview || enc?.form_schema;
   if (!preview && !form?.managed) {
@@ -2004,10 +2188,11 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     return $("#main").replaceChildren(el("div", { class: "empty" },
       "Your account cannot fill in this form. The clinic owner chooses who can, in Forms."));
   const limited = !preview && registersOnly(formName);
-  const values = enc ? enc.values : {}, getters = {}, rowGetters = {};
+  const isDetails = formName === "details";  // corrected details of a patient whose record came from an import
+  const values = enc ? enc.values : isDetails && patient ? importedDetailValues(patient.patient) : {}, getters = {}, rowGetters = {};
   const fl = form.label_en && !["first_visit", "follow_up"].includes(formName) ? ` (${form.label_en})` : "";
   const isLab = formName === "lab_report";
-  const title = preview ? `Preview · ${form.label_en || "New form"}` : isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
+  const title = preview ? `Preview · ${form.label_en || "New form"}` : isDetails ? `Correct details · ${patient.patient.name}` : isLab ? `${enc ? "Edit lab report" : "Lab report"} · ${patient.patient.name}`
     : (enc ? `Edit visit · ${patient.patient.name}` : patient ? `New visit · ${patient.patient.name}` : "New patient · first visit") + fl;
   const date = dateInput(enc ? enc.date : today());
   const who = el("input", { class: "i", value: clinicUser()?.display_name || localStorage.getItem("enteredBy") || "", list: "who-list",
@@ -2019,7 +2204,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     const cs = sec.concepts.filter((c) => !HIDDEN.has(c.id) && !((c.replaced_by || c.retired) && values[c.id] == null)
       && (!limited || c.class === "Demographic" || ["identity", "id_documents", "payment", "address", "vitals"].includes(sec.set)));
     if (!cs.length) continue;
-    if (patient && !enc && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
+    if (patient && !enc && !isDetails && ["identity", "address"].includes(sec.set)) continue;  // a follow-up does not re-ask who they are
     const [en, ne] = sec.en ? [sec.en, sec.ne] : sec.set === "medicines" ? ["Medication history", "औषधीको इतिहास"] : SECTION[sec.set] || (sec.set.startsWith("panel") ? [sec.set.replace("panel: ", "Labs · "), ""] : [null, null]);
     let body, group;
     const fields = new Map();
@@ -2083,7 +2268,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       if (!managed.find((section) => section.section.set === k)?.card.hidden) payload.rows[k] = g();
     }
     if (patient && !enc) payload.patient_key = patient.patient.key;
-    if (enc) {  // directive 2081, §35: a saved visit is corrected only with a reason
+    if (enc || isDetails) {  // directive 2081, §35: a saved visit or an imported record is corrected only with a reason
       payload.correction = { kind: { [FIX_KINDS[0]]: "entry_mistake", [FIX_KINDS[1]]: "patient_details" }[fixKind.value] || "",
         reason: fixReason.value.trim(), evidence: fixEvidence.value.trim() };
     }
@@ -2117,10 +2302,11 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     el("span", { class: "ne" }, "बिरामीले देखाएको प्रमाण"), fixEvidence);
   fixKind.addEventListener("change", () => { evidenceLabel.hidden = fixKind.value !== FIX_KINDS[1]; });
   const owner = !clinicUser() || clinicUser().role === "owner";
-  const fixBox = enc && !preview ? el("section", { class: "correction-box" },
-    el("h2", {}, "Why is this saved visit changed? ", el("span", { class: "muted ne" }, "यो भेट किन सच्याउने?")),
+  const fixBox = (enc || isDetails) && !preview ? el("section", { class: "correction-box" },
+    isDetails ? el("h2", {}, "Why are these details corrected? ", el("span", { class: "muted ne" }, "यो विवरण किन सच्याउने?"))
+      : el("h2", {}, "Why is this saved visit changed? ", el("span", { class: "muted ne" }, "यो भेट किन सच्याउने?")),
     el("p", { class: "muted" }, owner ? "Your correction is made at once and kept with its reason. The old values stay in the record."
-      : "Your correction goes to the clinic owner. The visit stays as it was until the owner approves it."),
+      : `Your correction goes to the clinic owner. The ${isDetails ? "details stay" : "visit stays"} as it was until the owner approves it.`),
     fixKind,
     el("label", { class: "f" }, el("span", {}, "Reason"), el("span", { class: "ne" }, "कारण"), fixReason),
     evidenceLabel) : null;
@@ -2156,7 +2342,8 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
     errors,
     ninNote,
     el("section", {}, el("div", { class: "grid" },
-      el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : "Visit date"), el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : "मिति"), date),
+      el("label", { class: "f" }, el("span", {}, isLab ? "Report date" : isDetails ? "Date of the correction" : "Visit date"),
+        el("span", { class: "ne" }, isLab ? "रिपोर्टको मिति" : isDetails ? "सच्याएको मिति" : "मिति"), date),
       el("label", { class: "f" }, el("span", {}, "Entered by"), el("span", { class: "ne" }, "प्रविष्ट गर्ने"), who, whoList))),
     formBody,
     fixBox,

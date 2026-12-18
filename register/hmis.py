@@ -49,7 +49,7 @@ AGE_GROUPS = ("0 - 9 Years", "10 - 14 Years", "15 - 19 Years", "20 - 59 Years", 
 UNKNOWN_AGE = "Age not known"
 SEXES = ("Female", "Male", "Other")
 UNKNOWN_SEX = "Sex not recorded"
-NOT_VISITS = ("story", "lab_report")
+NOT_VISITS = ("story", "lab_report", "details")
 DICTIONARY = os.path.join(os.path.dirname(__file__), "dictionary")
 EMERGENCY = "emergency"  # the form setting for the emergency service register (HMIS 8.3); "" is outpatient
 # The three monthly reporting forms, 2082/83 edition. "emergency": whether page 1 has the Emergency Services table.

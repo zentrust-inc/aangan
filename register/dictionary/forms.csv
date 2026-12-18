@@ -39,3 +39,9 @@ lab_report,8,thyroid
 lab_report,9,blood count
 lab_report,10,vitamins
 story,1,conditions
+details,1,identity
+details,2,address
+details,3,profession
+details,4,referred_by
+details,5,accompanied_by
+details,6,family_history

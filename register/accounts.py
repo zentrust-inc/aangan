@@ -245,6 +245,9 @@ def can_save(con, actor, path, body):
     if role not in dic.ACCESS_ROLES:
         return False
     parts = path.strip("/").split("/")
+    if parts == ["api", "document"] and role == "staff":
+        from .documents import PHOTO
+        return body.get("doc_type") == PHOTO  # staff at the desk may add a patient's photo, not their papers
     if parts[1] != "encounter" or len(parts) > 3:
         return role == "doctor"  # documents, and withdrawing a visit
     form = body.get("form")

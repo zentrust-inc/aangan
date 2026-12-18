@@ -394,6 +394,9 @@ ENTRY_FIELDS = ("medicine", "symptom", "diagnosis", "visit note", "document", "a
                 "clinic number", "National ID", "Health ID", "ID number")
 
 
+NOT_VISITS = ("story", "details")  # records kept as encounters that are not visits to the clinic
+
+
 def imported(key: str) -> bool:
     """A patient carried over from the clinic's Excel workbooks: their name and details live in the patients row
     the import wrote, not in typed visits. Patients registered in Aangan have keys app:<n>."""
@@ -433,8 +436,9 @@ def materialize(con: sqlite3.Connection, key: str) -> int | None:
 
 
 def _materialize_imported(con: sqlite3.Connection, key: str) -> int | None:
-    """A visit or paper added in Aangan for a patient carried over from Excel. Their details and earlier visits stay
-    as the import wrote them; only what was typed or added in Aangan is made again, so the new visit counts."""
+    """A visit or paper added in Aangan for a patient carried over from an import. Their earlier visits stay as the import
+    wrote them; only what was typed or added in Aangan is made again, so the new visit counts. Their details (name,
+    phone, address...) stay as the import wrote them too, except those corrected in Aangan (details_overlay)."""
     p = con.execute("SELECT id FROM patients WHERE key=?", (key,)).fetchone()
     if not p:
         return None
@@ -442,7 +446,105 @@ def _materialize_imported(con: sqlite3.Connection, key: str) -> int | None:
     con.execute("DELETE FROM observations WHERE patient_id=? AND source_id=-1", (pid,))
     con.execute(f"DELETE FROM search WHERE patient_id=? AND field IN ({','.join('?' * len(ENTRY_FIELDS))})",
                 (pid, *ENTRY_FIELDS))
+    _apply_details(con, key, pid)
     return _derive(con, key, pid, _latest(con, key), dic.concepts(), identity=False)
+
+
+# ---------------------------------------------------------------- corrected details of an imported patient
+# A patient whose record came from an import has their name, phones, address and other details only in the patients
+# row the import wrote. Those are corrected in Aangan like any saved record (directive 2081, §35): through a
+# "details" record holding the details as the import gave them, which is then corrected with a kind and a reason,
+# by the owner at once or by anyone else with the owner's approval (corrections.py). The patients row is made again
+# from it, so the import's own tables and files are never changed, and every old value stays in the record.
+DETAILS_FORM = "details"
+# patients column <- the concept that corrects it; phones and address are made from several (see details_overlay)
+DETAIL_COLUMNS = {"name": "name", "mobile": "mobile", "dob": "dob", "sex": "sex", "email": "email",
+                  "profession": "profession", "family_history": "family_history",
+                  "accompanied_by": "accompanied_by", "referred_by": "referred_by"}
+ADDRESS_CONCEPTS = ("tole", "municipality", "ward", "district", "province", "address_text")
+IMPORTED_BY = "Imported record"
+
+
+def details_encounter(con: sqlite3.Connection, key: str):
+    return con.execute("SELECT * FROM encounters WHERE patient_key=? AND form=? AND voided=0 ORDER BY id LIMIT 1",
+                       (key, DETAILS_FORM)).fetchone()
+
+
+def _phones(text) -> list[str]:
+    return [x.strip() for x in re.split(r"[,;/]", str(text or "")) if x.strip()]
+
+
+def details_baseline(con: sqlite3.Connection, key: str) -> int | None:
+    """The details record of an imported patient, made the first time one of their details is corrected: the
+    details as the import gave them, entered by "Imported record". Returns its encounter id."""
+    have = details_encounter(con, key)
+    if have:
+        return have["id"]
+    p = con.execute("SELECT * FROM patients WHERE key=?", (key,)).fetchone()
+    if not p or not imported(key):
+        return None
+    sex = {"M": "Male", "F": "Female", "O": "Other"}.get(str(p["sex"] or "").strip().upper(), p["sex"])
+    mobile = (p["mobile"] or "").strip()
+    other = [x for x in _phones(p["phones"]) if x != mobile]
+    if not mobile and other:
+        mobile = other.pop(0)
+    raw = {"name": p["name"], "mobile": mobile, "phone_other": ", ".join(other), "dob": p["dob"], "sex": sex,
+           "email": p["email"], "address_text": p["address"], "profession": p["profession"],
+           "family_history": p["family_history"], "accompanied_by": p["accompanied_by"], "referred_by": p["referred_by"]}
+    ts = _now()
+    eid = con.execute("INSERT INTO encounters(patient_key, form, date, entered_by, created_at, form_version) "
+                      "VALUES (?,?,?,?,?,?)", (key, DETAILS_FORM, dt.date.today().isoformat(), IMPORTED_BY, ts, 0)).lastrowid
+    for cid, v in raw.items():
+        if v is None or not str(v).strip():
+            continue
+        clean, err = dic.validate(cid, str(v).strip())
+        if err or clean in (None, ""):
+            continue  # a value the form cannot hold (e.g. a date of birth not written as a date) stays as imported
+        _insert(con, eid, cid, 0, clean, IMPORTED_BY, ts)
+    return eid
+
+
+def details_overlay(con: sqlite3.Connection, key: str) -> dict:
+    """The patients columns the details record decides: a column is taken from it once any of its values was
+    recorded there (and so may since be corrected or cleared); every other column keeps what the import wrote."""
+    enc = details_encounter(con, key)
+    if not enc:
+        return {}
+    ever = {r[0] for r in con.execute("SELECT DISTINCT concept FROM entries WHERE encounter_id=?", (enc["id"],))}
+    now = {r["concept"]: r["value"] for r in con.execute(
+        "SELECT concept, value FROM entries WHERE encounter_id=? AND voided=0 AND row=0 ORDER BY id", (enc["id"],))}
+    out = {col: now.get(cid) or None for col, cid in DETAIL_COLUMNS.items() if cid in ever}
+    if ever & {"mobile", "phone_other"}:
+        out["phones"] = ", ".join(x for x in (now.get("mobile"), now.get("phone_other")) if x) or None
+    if ever & set(ADDRESS_CONCEPTS):
+        muni, ward = now.get("municipality"), now.get("ward")
+        if muni and ward:
+            muni = f"{muni}-{str(ward).removesuffix('.0')}"
+        out["address"] = ", ".join(x for x in (now.get("tole"), muni, now.get("district"), now.get("address_text")) if x) or None
+    return out
+
+
+IDENTITY_SEARCH = ("name", "phone", "address", "email", "profession", "referred_by", "accompanied_by", "dob")
+
+
+def _apply_details(con: sqlite3.Connection, key: str, pid: int) -> None:
+    fields = details_overlay(con, key)
+    if not fields:
+        return
+    con.execute(f"UPDATE patients SET {', '.join(k + '=?' for k in fields)} WHERE id=?", (*fields.values(), pid))
+    p = con.execute("SELECT * FROM patients WHERE id=?", (pid,)).fetchone()
+    # the corrected details are found by search in place of the imported ones
+    con.execute(f"DELETE FROM search WHERE patient_id=? AND field IN ({','.join('?' * len(IDENTITY_SEARCH))})",
+                (pid, *IDENTITY_SEARCH))
+    rows = []
+    for fld, value, weight in [("name", p["name"], 10), *(("phone", x, 10) for x in _phones(p["phones"])),
+                               ("address", p["address"], 5), ("email", p["email"], 3), ("profession", p["profession"], 3),
+                               ("referred_by", p["referred_by"], 5), ("accompanied_by", p["accompanied_by"], 5),
+                               ("dob", p["dob"], 3)]:
+        if value and str(value).strip():
+            text = str(value).strip()
+            rows.append((pid, fld, text, weight, roman_text(text), skeleton_text(text)))
+    con.executemany("INSERT INTO search(patient_id, field, display, weight, raw, skel) VALUES (?,?,?,?,?,?)", rows)
 
 
 def refresh_imported(con: sqlite3.Connection) -> int:
@@ -490,7 +592,7 @@ def _derive(con, key, pid, latest, cs, identity: bool) -> int:
     dates = set()
     lab_last: dict[str, tuple[str, float]] = {}  # the latest typed value of each lab test, for the Lab test tab
     for enc in con.execute("SELECT id, date, form FROM encounters WHERE patient_key=? AND voided=0", (key,)):
-        if enc["form"] != "story":  # a correction to the Story so far box is not a visit
+        if enc["form"] not in NOT_VISITS:  # the Story so far box and corrected details are not visits
             dates.add(enc["date"])
         ents = con.execute("SELECT concept, row, value, value_num FROM entries WHERE encounter_id=? AND voided=0",
                            (enc["id"],)).fetchall()

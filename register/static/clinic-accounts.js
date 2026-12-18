@@ -10,7 +10,7 @@ const canRegister = () => !clinicSession?.copy_read_only && clinicUser()?.role !
 const staffAccount = () => clinicUser()?.role === "staff";
 // Whether the signed-in role may record visits with this form. The owner chooses per form, in Forms; the server holds
 // the same rule and has the last word. A form not in the list (taken out of use) keeps the usual default.
-const STAFF_FORMS = ["vitals_only", "lab_report"];
+const STAFF_FORMS = ["vitals_only", "lab_report", "details"];
 function mayFill(name) {
   if (clinicSession?.copy_read_only) return false;
   const user = clinicUser();

@@ -22,6 +22,8 @@ def apply(con: sqlite3.Connection, path: str, body: dict, docs_dir: str | None, 
         if not accounts.can_save(con, actor, path, body):
             return {"errors": ["Your role cannot make this change."]}
         body = {**body, "entered_by": accounts.name(actor)}
+    if parts == ["api", "encounter"] and body.get("form") == entries.DETAILS_FORM:
+        return correct_details(con, body, actor)
     if parts == ["api", "encounter"]:
         return entries.save(con, body, actor=actor)
     # A saved visit is changed or removed only as a correction (directive 2081, §35): with a kind and a reason, and
@@ -47,6 +49,25 @@ def apply(con: sqlite3.Connection, path: str, body: dict, docs_dir: str | None, 
             con.commit()
         return res
     return None
+
+
+def correct_details(con: sqlite3.Connection, body: dict, actor=None) -> dict:
+    """The first correction to the details of a patient whose record came from an import. Their details record is
+    made from the import (entries.details_baseline), then corrected like any saved record: with a kind and a reason,
+    at once by the owner, otherwise waiting for the owner's approval. Later corrections edit that record."""
+    key = body.get("patient_key") or ""
+    if not con.execute("SELECT 1 FROM patients WHERE key=?", (key,)).fetchone():
+        return {"errors": ["patient not found"]}
+    if not entries.imported(key):
+        return {"errors": ["This patient was registered in Aangan: correct their details on their first visit."]}
+    info, err = corrections.check(body)
+    if err:  # checked before the details record is made, so a correction without a reason leaves nothing behind
+        return {"errors": [err]}
+    made = entries.details_encounter(con, key) is None
+    eid = entries.details_baseline(con, key)
+    if made:
+        accounts.audit(con, actor, "patient.details_record", eid, "details as imported, kept before a correction")
+    return corrections.request(con, eid, "edit", body, actor, lambda b: carry_out(con, "edit", eid, b, actor))
 
 
 def carry_out(con: sqlite3.Connection, action: str, encounter_id: int, body: dict, actor=None) -> dict:
