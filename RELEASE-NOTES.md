@@ -1,3 +1,31 @@
+# Aangan v1.2.5
+
+An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.5`) before it starts.
+
+New in this release, so the clinic PC has what the phone site (clinic.abhilekh.org) already has:
+
+- **Send a paper to the patient's Abhilekh.** On the patient's page, under **Papers**, click **Send to the patient's
+  Abhilekh**, then **Make the QR**. The patient scans it with their phone and finds the paper under **Waiting for
+  you**; it joins their record only if they choose **Add to my papers**. The paper is locked with a new key that is
+  only in the QR, and Abhilekh keeps it for 24 hours at most. Nothing in the clinic record changes.
+- **Check in with Abhilekh at the desk.** Next to the search box, click **QR**, then **Make the QR**. The patient
+  scans it, picks the papers to show and confirms on their own phone. Their name appears on the desk screen, and on
+  the patient's page the Abhilekh share is already filled in for a doctor or owner to open. The QR runs out after
+  10 minutes; the share lasts 15 minutes.
+- **Correct an imported patient's details.** For a patient whose record came from an earlier register,
+  **Correct details** on their page opens the name, phones, address and other details as they were imported. Choose
+  why, write the reason and save. The owner's correction is made at once; a doctor's or staff member's waits for the
+  owner. The old values stay in the record, and the imported files are never changed.
+- **Many dated photos of a patient.** Under **Photos**, click **+ Add photo**: **Choose files**, **Webcam** or
+  **Photo from phone** on the PC. Each photo keeps its own date, the newest shows at the top, and **Remove** hides a
+  photo with a reason. Staff may add photos.
+- Four new help pages, in Nepali and English, show each of these.
+
+The two Abhilekh steps need internet only at the moment someone clicks **Make the QR**; the rest of Aangan works
+offline as before. On phones and in the demo these two buttons stay hidden, because they need the clinic PC.
+
+This changes only the clinic PC. Phones and notebooks need nothing new.
+
 # Aangan v1.2.4
 
 An update keeps your data folder; Aangan copies the register (`register.db.before-v1.2.4`) before it starts.
