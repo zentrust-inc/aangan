@@ -18,7 +18,7 @@ from html import escape
 import secrets
 import shutil
 
-from . import abhilekh_return, abhilekh_share, accounts, bs, builder, hmis, layouts, plugins
+from . import abhilekh_checkin, abhilekh_return, abhilekh_share, accounts, bs, builder, hmis, layouts, plugins
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -437,6 +437,25 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             except ValueError as exc:
                 return self._json({"errors": [str(exc)]}, 400)
 
+        def _checkin(self, body):
+            """R4.3: QR check-in at the desk. Make the QR, then ask whether the patient shared (abhilekh_checkin)."""
+            parts = ["api", "checkin"]
+            with lock:
+                actor, allowed = self._authorize(parts)
+                if not allowed:
+                    return
+                if actor and actor["role"] not in {"owner", "doctor", "staff"}:
+                    return self._json({"errors": ["A read-only account cannot check patients in."]}, 403)
+            action = body.get("action")
+            try:
+                if action == "start":
+                    return self._json(abhilekh_checkin.start(con, actor, guard=lock))
+                if action == "status":
+                    return self._json(abhilekh_checkin.status(con, actor, body.get("id"), guard=lock))
+            except ValueError as exc:
+                return self._json({"errors": [str(exc)]}, 400)
+            return self._json({"errors": ["Choose how to check in."]}, 400)
+
         def do_GET(self):
             # refuse requests that did not come to the loopback address (DNS-rebinding guard)
             host = (self.headers.get("Host") or "").split(":")[0]
@@ -690,6 +709,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
             if parts == ["api", "abhilekh-share"]:
                 return self._abhilekh(body)
+            if parts == ["api", "checkin"]:
+                return self._checkin(body)
             if len(parts) == 4 and parts[:2] == ["api", "document"] and parts[3] == "abhilekh" and parts[2].isdigit():
                 return self._abhilekh_return(parts, int(parts[2]))
             with lock:

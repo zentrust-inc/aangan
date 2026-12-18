@@ -108,6 +108,7 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
   .plus { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
           color: var(--accent); font-size: 26px; line-height: 1; cursor: pointer; flex: none; }
   .plus:hover, .btn:hover { border-color: var(--accent); }
+  .plus.checkin { font-size: 14px; font-weight: 700; letter-spacing: .5px; }
   .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
   body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
   body.patient .tabs, body:not(.has-q) .tabs { display: none !important; }
@@ -440,6 +441,7 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
       <input id="q" aria-label="Search the register" type="search" autocomplete="off" spellcheck="false" autofocus
              placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
       <button class="plus" id="plus" title="New patient (first visit)" aria-label="New patient">+</button>
+      <button class="plus checkin" id="checkin" hidden title="Check in with Abhilekh · अभिलेखबाट चेक इन" aria-label="Check in with Abhilekh">QR</button>
     </div>
     <div class="tabs" id="tabs"></div>
     <div class="hint" id="hint"></div>
@@ -792,6 +794,9 @@ document.addEventListener("click", (e) => {
   openViewer(href, viewerTitle(a), [...set.values()]);
 }, true);
 $("#plus").addEventListener("click", () => { location.hash = "new"; });
+// R4.3: check-in with Abhilekh, from the clinic PC only (it needs internet), for anyone who can register patients.
+const canCheckIn = () => !window.REMOTE && !window.DEMO && canRegister();
+$("#checkin").addEventListener("click", () => { location.hash = "checkin"; });
 window.addEventListener("hashchange", route);
 
 async function route() {
@@ -800,6 +805,7 @@ async function route() {
   await bsReady;
   const h = location.hash.slice(1);
   screenHelp(h);
+  $("#checkin").hidden = !canCheckIn();
   if (document.body.dataset.lang !== "both") setLang("both");
   document.body.classList.remove("patient", "printing", "first-day", "help-screen");
   document.body.classList.toggle("has-q", h.startsWith("s/"));
@@ -814,6 +820,7 @@ async function route() {
   if (h === "sync") return clinicOwner() ? showSync() : location.replace("#");
   if (h === "reports" || h.startsWith("reports/")) return clinician() ? showReports(h.slice(8)) : location.replace("#");
   if (h === "pending") return showPending();
+  if (h === "checkin") return canCheckIn() ? showCheckin() : location.replace("#");
   if (h === "new") return canRegister() ? pickNewForm() : location.replace("#");
   if (h.startsWith("new/")) return canRegister() ? showForm(h.slice(4), {}) : location.replace("#");
   if (h.startsWith("visit/")) { const [, pid, f] = h.split("/"); return canRegister() ? showForm(f || "follow_up", { pid }) : location.replace("#"); }
@@ -1041,6 +1048,71 @@ function addDocumentPanel(d, id, replaces, onDone) {
 /* R4.2: offer one paper to the patient's own Abhilekh. Aangan locks it with a new key that is only in this QR, and
    leaves the locked copy at Abhilekh for 24 hours. The patient scans the QR and chooses "Add to my papers" or "Not mine".
    Nothing in the clinic record changes. */
+// R4.3 QR check-in. The desk makes a QR; the patient scans it, picks papers on their own phone and confirms. The desk
+// then sees the name the patient typed and opens the share in the patient's page. It asks Abhilekh only while this
+// screen is open, every few seconds, and stops when the patient answers or the QR runs out (10 minutes).
+let checkinRun = 0;
+const CHECKIN_SHARE = "aangan.checkinShare";
+function takeCheckinShare() {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(CHECKIN_SHARE) || "null");
+    if (x && typeof x.url === "string" && Date.now() < Date.parse(x.expires)) return x;
+  } catch {}
+  sessionStorage.removeItem(CHECKIN_SHARE);
+  return null;
+}
+function showCheckin() {
+  document.body.classList.add("patient");
+  const run = ++checkinRun;
+  const box = el("section", { class: "snap stack" });
+  const status = el("p", { class: "muted", role: "status" });
+  const live = () => run === checkinRun && location.hash === "#checkin" && box.isConnected;
+  const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const again = () => el("button", { class: "btn small", type: "button", onclick: showCheckin }, "New check-in · नयाँ चेक इन");
+  const make = el("button", { class: "btn", type: "button", onclick: async () => {
+    make.disabled = true; status.textContent = "Asking Abhilekh for a check-in QR…";
+    const r = await api("/api/checkin", { action: "start" });
+    if (!live()) return;
+    if (!r.ok) { make.disabled = false; status.textContent = (r.data.errors || ["Could not make the QR."]).join(" "); return; }
+    const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
+    const until = Date.parse(r.data.expires_at) || Date.now() + r.data.wait_seconds * 1000;
+    status.textContent = "Waiting for the patient · बिरामीको प्रतीक्षा गर्दै";
+    box.replaceChildren(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"), qr,
+      el("ol", {},
+        el("li", {}, "The patient scans this QR with their phone camera. · बिरामीले आफ्नो फोनको क्यामेराले यो QR स्क्यान गर्नुहोस्।"),
+        el("li", {}, "They see this clinic's name, pick the papers to show and confirm. · उहाँले यो क्लिनिकको नाम देख्नुहुन्छ, देखाउने कागजात छानेर पुष्टि गर्नुहुन्छ।"),
+        el("li", {}, "Their name and the share appear here. · उहाँको नाम र साझा यहाँ देखिन्छ।")),
+      el("p", { class: "muted" }, "Works for 10 minutes, for one phone · १० मिनेटसम्म, एउटा फोनमा मात्र"), status);
+    const ask = async () => {
+      if (!live()) return;
+      if (Date.now() > until + 5000) { box.replaceChildren(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"), el("p", {}, "The QR ran out. Make a new QR. · QR को समय सकियो। नयाँ QR बनाउनुहोस्।"), again()); return; }
+      const a = await api("/api/checkin", { action: "status", id: r.data.id });
+      if (!live()) return;
+      if (!a.ok) { status.textContent = (a.data.errors || ["Could not reach Abhilekh."]).join(" "); return setTimeout(ask, 5000); }
+      const st = a.data.state;
+      if (st === "waiting") return setTimeout(ask, document.hidden ? 8000 : 3000);
+      if (st === "declined") return box.replaceChildren(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"), el("p", {}, "The patient chose Not now. Nothing was shared. · बिरामीले अहिले होइन छान्नुभयो। केही साझा गरिएन।"), again());
+      if (st === "ended" || st === "stopped") return box.replaceChildren(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"),
+        el("p", {}, st === "stopped" ? "The patient stopped the share. · बिरामीले साझा रोक्नुभयो।" : "The QR ran out. Make a new QR. · QR को समय सकियो। नयाँ QR बनाउनुहोस्।"), again());
+      const name = a.data.name || "";
+      sessionStorage.setItem(CHECKIN_SHARE, JSON.stringify({ url: a.data.share_url, expires: a.data.share_expires, name }));
+      box.replaceChildren(el("h2", {}, "Checked in · चेक इन भयो"),
+        el("p", {}, el("b", {}, name || "The patient (no name given)"), ` shared papers until ${time(a.data.share_expires)}. · ${time(a.data.share_expires)} सम्म कागजात साझा गर्नुभयो।`),
+        el("p", { class: "muted" }, "Find the patient, or register them, then open their page. The share is ready in Open an Abhilekh share for a doctor or owner. · बिरामी खोज्नुहोस् वा दर्ता गर्नुहोस्, अनि पाना खोल्नुहोस्। डाक्टर वा मालिकका लागि साझा तयार छ।"),
+        el("div", { class: "row" },
+          name ? el("button", { class: "btn", type: "button", onclick: () => { $("#q").value = name; go(); } }, "Find in the register · दर्तामा खोज्नुहोस्") : null,
+          canRegister() ? el("button", { class: "btn small", type: "button", onclick: () => { location.hash = "new"; } }, "+ New patient") : null,
+          again()));
+    };
+    setTimeout(ask, 3000);
+  } }, "Make the QR · QR बनाउनुहोस्");
+  box.append(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"),
+    el("p", {}, "The patient scans a QR with their own phone and chooses which papers this clinic may see, for 15 minutes. Needs internet."),
+    el("p", { class: "muted" }, "बिरामीले आफ्नै फोनले QR स्क्यान गरी यो क्लिनिकले १५ मिनेट हेर्न पाउने कागजात छान्नुहुन्छ। इन्टरनेट चाहिन्छ।"),
+    el("div", { class: "row" }, make), status);
+  $("#main").replaceChildren(box);
+}
+
 function sendToAbhilekhPanel(x, close) {
   const box = el("div", { class: "snap stack" });
   const status = el("p", { class: "muted", role: "status" });

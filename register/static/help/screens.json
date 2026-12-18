@@ -10,6 +10,10 @@
       "ne": "नाम, फोन वा क्लिनिक नम्बरबाट बिरामी खोज्नुहोस्। अभिलेख हेर्न खोजीको नतिजा खोल्नुहोस्।",
       "en": "Find a patient by name, phone or clinic number. Open a result to see the register entry."
     },
+    "checkin": {
+      "ne": "बिरामीले आफ्नो फोनले QR स्क्यान गरी यो क्लिनिकले हेर्ने कागजात छान्नुहुन्छ। उहाँको नाम र साझा यहाँ देखिन्छ।",
+      "en": "The patient scans the QR with their phone and picks the papers this clinic may see. Their name and the share appear here."
+    },
     "p": {
       "ne": "बिरामीको पानामा पहिलेका भेट र कागजात खोज्नुहोस्। लेखिएको विवरण हेर्न भेट खोल्नुहोस्।",
       "en": "Use the patient page to find visits and papers already in the register. Open a visit to see what was recorded."

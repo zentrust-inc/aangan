@@ -40,6 +40,13 @@ function abhilekhSharePanel(patient, id, clinicNumber) {
   const panel = el("details", {}, el("summary", {}, el("b", {}, "Open an Abhilekh share · अभिलेखबाट साझा गरिएको खोल्नुहोस्")));
   const button = (label, action) => el("button", { class: "btn small", type: "button", onclick: action }, label);
   let version = 0, timer, camera;
+  // R4.3: a share from a check-in at the desk is ready here, for the doctor to open.
+  const fromDesk = typeof takeCheckinShare === "function" ? takeCheckinShare() : null;
+  if (fromDesk) {
+    url.value = fromDesk.url;
+    panel.open = true;
+    feedback.textContent = "From the check-in at the desk" + (fromDesk.name ? " (" + fromDesk.name + ")" : "") + ". Check it is this patient, then open it.";
+  }
 
   function clearShare() {
     clearTimeout(timer);
@@ -89,6 +96,7 @@ function abhilekhSharePanel(patient, id, clinicNumber) {
       if (!r.ok) { feedback.textContent = errors(r); return; }
       const share = r.data;
       url.value = "";
+      if (fromDesk && share.open_url === fromDesk.url) sessionStorage.removeItem("aangan.checkinShare"); // opened: it does not follow to other pages
       feedback.textContent = "";
       const original = el("a", { class: "btn small", href: share.open_url, target: "_blank", rel: "noopener noreferrer" }, "Open the original share in Abhilekh");
       live.replaceChildren(el("h3", {}, ABHILEKH_SOURCE),
