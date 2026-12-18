@@ -18,7 +18,7 @@ from html import escape
 import secrets
 import shutil
 
-from . import abhilekh_share, accounts, bs, builder, hmis, layouts, plugins
+from . import abhilekh_return, abhilekh_share, accounts, bs, builder, hmis, layouts, plugins
 from . import db as dbm
 from . import dictionary as dic
 from . import documents
@@ -422,6 +422,21 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
                 return self._json({"errors": [str(exc)]}, 400)
             return self._json(share)
 
+        def _abhilekh_return(self, parts, doc_id):
+            """R4.2: offer a paper the clinic keeps to the patient's own Abhilekh, as a QR they scan (abhilekh_return)."""
+            with lock:
+                actor, allowed = self._authorize(parts)
+                if not allowed:
+                    return
+                if actor and actor["role"] not in {"owner", "doctor", "staff"}:
+                    return self._json({"errors": ["A read-only account cannot send papers."]}, 403)
+                if not docs_dir:
+                    return self._json({"errors": ["Papers are kept on the clinic PC only."]}, 400)
+            try:
+                return self._json(abhilekh_return.send(con, docs_dir, doc_id, actor, guard=lock))
+            except ValueError as exc:
+                return self._json({"errors": [str(exc)]}, 400)
+
         def do_GET(self):
             # refuse requests that did not come to the loopback address (DNS-rebinding guard)
             host = (self.headers.get("Host") or "").split(":")[0]
@@ -675,6 +690,8 @@ def make_handler(con: sqlite3.Connection, lock: threading.Lock, docs_dir: str | 
             parts = [p for p in urllib.parse.urlparse(self.path).path.split("/") if p]
             if parts == ["api", "abhilekh-share"]:
                 return self._abhilekh(body)
+            if len(parts) == 4 and parts[:2] == ["api", "document"] and parts[3] == "abhilekh" and parts[2].isdigit():
+                return self._abhilekh_return(parts, int(parts[2]))
             with lock:
                 if parts == ["api", "display-preferences"] and data_dir:
                     try:
