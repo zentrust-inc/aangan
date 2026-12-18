@@ -34,9 +34,9 @@ MAX_LISTED = 1000  # rows sent to the screen; the download has them all
 MAX_MONTHS = 36    # a longer period is counted by BS year
 
 _SNAPSHOT = {
-    "encounters": "SELECT id, patient_key, form, date, voided FROM encounters WHERE voided=0 AND form!='story'",
+    "encounters": "SELECT id, patient_key, form, date, voided FROM encounters WHERE voided=0 AND form NOT IN ('story','details')",
     "entries": "SELECT e.id,e.encounter_id,e.concept,e.value,e.value_num,e.row,e.voided FROM entries e "
-               "JOIN encounters v ON v.id=e.encounter_id WHERE e.voided=0 AND v.voided=0 AND v.form!='story'",
+               "JOIN encounters v ON v.id=e.encounter_id WHERE e.voided=0 AND v.voided=0 AND v.form NOT IN ('story','details')",
     "patients": "SELECT id,key,name,sex,mobile,dob FROM patients",
     "registry": "SELECT key,clinic_id FROM registry",
 }
@@ -70,7 +70,7 @@ def _kind(c: dict | None) -> str | None:
 
 def _visits(con: sqlite3.Connection):
     """Every visit and typed lab report in use, oldest first. The Story box is a note about the patient, not a visit."""
-    return con.execute("SELECT id, patient_key, form, date FROM encounters WHERE voided=0 AND form != 'story' "
+    return con.execute("SELECT id, patient_key, form, date FROM encounters WHERE voided=0 AND form NOT IN ('story','details') "
                        "ORDER BY date, id").fetchall()
 
 
@@ -79,7 +79,7 @@ def questions(con: sqlite3.Connection) -> list[dict]:
     cs = dic.concepts()
     used = [r[0] for r in con.execute(
         "SELECT DISTINCT e.concept FROM entries e JOIN encounters enc ON enc.id=e.encounter_id "
-        "WHERE e.voided=0 AND enc.voided=0 AND enc.form != 'story'")]
+        "WHERE e.voided=0 AND enc.voided=0 AND enc.form NOT IN ('story','details')")]
     out = []
     for cid in used:
         c = cs.get(cid)
@@ -282,7 +282,7 @@ def run(con: sqlite3.Connection, req: dict, limit: int | None = MAX_LISTED, *, i
         for r in con.execute(
                 f"SELECT enc.patient_key, enc.date, e.concept, e.value, e.value_num{code_fields} FROM entries e "
                 "JOIN encounters enc ON enc.id=e.encounter_id "
-                f"WHERE e.voided=0 AND enc.voided=0 AND enc.form != 'story' AND enc.date <= ? AND e.concept IN ({marks}) "
+                f"WHERE e.voided=0 AND enc.voided=0 AND enc.form NOT IN ('story','details') AND enc.date <= ? AND e.concept IN ({marks}) "
                 "ORDER BY enc.date DESC, enc.id DESC, e.row DESC, e.id DESC", (to, *wanted)):
             key, concept = r["patient_key"], r["concept"]
             if key not in seen:

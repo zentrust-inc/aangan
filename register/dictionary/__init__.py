@@ -92,13 +92,16 @@ SECTION_LABELS = {
 # The names first_visit and follow_up stay as they were so saved visits keep pointing at the right form.
 BASE_FORMS = {"first_visit": ("New patient", "नयाँ बिरामी", "first"), "follow_up": ("Follow-up visit", "फलो-अप भेट", "visit"),
               "vitals_only": ("Vitals only", "उचाई, तौल, रक्तचाप मात्र", "visit")}
-INTERNAL_FORMS = {"lab_report", "story"}  # filled by the app itself, never shown in the Forms screen
+INTERNAL_FORMS = {"lab_report", "story", "details"}  # filled by the app itself, never shown in the Forms screen
+# "details" holds corrections to the name, phone, address and other details of a patient whose record came from an
+# import (an earlier register or another program). It is not a visit; see entries.details_overlay.
+INTERNAL_LABELS = {"details": ("Patient details", "बिरामीको विवरण")}
 
 # Who may fill in a form, besides the owner (always) and read-only accounts (never). Set per form in the Forms screen
 # and kept in its published version; a form saved before that setting existed gets this default, which is how the app
 # behaved before: doctors fill every form, staff only Vitals and lab reports.
 ACCESS_ROLES = ("doctor", "staff")
-STAFF_FORMS = {"vitals_only", "lab_report"}
+STAFF_FORMS = {"vitals_only", "lab_report", "details"}
 
 
 def default_access(name: str) -> dict:
@@ -127,7 +130,10 @@ def form_info(name: str) -> dict | None:
     base = _base_form_items(name)
     if not o and not base:
         return None
-    en, ne, kind = BASE_FORMS.get(name, (name.replace("_", " ").capitalize(), "", "internal" if name in INTERNAL_FORMS else "visit"))
+    if name in INTERNAL_LABELS:
+        en, ne, kind = *INTERNAL_LABELS[name], "internal"
+    else:
+        en, ne, kind = BASE_FORMS.get(name, (name.replace("_", " ").capitalize(), "", "internal" if name in INTERNAL_FORMS else "visit"))
     info = {"name": name, "label_en": en, "label_ne": ne, "kind": kind, "version": 0, "retired": False, "items": base,
             "service": ""}
     if o:

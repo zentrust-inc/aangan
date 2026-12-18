@@ -16,10 +16,10 @@
 "use strict";
 importScripts("/remote/lock.js", "/remote/search.js");
 
-const SHELL = "aangan-shell-34";
+const SHELL = "aangan-shell-35";
 const SHELL_FILES = ["/", "/welcome/", "/remote/", "/remote/enrol.js", "/remote/lock.js", "/remote/drive.js", "/remote/search.js",
   "/remote/bridge.js", "/remote/report-worker.js", "/remote/jsQR.js", "/clean.js", "/visit-form.js", "/visit-page.js", "/layout-print.js", "/reports.js", "/form-builder.js", "/form-editor.css", "/clinic-accounts.js", "/screen-help.js",
-  "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/send-paper-to-abhilekh.md", "/help/check-in-with-abhilekh.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/help/view-photos.md", "/help/printout-layout.md", "/help/print-layout.md", "/accessibility.css", "/display-preferences.js",
+  "/help/index.json", "/help/screens.json", "/help/first-day.json", "/help/find-patient.md", "/help/register-patient.md", "/help/record-vitals.md", "/help/add-lab-report.md", "/help/add-paper.md", "/help/send-paper-to-abhilekh.md", "/help/check-in-with-abhilekh.md", "/help/add-account.md", "/help/back-up.md", "/help/export-fhir.md", "/help/correct-visit.md", "/help/two-step.md", "/help/discharge-summary.md", "/help/add-plugin.md", "/help/hmis-sheet.md", "/help/referral-slip.md", "/help/emergency-form.md", "/help/view-photos.md", "/help/add-patient-photo.md", "/help/correct-imported-details.md", "/help/printout-layout.md", "/help/print-layout.md", "/accessibility.css", "/display-preferences.js",
   "/licences/jsqr.txt", "/licences/pyodide.txt", "/licences/python.txt",
   "/abhilekh-share.js", "/medicine-information.js", "/nhs-medicines.json", "/manifest.webmanifest", "/icons/icon-aangan.ico", "/icons/icon-64.png", "/icons/icon-180.png", "/icons/icon-192.png", "/icons/icon-512.png"];
 let KEY = null, IX = null, KEY_PID = {}, ENC_PID = {}, DOC_PID = {}, PENDING = null;
@@ -150,7 +150,8 @@ async function saveHere(req, path, clientId, skipId) {
       q.class === "Demographic" || ["identity", "id_documents", "payment", "address", "vitals"].includes(s.set)).map((q) => q.id)) || [];
     const limited = ACTOR.role === "staff" && first && Object.keys(body.values || {}).every((k) => fields.includes(k));
     const clinician = ["owner", "doctor"].includes(ACTOR.role);
-    const allowed = paper ? clinician : visit[2] ? clinician && !actual.signed_at
+    // staff at the desk may add a patient's photo, not their papers (accounts.can_save on the clinic PC)
+    const allowed = paper ? clinician || (ACTOR.role === "staff" && body.doc_type === "Patient photo") : visit[2] ? clinician && !actual.signed_at
       : definition && (ACTOR.role === "owner" || definition.access?.[ACTOR.role] || limited);
     if (!allowed) return json({ errors: ["Your clinic account cannot make this change."] }, 403);
     body.entered_by = ACTOR.display_name;

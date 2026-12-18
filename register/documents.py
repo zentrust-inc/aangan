@@ -13,8 +13,11 @@ import os
 import re
 import sqlite3
 
+# A photo of the patient is kept the same way, one picture to a document dated the day it was taken, so a patient can
+# have many (before and after); the newest is shown at the top of their page. It is not a paper.
+PHOTO = "Patient photo"
 TYPES = ["Prescription / OPD note", "Lab report", "Discharge summary", "Imaging report", "Referral letter",
-         "Signed assessment form", "Other"]
+         "Signed assessment form", "Other", PHOTO]
 MAX_PAGE_BYTES = 25 * 1024 * 1024
 SIGNATURES = [(b"%PDF", "application/pdf", ".pdf"), (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
               (b"\x89PNG\r\n\x1a\n", "image/png", ".png"), (b"RIFF", "image/webp", ".webp")]
@@ -57,6 +60,8 @@ def add(con: sqlite3.Connection, docs_dir: str, payload: dict) -> dict:
         mime, _ = _kind(data)
         if not mime:
             errors.append(f"page {i}: only photos (JPG, PNG, WebP) and PDF files can be added")
+        elif payload.get("doc_type") == PHOTO and not mime.startswith("image/"):
+            errors.append("a patient photo must be a picture (JPG, PNG or WebP)")
         elif len(data) > MAX_PAGE_BYTES:
             errors.append(f"page {i} is larger than 25 MB")
         else:
@@ -113,4 +118,4 @@ def for_patient(con: sqlite3.Connection, key: str) -> list[dict]:
 def search_rows(con: sqlite3.Connection, key: str) -> list[str]:
     return [" ".join(x for x in (d["doc_type"], d["date_written"] or "", d["note"] or "") if x)
             for d in con.execute("SELECT doc_type, date_written, note FROM documents WHERE patient_key=? AND voided=0 "
-                                 "AND replaced_by IS NULL", (key,))]
+                                 "AND replaced_by IS NULL AND doc_type<>?", (key, PHOTO))]

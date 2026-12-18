@@ -228,7 +228,8 @@ class Export:
                         latest[r["concept"]] = r["value"]
         out = [self._patient(pid, reg["clinic_id"], latest)]
         for e in encs:
-            out += self._encounter(pid, e, ents[e["id"]])
+            if e["form"] != "details":  # corrected details are in the Patient above, not a visit
+                out += self._encounter(pid, e, ents[e["id"]])
         return out
 
     def _patient(self, pid: str, clinic_id: str, v: dict) -> dict:
