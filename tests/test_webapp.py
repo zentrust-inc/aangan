@@ -2451,7 +2451,8 @@ def test_owner_corrects_an_imported_patient_and_adds_dated_photos(tmp_path):
     con.commit()
     first = _sample_picture(str(tmp_path / "before.jpg"), (1600, 1200), (40, 90, 140))
     second = _sample_picture(str(tmp_path / "after.jpg"), (1600, 1200), (140, 90, 40))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), db_path=dbp,
+    docs = str(tmp_path / "documents")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(con, threading.Lock(), docs, dbp,
                                                                        require_accounts=True))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_port}"
@@ -2485,7 +2486,9 @@ def test_owner_corrects_an_imported_patient_and_adds_dated_photos(tmp_path):
             page.get_by_role("button", name="+ Add photo", exact=True).click()
             page.locator(".doc-panel input[type=file][multiple]").set_input_files([first, second])
             page.get_by_role("button", name="Save 2 photos", exact=True).click()
-            page.locator(".photo-tile").nth(1).wait_for()
+            page.wait_for_function("() => document.querySelectorAll('.photo-tile').length === 2 || "
+                                   "document.querySelector('.doc-panel .errors')")
+            assert page.locator(".doc-panel .errors").count() == 0, page.locator(".doc-panel .errors").inner_text()
             assert page.locator(".photo-tile").count() == 2
             assert con.execute("SELECT count(*) FROM documents WHERE doc_type='Patient photo' AND voided=0").fetchone()[0] == 2
             page.screenshot(path=tmp_path / "patient-photos.png", full_page=True)
