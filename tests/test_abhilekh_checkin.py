@@ -20,7 +20,7 @@ SHARE = "https://app.abhilekh.org/s/abcdefgh234567"
 @pytest.fixture
 def abhilekh(monkeypatch):
     """A stand-in for app.abhilekh.org's check-in endpoints."""
-    state = {"got": [], "answer": {"state": "waiting", "expires_at": "2026-12-18T02:10:00.000Z"}, "start": 201}
+    state = {"got": [], "answer": {"state": "waiting", "expires_at": "2099-12-18T02:10:00.000Z"}, "start": 201}
 
     class Checkin(BaseHTTPRequestHandler):
         def _out(self, code, data):
@@ -34,7 +34,7 @@ def abhilekh(monkeypatch):
             state["got"].append({"method": "POST", "path": self.path, "headers": dict(self.headers), "body": body})
             if state["start"] != 201:
                 return self._out(state["start"], {"error": "x"})
-            self._out(201, {"id": ID, "secret": SECRET, "expires_at": "2026-12-18T02:10:00.000Z", "link": "https://app.abhilekh.org/?c=" + ID})
+            self._out(201, {"id": ID, "secret": SECRET, "expires_at": "2099-12-18T02:10:00.000Z", "link": "https://app.abhilekh.org/?c=" + ID})
 
         def do_GET(self):
             state["got"].append({"method": "GET", "path": self.path, "headers": dict(self.headers)})
@@ -75,11 +75,11 @@ def test_the_desk_sends_only_the_clinic_name_and_keeps_the_secret_to_itself(tmp_
         assert json.loads(sent["body"]) == {"clinic": "Udaharan Health Post (SAMPLE)"}, "only the clinic's name goes out"
         assert out["link"] == "https://app.abhilekh.org/?c=" + ID and out["qr"].startswith("<")
         assert SECRET not in json.dumps(out), "the secret never goes to a browser"
-        assert abhilekh_checkin.status(con, owner, ID, guard=lock) == {"ok": True, "state": "waiting", "expires_at": "2026-12-18T02:10:00.000Z"}
-        abhilekh["answer"] = {"state": "shared", "name": "Parbati Udaharan", "share_url": SHARE, "share_expires": "2026-12-18T02:20:00.000Z"}
+        assert abhilekh_checkin.status(con, owner, ID, guard=lock) == {"ok": True, "state": "waiting", "expires_at": "2099-12-18T02:10:00.000Z"}
+        abhilekh["answer"] = {"state": "shared", "name": "Parbati Udaharan", "share_url": SHARE, "share_expires": "2099-12-18T02:20:00.000Z"}
         for _ in range(2):
             got = abhilekh_checkin.status(con, owner, ID, guard=lock)
-        assert got == {"ok": True, "state": "shared", "name": "Parbati Udaharan", "share_url": SHARE, "share_expires": "2026-12-18T02:20:00.000Z"}
+        assert got == {"ok": True, "state": "shared", "name": "Parbati Udaharan", "share_url": SHARE, "share_expires": "2099-12-18T02:20:00.000Z"}
         actions = [r[0] for r in con.execute("SELECT action FROM clinic_audit WHERE action LIKE 'abhilekh_checkin.%' ORDER BY id")]
         assert actions == ["abhilekh_checkin.started", "abhilekh_checkin.shared"], "noted once each"
         abhilekh["answer"] = {"state": "declined"}
