@@ -197,11 +197,11 @@ def test_send_from_the_patient_page(tmp_path, abhilekh):
             page.get_by_role("button", name="Sign in", exact=True).click()
             page.get_by_role("button", name="Send to the patient's Abhilekh", exact=False).first.click()
             page.get_by_role("button", name="Make the QR", exact=False).click()
-            page.get_by_text("Ready for the patient", exact=False).wait_for()
+            page.get_by_text("Ready to scan", exact=False).wait_for()
             assert page.locator(".snap-qr svg").count() == 1
             page.locator(".snap").screenshot(path=tmp_path / "send-to-abhilekh.png")
             page.get_by_role("button", name="Done", exact=False).click()
-            assert not page.get_by_text("Ready for the patient", exact=False).count()
+            assert not page.get_by_text("Ready to scan", exact=False).count()
             browser.close()
         assert len(abhilekh["got"]) == 1
     finally:

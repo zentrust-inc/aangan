@@ -171,7 +171,7 @@ def test_check_in_at_the_desk(tmp_path, abhilekh):
             page.get_by_label("Username", exact=True).fill("owner")
             page.get_by_label("PIN", exact=True).fill("483027")
             page.get_by_role("button", name="Sign in", exact=True).click()
-            page.get_by_role("button", name="Check in with Abhilekh").click()
+            page.get_by_role("button", name="Abhilekh check-in").click()
             page.get_by_role("button", name="Make the QR", exact=False).click()
             page.get_by_text("Waiting for the patient", exact=False).wait_for()
             assert page.locator(".snap-qr svg").count() == 1
