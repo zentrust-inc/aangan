@@ -109,6 +109,23 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
           color: var(--accent); font-size: 26px; line-height: 1; cursor: pointer; flex: none; }
   .plus:hover, .btn:hover { border-color: var(--accent); }
   .plus.checkin { font-size: 14px; font-weight: 700; letter-spacing: .5px; }
+  /* the desk's two ways in, named in words (UI brief, 20 Dec 2026) */
+  .plus.word { width: auto; padding: 0 14px; font-size: 15px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+  .plus.word .ne { font-weight: 500; }
+  @media (max-width: 760px) { .qrow { flex-wrap: wrap; } .qrow #q { flex: 1 1 100%; } .plus.word { flex: 1 1 auto; } }
+  /* the open record: who it is stays in view, the next step is plain, other tools sit aside */
+  .p-id { position: sticky; top: 0; z-index: 5; background: var(--bg, #fff); padding: 6px 0; margin: 4px 0 8px;
+          border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+  .p-id .p-name { margin: 0; }
+  .p-id .p-cid { font-weight: 600; }
+  .p-next { margin-top: 10px; }
+  .p-next .btn.primary { font-size: 17px; padding: 10px 18px; }
+  .p-tools { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .p-tools .btn { font-size: 13px; }
+  .p-tools-label { font-size: 13px; }
+  .checkout { border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; background: var(--card); }
+  .checkout h2 { margin: 0 0 6px; }
+  .checkout ol { margin: 6px 0 10px 20px; padding: 0; }
   .tabs { display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 14px; }
   body.has-q .tabs, body.patient .tabs { justify-content: flex-start; }
   body.patient .tabs, body:not(.has-q) .tabs { display: none !important; }
@@ -445,8 +462,8 @@ if (!window.REMOTE && !window.DEMO && !window.AANGAN_LEAVING) {
     <div class="qrow">
       <input id="q" aria-label="Search the register" type="search" autocomplete="off" spellcheck="false" autofocus
              placeholder="Name, phone, place, who referred, medicine, symptom, anything…">
-      <button class="plus" id="plus" title="New patient (first visit)" aria-label="New patient">+</button>
-      <button class="plus checkin" id="checkin" hidden title="Check in with Abhilekh · अभिलेखबाट चेक इन" aria-label="Check in with Abhilekh">QR</button>
+      <button class="plus word" id="plus" type="button" title="Register a new patient (first visit)">New patient <span class="ne">· नयाँ बिरामी</span></button>
+      <button class="plus word checkin" id="checkin" type="button" hidden title="The patient scans a QR and picks which papers this clinic may see">Abhilekh check-in <span class="ne">· अभिलेख चेक इन</span></button>
     </div>
     <div class="tabs" id="tabs"></div>
     <div class="hint" id="hint"></div>
@@ -1264,7 +1281,7 @@ function showCheckin() {
     };
     setTimeout(ask, 3000);
   } }, "Make the QR · QR बनाउनुहोस्");
-  box.append(el("h2", {}, "Check in with Abhilekh · अभिलेखबाट चेक इन"),
+  box.append(el("h2", {}, "Abhilekh check-in · अभिलेख चेक इन"),
     el("p", {}, "The patient scans a QR with their own phone and chooses which papers this clinic may see, for 15 minutes. Needs internet."),
     el("p", { class: "muted" }, "बिरामीले आफ्नै फोनले QR स्क्यान गरी यो क्लिनिकले १५ मिनेट हेर्न पाउने कागजात छान्नुहुन्छ। इन्टरनेट चाहिन्छ।"),
     el("div", { class: "row" }, make), status);
@@ -1279,11 +1296,12 @@ function sendToAbhilekhPanel(x, close) {
     const r = await api(`/api/document/${x.id}/abhilekh`, {});
     if (!r.ok) { go.disabled = false; status.textContent = (r.data.errors || ["Could not send the paper."]).join(" "); return; }
     const qr = el("div", { class: "snap-qr" }); qr.innerHTML = r.data.qr;
-    box.replaceChildren(el("h3", {}, "Ready for the patient · बिरामीको लागि तयार"), qr,
+    box.replaceChildren(el("h3", {}, "Ready to scan · स्क्यान गर्न तयार"), qr,
       el("ol", {},
         el("li", {}, "The patient scans this QR with their phone camera. · बिरामीले आफ्नो फोनको क्यामेराले यो QR स्क्यान गर्नुहोस्।"),
         el("li", {}, "They sign in to Abhilekh and see the paper under Waiting for you. · अभिलेखमा \"तपाईंको लागि पर्खिरहेको\" मा कागज देखिन्छ।"),
-        el("li", {}, "It joins their record only if they choose Add to my papers. · उहाँले \"मेरो कागजमा थप्नुहोस्\" छाने मात्र थपिन्छ।")),
+        el("li", {}, "It joins their record only if they press Add to my papers. · उहाँले \"मेरा कागजातमा थप्नुहोस्\" थिच्नुभए मात्र थपिन्छ।")),
+      el("p", { class: "muted" }, "This screen cannot tell whether the patient added it. · बिरामीले थप्नुभयो कि भएन यो पानाले देखाउँदैन।"),
       el("p", { class: "muted" }, `${r.data.pages} page${r.data.pages === 1 ? "" : "s"} · works for 24 hours, for one phone · २४ घण्टासम्म, एउटा फोनमा मात्र`),
       el("button", { class: "btn small", type: "button", onclick: close }, "Done · सकियो"));
   } }, "Make the QR · QR बनाउनुहोस्");
@@ -1321,7 +1339,7 @@ function documentsView(d, id) {
     isOld || !canSendPaper ? null : el("div", {}, el("button", { class: "btn small", type: "button",
       onclick: () => holder.replaceChildren(sendToAbhilekhPanel(x, () => holder.replaceChildren())) },
       "Send to the patient's Abhilekh · बिरामीको अभिलेखमा पठाउनुहोस्")));
-  return el("section", {}, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), canEditPaper ? addBtn : null),
+  return el("section", { id: "papers", tabindex: "-1" }, el("div", { class: "row" }, el("h2", { style: "margin:0" }, "Papers ", el("span", { class: "muted" }, "कागजात")), canEditPaper ? addBtn : null),
     holder, ...current.map((x) => docRow(x, false)),
     replaced.length ? el("details", {}, el("summary", {}, `Replaced copies (${replaced.length})`), ...replaced.map((x) => docRow(x, true))) : null,
     !current.length ? el("div", { class: "muted" }, "No papers yet.") : null);
@@ -1343,24 +1361,30 @@ async function showPatient(id) {
     ["Visits", p.n_visits ? el("span", {}, `${p.n_visits} (`, ...both(p.first_visit), " – ", ...both(p.last_visit), ")") : ""],
   ].filter(([, v]) => v);
   const dl = el("dl", {}, ...fields.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
-  const actions = el("div", { class: "row", style: "margin-top:10px" },
-    ...(canRegister() ? visitButtons(id) : []), canRegister() ? el("a", { class: "btn", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null,
+  // UI brief (20 Dec 2026): New visit is the one main step; the clinic's other tools stay a tap away, set aside
+  const next = canRegister() ? el("div", { class: "row p-next" }, ...visitButtons(id)) : null;
+  const tools = el("div", { class: "row p-tools" }, el("span", { class: "muted p-tools-label" }, "Other tools · अन्य"),
+    canRegister() ? el("a", { class: "btn small", href: `#visit/${id}/lab_report` }, "+ Lab report (type in)") : null,
     // a patient whose record came from an import: their details are corrected here, with a reason (directive 2081, §35)
-    importedPatient(p) && canRegister() && mayFill("details") ? el("a", { class: "btn", href: `#details/${id}`,
+    importedPatient(p) && canRegister() && mayFill("details") ? el("a", { class: "btn small", href: `#details/${id}`,
       title: "Correct the name, phone, address and other details. The old values stay in the record." }, "Correct details") : null,
     // the clinic owner's printout layouts: this patient across all visits, as a page to print (layout-print.js)
-    ...(Array.isArray(layouts) ? layouts : []).map((l) => el("a", { class: "btn", href: `#layout/${id}/${encodeURIComponent(l.name)}`,
+    ...(Array.isArray(layouts) ? layouts : []).map((l) => el("a", { class: "btn small", href: `#layout/${id}/${encodeURIComponent(l.name)}`,
       title: "All visits on one page, as the clinic set it out, to print or save as PDF" }, "Print · " + l.label_en)),
     // NP Core FHIR, Nepal's national format (directive 2081, §47): this patient's whole record as one file
-    !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn",
+    !window.REMOTE && !window.DEMO && ["doctor", "owner"].includes(clinicUser()?.role || "owner") ? el("a", { class: "btn small",
       href: `/api/fhir/patient/${id}`, download: `${d.clinic_id || "patient"} NP Core FHIR.json` }, "Download as FHIR") : null);
+  if (tools.children.length === 1) tools.hidden = true;  // only the label: nothing else to offer this role
   const photos = (d.photos || []).filter(Number.isSafeInteger);  // photos that came with an import
   // photos taken in Aangan, newest first; the newest is shown at the top, else the first imported one
   const taken = (d.documents || []).filter((x) => x.type === PATIENT_PHOTO && !x.replaced_by && x.pages.length);
   const coverUrl = taken.length ? "/page/" + taken[0].pages[0].id : photos[0] ? "/photo/" + photos[0] : null;
   const cover = coverUrl ? el("a", { href: coverUrl, title: "Patient photo", "data-gallery": "photos" },
     el("img", { class: "p-photo", src: coverUrl, alt: "Patient photo" })) : null;
-  const head = el("div", { class: "p-head" }, cover, el("div", {}, el("h2", { class: "p-name" }, p.name), dl, actions));
+  // whose record this is stays in view while the page scrolls: name and clinic number
+  const idBar = el("div", { class: "p-id", role: "group", "aria-label": "Open record" }, el("h2", { class: "p-name" }, p.name),
+    d.clinic_id ? el("span", { class: "p-cid" }, "Clinic no. ", d.clinic_id, el("span", { class: "muted" }, " · क्लिनिक नं.")) : null);
+  const head = el("div", { class: "p-head" }, cover, el("div", {}, dl, next, tools));
 
   const secs = [];
   if (typeof p.history === "string" && p.history.trim()) {
@@ -1414,8 +1438,39 @@ async function showPatient(id) {
       `${(CONCEPTS[c.concept] || {}).name_en || c.concept}: “${c.value}” → ${c.new_value == null ? "removed" : "“" + c.new_value + "”"} · ${c.voided_by}, ${c.voided_at.replace("T", " ")}`))))));
   if (d.review.length) secs.push(el("section", {}, el("h2", {}, "Review"),
     el("ul", {}, ...d.review.map((x) => el("li", { class: "muted" }, x.kind + " — " + x.detail)))));
-  $("#main").replaceChildren(back, head, ...waitingViews(d, id), ...secs);
+  const done = checkoutView(id);
+  $("#main").replaceChildren(back, idBar, ...(done ? [done] : []), head, ...waitingViews(d, id), ...secs);
   window.scrollTo(0, 0);
+  if (done) done.focus();
+}
+
+// ---------------- checkout: what happens after a visit is saved (UI brief, 20 Dec 2026) ----------------
+// Two honest next steps. Printing is the clinic's own paper. Sending a copy to the patient's Abhilekh goes through
+// Papers: the printout is saved as a PDF, added under Papers, and sent from there with a QR. Nothing here says the
+// patient received or added it; the clinic PC cannot know that.
+const JUST_SAVED = "aangan.justSaved";
+function rememberSaved(pid, eid) {
+  try { sessionStorage.setItem(JUST_SAVED, JSON.stringify({ pid: String(pid), eid: eid || null, at: Date.now() })); } catch (e) {}
+}
+function checkoutView(pid) {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(JUST_SAVED) || "null"); sessionStorage.removeItem(JUST_SAVED); } catch (e) {}
+  if (!s || s.pid !== String(pid) || Date.now() - s.at > 10 * 60e3) return null;
+  const onPc = !window.REMOTE && !window.DEMO;
+  const box = el("section", { class: "checkout", tabindex: "-1", role: "status", "aria-label": "Visit saved" });
+  const toPapers = () => { const p = document.getElementById("papers"); if (p) { p.scrollIntoView({ block: "start" }); p.focus?.(); } };
+  box.append(el("h2", {}, "Visit saved ", el("span", { class: "muted ne" }, "· भेट सेभ भयो")),
+    el("div", { class: "row" },
+      s.eid ? el("a", { class: "btn primary", href: `#print/${pid}/${s.eid}` }, "Print this visit · यो भेट प्रिन्ट गर्नुहोस्") : null,
+      el("button", { class: "btn", type: "button", onclick: toPapers }, "Go to Papers to send a copy · प्रतिलिपि पठाउन कागजातमा जानुहोस्"),
+      el("button", { class: "btn small", type: "button", onclick: () => box.remove() }, "Close · बन्द")),
+    onPc
+      ? el("ol", { class: "muted" },
+          el("li", {}, "To send the patient a copy, print this visit and choose Save as PDF. · बिरामीलाई प्रतिलिपि पठाउन, प्रिन्टमा PDF को रूपमा सेभ गर्नुहोस्।"),
+          el("li", {}, "Under Papers, add that PDF with + Add document. · कागजातमा + Add document बाट त्यो PDF थप्नुहोस्।"),
+          el("li", {}, "On that paper, press Send to the patient's Abhilekh. The patient scans the QR. · त्यो कागजमा \"बिरामीको अभिलेखमा पठाउनुहोस्\" थिच्नुहोस्। बिरामीले QR स्क्यान गर्नुहुन्छ।"))
+      : el("p", { class: "muted" }, "A copy can be sent to the patient's Abhilekh from the clinic PC, under Papers. · बिरामीको अभिलेखमा प्रतिलिपि क्लिनिक PC बाट, कागजातमा गएर पठाउन सकिन्छ।"));
+  return box;
 }
 
 // ---------------- changes from a phone ----------------
@@ -2290,6 +2345,7 @@ async function showForm(formName, { pid, eid, preview, previewHost }) {
       localStorage.setItem("enteredByAll", JSON.stringify([...all]));
     }
     if (r.data.pending_correction) alert(r.data.message);
+    else if (!isDetails) rememberSaved(r.data.patient_id, r.data.encounter_id || (enc && enc.id));
     location.hash = "p/" + r.data.patient_id;
   } }, "Save");
   const formBody = el("div", { class: "clinic-visit-form" }, ...secs);
